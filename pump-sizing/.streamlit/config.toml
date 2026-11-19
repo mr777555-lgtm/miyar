@@ -1,0 +1,20 @@
+[server]
+port = 8501
+address = "127.0.0.1"
+headless = true
+# مطلوب لعرض التطبيق داخل iframe في صفحة مِعْيار (استخدام محلي فقط)
+enableXsrfProtection = false
+enableCORS = false
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+primaryColor = "#c89937"
+backgroundColor = "#f6f3ea"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#111820"
+font = "sans serif"
+
+[runner]
+fastReruns = true

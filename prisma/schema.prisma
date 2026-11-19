@@ -1,0 +1,932 @@
+// ============================================================
+//  ZATCA POS — مخطط قاعدة البيانات (PostgreSQL / Prisma)
+//  تصميم متعدد المستأجرين (Multi-Tenant) + حقول الفوترة الإلكترونية
+// ============================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ============================================================
+//  التعدادات (Enums)
+// ============================================================
+
+enum UserRole {
+  ADMIN       // مدير: صلاحيات كاملة
+  ACCOUNTANT  // محاسب: قيود، تقارير، إقرارات
+  CASHIER     // كاشير: نقاط بيع فقط
+}
+
+enum TenantStatus {
+  TRIAL
+  ACTIVE
+  SUSPENDED
+}
+
+enum CustomerType {
+  INDIVIDUAL  // فرد (B2C) → فاتورة مبسطة
+  BUSINESS    // شركة (B2B) → فاتورة ضريبية
+}
+
+enum QuotationStatus {
+  DRAFT       // مسودة
+  SENT        // أُرسل للعميل
+  ACCEPTED    // مقبول من العميل
+  REJECTED    // مرفوض
+  EXPIRED     // منتهي الصلاحية
+  CONVERTED   // حوّل إلى أمر بيع
+  CANCELLED   // ملغي
+}
+
+enum SalesOrderStatus {
+  DRAFT               // مسودة
+  CONFIRMED           // مؤكد — محجوز المخزون
+  PARTIALLY_INVOICED  // فوّرت جزئيًا
+  INVOICED            // فوّرت بالكامل
+  DELIVERED           // تم التسليم
+  CANCELLED           // ملغي
+}
+
+enum ProductUnit {
+  PIECE
+  BOX
+  KG
+  LITER
+  METER
+  SERVICE
+  OTHER
+}
+
+enum StockMovementType {
+  OPENING       // رصيد افتتاحي
+  PURCHASE      // مشتريات
+  SALE          // مبيعات
+  RETURN        // مرتجع
+  ADJUSTMENT    // تسوية جرد
+  DAMAGE        // تلف
+  TRANSFER_IN   // تحويل داخلي وارد
+  TRANSFER_OUT  // تحويل داخلي صادر
+}
+
+/// أنواع الفواتير حسب معيار ZATCA / UBL 2.1
+enum InvoiceType {
+  SIMPLIFIED              // فاتورة ضريبية مبسطة (B2C) - Benevolent
+  STANDARD                // فاتورة ضريبية (B2B)
+  SIMPLIFIED_CREDIT_NOTE  // إشعار دائن مبسط
+  STANDARD_CREDIT_NOTE    // إشعار دائن
+  SIMPLIFIED_DEBIT_NOTE   // إشعار مدين مبسط
+  STANDARD_DEBIT_NOTE     // إشعار مدين
+}
+
+enum InvoiceStatus {
+  DRAFT       // مسودة
+  ISSUED      // أصدرت (لم تُرسل لـ ZATCA بعد)
+  REPORTED    // تم الإبلاغ عنها (المرحلة الأولى)
+  CLEARED     // تم التخليص عليها (المرحلة الثانية - مع الموقّع)
+  REJECTED    // رفضتها الهيئة
+  CANCELLED   // ملغية
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  BANK_TRANSFER
+  APPLE_PAY
+  OTHER
+}
+
+/// مرحلة التكامل مع بوابة ZATCA
+enum SubmissionStage {
+  REPORTING   // إبلاغ (Invoice Reporting)
+  CLEARANCE   // تخليص (Invoice Clearance)
+}
+
+enum SubmissionStatus {
+  PENDING
+  SENT
+  ACCEPTED
+  REJECTED
+  WARNING
+  ERROR
+}
+
+enum AccountType {
+  ASSET      // أصول
+  LIABILITY  // التزامات
+  EQUITY     // حقوق ملكية
+  REVENUE    // إيرادات
+  EXPENSE    // مصروفات
+}
+
+enum AccountNature {
+  DEBIT
+  CREDIT
+}
+
+enum JournalEntryStatus {
+  DRAFT
+  POSTED
+  CANCELLED
+}
+
+enum JournalEntrySource {
+  MANUAL
+  INVOICE
+  EXPENSE
+  PAYMENT
+  STOCK
+  VAT
+}
+
+enum FiscalPeriodStatus {
+  OPEN
+  CLOSED
+}
+
+enum TaxDeclarationStatus {
+  DRAFT
+  SUBMITTED
+  PAID
+}
+
+// ============================================================
+//  المؤسسة والفروع والمستخدمون
+// ============================================================
+
+model Tenant {
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String
+  nameAr      String?
+  vatNumber   String       @unique          // الرقم الضريبي (15 رقمًا)
+  crNumber    String?                       // السجل التجاري
+  address     String
+  city        String?
+  region      String?
+  country     String       @default("SA")
+  phone       String?
+  email       String?
+  logoUrl     String?
+  currency    String       @default("SAR")
+  vatRate     Decimal      @default(0.15) @db.Decimal(5, 4)
+  status      TenantStatus @default(TRIAL)
+
+  // إعدادات ZATCA على مستوى المؤسسة
+  zatcaEnvironment String   @default("sandbox")
+  zatcaApiBase     String?
+  vatRegistrationDate DateTime? @db.Date
+
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  branches        Branch[]
+  users           User[]
+  categories      Category[]
+  products        Product[]
+  stocks          Stock[]
+  stockMovements  StockMovement[]
+  customers       Customer[]
+  invoices        Invoice[]
+  icvCounters     ICVCounter[]
+  certificates    ZATCACertificate[]
+  accounts        Account[]
+  journalEntries  JournalEntry[]
+  fiscalPeriods   FiscalPeriod[]
+  taxDeclarations TaxDeclaration[]
+  settings        Setting[]
+  auditLogs       AuditLog[]
+  idempotencyKeys IdempotencyKey[]
+  quotations      Quotation[]
+  salesOrders     SalesOrder[]
+}
+
+model Branch {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @db.Uuid
+  name         String
+  nameAr       String?
+  code         String
+  address      String?
+  phone        String?
+
+  /// بيانات جهاز نقطة البيع المسجّل لدى ZATCA
+  deviceName   String?
+  solutionName String?
+  model        String?
+  serialNumber String?
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant         Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  users          User[]
+  stocks         Stock[]
+  stockMovements StockMovement[]
+  invoices       Invoice[]
+  icvCounters    ICVCounter[]
+  certificates   ZATCACertificate[]
+  quotations     Quotation[]
+  salesOrders    SalesOrder[]
+
+  @@unique([tenantId, code])
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  tenantId     String    @db.Uuid
+  branchId     String?   @db.Uuid
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         UserRole  @default(CASHIER)
+  phone        String?
+  avatarUrl    String?
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  tenant         Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch         Branch?          @relation(fields: [branchId], references: [id])
+  invoices       Invoice[]
+  journalEntries JournalEntry[]
+  auditLogs      AuditLog[]
+  authAccounts   AuthAccount[]
+  authSessions   AuthSession[]
+
+  @@index([tenantId, role])
+}
+
+// جداول NextAuth (Auth Adapter)
+model AuthAccount {
+  id                String  @id @default(cuid())
+  userId            String  @db.Uuid
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model AuthSession {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String   @db.Uuid
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ============================================================
+//  المنتجات والمخزون
+// ============================================================
+
+model Category {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  parentId  String?  @db.Uuid
+  name      String
+  nameAr    String?
+  code      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@unique([tenantId, code])
+}
+
+model Product {
+  id            String       @id @default(uuid()) @db.Uuid
+  tenantId      String       @db.Uuid
+  categoryId    String?      @db.Uuid
+  name          String
+  nameAr        String?
+  sku           String?
+  barcode       String?
+  description   String?      @db.Text
+  unit          ProductUnit  @default(PIECE)
+  purchasePrice Decimal      @default(0) @db.Decimal(15, 2)
+  salePrice     Decimal      @db.Decimal(15, 2)
+  vatRate       Decimal      @default(0.15) @db.Decimal(5, 4)
+  vatIncluded   Boolean      @default(false) // هل سعر البيع شامل للضريبة؟
+  imageUrl      String?
+  isActive      Boolean      @default(true)
+  trackStock    Boolean      @default(true)
+  reorderLevel  Decimal      @default(0) @db.Decimal(15, 4)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  tenant         Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category       Category?        @relation(fields: [categoryId], references: [id])
+  stocks         Stock[]
+  stockMovements  StockMovement[]
+  invoiceLines    InvoiceLine[]
+  quotationLines  QuotationLine[]
+  salesOrderLines SalesOrderLine[]
+
+  @@unique([tenantId, sku])
+  @@unique([tenantId, barcode])
+  @@index([tenantId, name])
+}
+
+model Stock {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  branchId  String   @db.Uuid
+  productId String   @db.Uuid
+  quantity  Decimal  @default(0) @db.Decimal(15, 4)
+  reserved  Decimal  @default(0) @db.Decimal(15, 4)
+  updatedAt DateTime @updatedAt
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch  Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([branchId, productId])
+}
+
+model StockMovement {
+  id        String            @id @default(uuid()) @db.Uuid
+  tenantId  String            @db.Uuid
+  branchId  String            @db.Uuid
+  productId String            @db.Uuid
+  type      StockMovementType
+  quantity  Decimal           @db.Decimal(15, 4) // موجب للوارد، سالب للصادر
+  unitCost  Decimal?          @db.Decimal(15, 2)
+  reference String?                              // رقم الفاتورة / أمر الشراء
+  note      String?
+  createdAt DateTime          @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch  Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, productId, createdAt])
+  @@index([branchId, type])
+}
+
+// ============================================================
+//  العملاء
+// ============================================================
+
+model Customer {
+  id        String       @id @default(uuid()) @db.Uuid
+  tenantId  String       @db.Uuid
+  type      CustomerType @default(INDIVIDUAL)
+  name      String
+  nameAr    String?
+  vatNumber String?                       // رقم الضريبي (إلزامي للـ B2B)
+  crNumber  String?
+  phone     String?
+  email     String?
+  address   String?
+  city      String?
+  country   String?      @default("SA")
+  balance   Decimal      @default(0) @db.Decimal(15, 2)
+  isActive  Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoices    Invoice[]
+  quotations  Quotation[]
+  salesOrders SalesOrder[]
+
+  @@unique([tenantId, vatNumber])
+  @@index([tenantId, phone])
+}
+
+// ============================================================
+//  الفواتير — قلب نظام الفوترة الإلكترونية ZATCA
+// ============================================================
+
+model Invoice {
+  id         String        @id @default(uuid()) @db.Uuid
+  tenantId   String        @db.Uuid
+  branchId   String        @db.Uuid
+  cashierId  String?       @db.Uuid
+  customerId String?       @db.Uuid
+  /// أمر البيع الذي أنتج هذه الفاتورة (إن وُجد)
+  salesOrderId String?     @db.Uuid
+
+  // ---------- هوية الفاتورة (ZATCA) ----------
+  /// UUID فريد لكل فاتورة (يُرسل في عنصر UUID بصيغة UBL)
+  uuid          String  @unique @default(uuid()) @db.Uuid
+  /// Invoice Counter Value — عداد تسلسلي لكل جهاز/فرع (لا يتكرر أبدًا)
+  icv           Int
+  /// رقم الفاتورة المحلي للعرض (مثال: INV-2026-00001)
+  invoiceNumber String
+
+  // ---------- النوع والحالة ----------
+  type       InvoiceType   @default(SIMPLIFIED)
+  status     InvoiceStatus @default(DRAFT)
+  issueDate  DateTime      @db.Date
+  issueTime  DateTime      @db.Time
+  dueDate    DateTime?     @db.Date
+
+  // ---------- بيانات البائع (Seller) ----------
+  sellerName      String
+  sellerVatNumber String
+  sellerAddress   String
+  sellerCrNumber  String?
+
+  // ---------- بيانات المشتري (Buyer) — للفواتير B2B ----------
+  buyerName       String?
+  buyerVatNumber  String?
+  buyerAddress    String?
+  buyerCrNumber   String?
+  buyerPhone      String?
+  buyerEmail      String?
+
+  // ---------- المبالغ ----------
+  currency          String  @default("SAR")
+  subtotal          Decimal @db.Decimal(15, 2)                       // قبل الخصم والضريبة
+  discountAmount    Decimal @default(0) @db.Decimal(15, 2)
+  totalExcludingVat Decimal @db.Decimal(15, 2)                       // المجموع الخاضع للضريبة
+  vatRate           Decimal @default(0.15) @db.Decimal(5, 4)
+  vatAmount         Decimal @db.Decimal(15, 2)
+  totalIncludingVat Decimal @db.Decimal(15, 2)                       // إجمالي الفاتورة (الحقل 4 في QR)
+  amountDue         Decimal @db.Decimal(15, 2)
+
+  // ---------- التشفير والربط (ZATCA Crypto) ----------
+  /// رمز الاستجابة السريعة: TLV مُرمّز Base64 (الحقول الخمسة)
+  qrCode           String?  @db.Text
+  /// SHA-256 hash للفاتورة (XML المُوحّد)
+  invoiceHash      String?  @db.VarChar(128)
+  /// hash الفاتورة السابقة — لربط السلسلة (Hash Chain)
+  previousHash     String?  @db.VarChar(128)
+  /// ملف UBL 2.1 XML الخام
+  xmlContent       String?  @db.Text
+  /// ملف XML بعد التوقيع الرقمي
+  signedXml        String?  @db.Text
+  /// الختم المشفّر (Cryptographic Stamp / Digital Signature)
+  digitalSignature String?  @db.Text
+
+  // ---------- الدفع والطباعة ----------
+  paymentMethod PaymentMethod @default(CASH)
+  paidAmount    Decimal       @default(0) @db.Decimal(15, 2)
+  changeAmount  Decimal       @default(0) @db.Decimal(15, 2)
+  notes         String?       @db.Text
+  printedAt     DateTime?
+  issuedAt      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // ---------- العلاقات ----------
+  tenant      Tenant              @relation(fields: [tenantId], references: [id])
+  branch      Branch              @relation(fields: [branchId], references: [id])
+  cashier     User?               @relation(fields: [cashierId], references: [id])
+  customer    Customer?           @relation(fields: [customerId], references: [id])
+  salesOrder  SalesOrder?         @relation(fields: [salesOrderId], references: [id])
+  lines       InvoiceLine[]
+  payments    InvoicePayment[]
+  submissions InvoiceSubmission[]
+  journalEntry JournalEntry?
+
+  @@unique([tenantId, invoiceNumber])
+  @@unique([branchId, icv])   // ضمان عدم تكرار العداد التسلسلي
+  @@index([tenantId, issueDate])
+  @@index([tenantId, status])
+  @@index([customerId])
+  @@index([invoiceHash])
+}
+
+model InvoiceLine {
+  id             String   @id @default(uuid()) @db.Uuid
+  invoiceId      String   @db.Uuid
+  productId      String?  @db.Uuid
+  lineNumber     Int
+  itemName       String                       // اسم الصنف كما يظهر بالفاتورة
+  itemCode       String?                      // رمز الصنف (SKU)
+  barcode        String?
+  quantity       Decimal  @db.Decimal(15, 4)
+  unitPrice      Decimal  @db.Decimal(15, 2)
+  discountAmount Decimal  @default(0) @db.Decimal(15, 2)
+  taxRate        Decimal  @default(0.15) @db.Decimal(5, 4)
+  taxAmount      Decimal  @db.Decimal(15, 2)
+  lineTotal      Decimal  @db.Decimal(15, 2)  // شامل الضريبة
+
+  invoice Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id])
+
+  @@unique([invoiceId, lineNumber])
+  @@index([productId])
+}
+
+model InvoicePayment {
+  id        String        @id @default(uuid()) @db.Uuid
+  invoiceId String        @db.Uuid
+  method    PaymentMethod
+  amount    Decimal       @db.Decimal(15, 2)
+  reference String?                        // رقم العملية للبطاقة/التحويل
+  paidAt    DateTime      @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+}
+
+// ---------- عداد الفواتير (ICV) ----------
+/// يُحدَّث ذريًا: UPDATE ... SET "lastValue" = "lastValue" + 1 RETURNING "lastValue"
+model ICVCounter {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  branchId  String   @db.Uuid
+  lastValue Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, branchId])
+}
+
+// ---------- شهادات ZATCA (CSID) ----------
+model ZATCACertificate {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @db.Uuid
+  branchId    String    @db.Uuid
+  environment String    @default("sandbox")   // sandbox | production
+  csid        String?   @db.Text              // شهادة الجهاز من onboarding
+  privateKey  String?   @db.Text              // يُفضّل تخزينها في KMS/Secret Manager
+  certificate String?   @db.Text
+  secret      String?   @db.Text
+  token       String?   @db.Text
+  expiresAt   DateTime?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch      Branch              @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  submissions InvoiceSubmission[]
+
+  @@unique([tenantId, branchId, environment])
+}
+
+// ---------- سجل الإرسال إلى ZATCA ----------
+model InvoiceSubmission {
+  id            String           @id @default(uuid()) @db.Uuid
+  invoiceId     String           @db.Uuid
+  certificateId String?          @db.Uuid
+  stage         SubmissionStage
+  status        SubmissionStatus @default(PENDING)
+  requestXml    String?          @db.Text
+  responseBody  String?          @db.Text
+  responseCode  String?
+  message       String?          @db.Text
+  submittedAt   DateTime?
+  createdAt     DateTime         @default(now())
+
+  invoice     Invoice           @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  certificate ZATCACertificate? @relation(fields: [certificateId], references: [id])
+
+  @@index([invoiceId, stage])
+  @@index([status, createdAt])
+}
+
+// ============================================================
+//  المحاسبة
+// ============================================================
+
+/// شجرة الحسابات
+model Account {
+  id          String        @id @default(uuid()) @db.Uuid
+  tenantId    String        @db.Uuid
+  parentId    String?       @db.Uuid
+  code        String                        // رقم الحساب (مثال: 1010)
+  name        String
+  nameAr      String?
+  type        AccountType
+  nature      AccountNature @default(DEBIT)
+  isSystem    Boolean       @default(false) // حساب نظامي لا يُحذف
+  isActive    Boolean       @default(true)
+  description String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  tenant              Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parent              Account?              @relation("AccountTree", fields: [parentId], references: [id])
+  children            Account[]             @relation("AccountTree")
+  journalLines        JournalEntryLine[]
+  taxDeclarationLines TaxDeclarationLine[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, parentId])
+}
+
+/// القيود اليومية
+model JournalEntry {
+  id          String             @id @default(uuid()) @db.Uuid
+  tenantId    String             @db.Uuid
+  entryNumber String                             // رقم القيد
+  date        DateTime           @db.Date
+  description String?
+  source      JournalEntrySource @default(MANUAL)
+  reference   String?                            // رقم المستند المرجعي
+  invoiceId   String?            @unique @db.Uuid  // قيد واحد لكل فاتورة
+  createdById String?            @db.Uuid
+  periodId    String?            @db.Uuid
+  status      JournalEntryStatus @default(POSTED)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  tenant    Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoice   Invoice?           @relation(fields: [invoiceId], references: [id])
+  createdBy User?              @relation(fields: [createdById], references: [id])
+  period    FiscalPeriod?      @relation(fields: [periodId], references: [id])
+  lines     JournalEntryLine[]
+
+  @@unique([tenantId, entryNumber])
+  @@index([tenantId, date])
+  @@index([invoiceId])
+}
+
+model JournalEntryLine {
+  id          String  @id @default(uuid()) @db.Uuid
+  entryId     String  @db.Uuid
+  accountId   String  @db.Uuid
+  lineNumber  Int
+  debit       Decimal @default(0) @db.Decimal(15, 2)
+  credit      Decimal @default(0) @db.Decimal(15, 2)
+  description String?
+
+  entry   JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  account Account      @relation(fields: [accountId], references: [id])
+
+  @@unique([entryId, lineNumber])
+  @@index([accountId])
+}
+
+model FiscalPeriod {
+  id        String            @id @default(uuid()) @db.Uuid
+  tenantId  String            @db.Uuid
+  name      String                              // مثال: الربع الأول 2026
+  startDate DateTime          @db.Date
+  endDate   DateTime          @db.Date
+  status    FiscalPeriodStatus @default(OPEN)
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  journalEntries  JournalEntry[]
+  taxDeclarations TaxDeclaration[]
+
+  @@unique([tenantId, name])
+}
+
+/// إقرار ضريبة القيمة المضافة المبسط
+model TaxDeclaration {
+  id                String               @id @default(uuid()) @db.Uuid
+  tenantId          String               @db.Uuid
+  periodId          String               @db.Uuid
+  periodLabel       String                                  // مثال: 2026-Q1
+  totalSales        Decimal              @default(0) @db.Decimal(15, 2)
+  totalSalesVat     Decimal              @default(0) @db.Decimal(15, 2)
+  totalPurchases    Decimal              @default(0) @db.Decimal(15, 2)
+  totalPurchasesVat Decimal              @default(0) @db.Decimal(15, 2)
+  netVatDue         Decimal              @default(0) @db.Decimal(15, 2)
+  status            TaxDeclarationStatus @default(DRAFT)
+  submittedAt       DateTime?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  tenant Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  period FiscalPeriod          @relation(fields: [periodId], references: [id])
+  lines   TaxDeclarationLine[]
+
+  @@unique([tenantId, periodLabel])
+}
+
+model TaxDeclarationLine {
+  id            String  @id @default(uuid()) @db.Uuid
+  declarationId String  @db.Uuid
+  accountId     String? @db.Uuid
+  label         String
+  amount        Decimal @db.Decimal(15, 2)
+  vatAmount     Decimal @db.Decimal(15, 2)
+
+  declaration TaxDeclaration @relation(fields: [declarationId], references: [id], onDelete: Cascade)
+  account     Account?       @relation(fields: [accountId], references: [id])
+}
+
+// ============================================================
+//  الإعدادات والتدقيق
+// ============================================================
+
+model Setting {
+  id       String  @id @default(uuid()) @db.Uuid
+  tenantId String  @db.Uuid
+  key      String
+  value    String? @db.Text
+  category String? @default("general")   // general | receipt | zatca | accounting
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, key])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  userId    String?  @db.Uuid
+  action    String                         // CREATE / UPDATE / DELETE / LOGIN
+  entity    String                         // Invoice / Product / User ...
+  entityId  String?
+  changes   Json?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@index([userId])
+}
+
+/// يمنع تكرار الفاتورة عند إعادة إرسال طلب تعطّل الاتصال (Offline → Sync)
+model IdempotencyKey {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  key       String   @db.VarChar(120)
+  result    Json
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, key])
+  @@index([tenantId, createdAt])
+}
+
+// ============================================================
+//  عروض الأسعار وأوامر البيع (بيع معدات الآبار — B2B)
+// ============================================================
+
+model Quotation {
+  id             String          @id @default(uuid()) @db.Uuid
+  tenantId       String          @db.Uuid
+  branchId       String          @db.Uuid
+  customerId     String          @db.Uuid
+  number         String          @db.VarChar(40)
+  issueDate      DateTime        @db.Date
+  validUntil     DateTime        @db.Date
+  status         QuotationStatus @default(DRAFT)
+  reference      String?         @db.VarChar(120) // رقم طلب العميل أو المشروع
+  notes          String?         @db.Text
+  terms          String?         @db.Text
+  currency       String          @default("SAR")
+  subtotal       Decimal         @db.Decimal(15, 2)
+  discountAmount Decimal         @default(0) @db.Decimal(15, 2)
+  vatRate        Decimal         @default(0.15) @db.Decimal(5, 4)
+  vatAmount      Decimal         @db.Decimal(15, 2)
+  total          Decimal         @db.Decimal(15, 2)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch      Branch           @relation(fields: [branchId], references: [id])
+  customer    Customer         @relation(fields: [customerId], references: [id])
+  lines       QuotationLine[]
+  salesOrders SalesOrder[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status])
+  @@index([customerId])
+}
+
+model QuotationLine {
+  id             String  @id @default(uuid()) @db.Uuid
+  quotationId    String  @db.Uuid
+  productId      String? @db.Uuid
+  lineNumber     Int
+  itemName       String
+  itemCode       String?
+  description    String? @db.Text
+  quantity       Decimal @db.Decimal(15, 4)
+  unitPrice      Decimal @db.Decimal(15, 2) // صافي قبل الضريبة
+  discountAmount Decimal @default(0) @db.Decimal(15, 2)
+  taxRate        Decimal @default(0.15) @db.Decimal(5, 4)
+  taxAmount      Decimal @db.Decimal(15, 2)
+  lineTotal      Decimal @db.Decimal(15, 2)
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  product   Product?  @relation(fields: [productId], references: [id])
+
+  @@unique([quotationId, lineNumber])
+}
+
+model SalesOrder {
+  id             String           @id @default(uuid()) @db.Uuid
+  tenantId       String           @db.Uuid
+  branchId       String           @db.Uuid
+  customerId     String           @db.Uuid
+  quotationId    String?          @db.Uuid
+  number         String           @db.VarChar(40)
+  orderDate      DateTime         @db.Date
+  deliveryDate   DateTime?        @db.Date
+  status         SalesOrderStatus @default(DRAFT)
+  paymentMethod  String           @default("CASH")
+  notes          String?          @db.Text
+  currency       String           @default("SAR")
+  subtotal       Decimal          @db.Decimal(15, 2)
+  discountAmount Decimal          @default(0) @db.Decimal(15, 2)
+  vatRate        Decimal          @default(0.15) @db.Decimal(5, 4)
+  vatAmount      Decimal          @db.Decimal(15, 2)
+  total          Decimal          @db.Decimal(15, 2)
+  stockReserved  Boolean          @default(false)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch    Branch           @relation(fields: [branchId], references: [id])
+  customer  Customer         @relation(fields: [customerId], references: [id])
+  quotation Quotation?       @relation(fields: [quotationId], references: [id])
+  lines     SalesOrderLine[]
+  invoices  Invoice[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status])
+  @@index([customerId])
+}
+
+model SalesOrderLine {
+  id               String  @id @default(uuid()) @db.Uuid
+  salesOrderId     String  @db.Uuid
+  productId        String? @db.Uuid
+  lineNumber       Int
+  itemName         String
+  itemCode         String?
+  description      String? @db.Text
+  quantity         Decimal @db.Decimal(15, 4)
+  invoicedQuantity Decimal @default(0) @db.Decimal(15, 4)
+  unitPrice        Decimal @db.Decimal(15, 2)
+  discountAmount   Decimal @default(0) @db.Decimal(15, 2)
+  taxRate          Decimal @default(0.15) @db.Decimal(5, 4)
+  taxAmount        Decimal @db.Decimal(15, 2)
+  lineTotal        Decimal @db.Decimal(15, 2)
+
+  salesOrder SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  product    Product?   @relation(fields: [productId], references: [id])
+
+  @@unique([salesOrderId, lineNumber])
+}
+
+// ============================================================
+//  جدار حماية التطبيق (Application Firewall)
+// ============================================================
+
+/// حدث أمني يُسجَّل من الـ middleware أو من طبقة الصلاحيات
+model SecurityEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  type      String                      // RATE_LIMIT / IP_BLOCKED / CSRF_BLOCK / LOGIN_FAILED ...
+  severity  String   @default("info")   // info / warning / critical
+  ip        String?
+  path      String?
+  method    String?
+  userAgent String?
+  detail    String?
+  source    String   @default("middleware") // middleware / auth / api
+  createdAt DateTime @default(now())
+
+  @@index([type, createdAt])
+  @@index([createdAt])
+}
+
+/// قاعدة IP تُدار من مركز الأمان وتُطبَّق على طلبات الـ API
+model FirewallRule {
+  id          String   @id @default(uuid()) @db.Uuid
+  kind        String                      // IP_BLOCK / IP_ALLOW
+  value       String   @unique            // IP أو CIDR
+  reason      String?
+  enabled     Boolean  @default(true)
+  createdBy   String?
+  createdAt   DateTime @default(now())
+
+  @@index([kind, enabled])
+}

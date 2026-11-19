@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: zatca-pos-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zatca
+      POSTGRES_PASSWORD: zatca
+      POSTGRES_DB: zatca_pos
+    ports:
+      - "5432:5432"
+    volumes:
+      - zatca_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zatca -d zatca_pos"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  zatca_pgdata:

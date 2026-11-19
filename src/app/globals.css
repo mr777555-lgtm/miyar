@@ -1,0 +1,155 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@500;600;700;800&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --brand-ink: #0f1b26;
+  --brass: #c89937;
+  --paper: #f8f4ea;
+}
+
+html {
+  direction: rtl;
+  lang: ar;
+}
+
+body {
+  font-family: "IBM Plex Sans Arabic", Cairo, system-ui, sans-serif;
+  @apply text-ink-900 antialiased;
+  background-color: #f3efe5;
+  background-image:
+    linear-gradient(to right, rgba(15, 27, 38, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 27, 38, 0.035) 1px, transparent 1px),
+    radial-gradient(ellipse at 85% -10%, rgba(200, 153, 55, 0.10), transparent 45%);
+  background-size: 26px 26px, 26px 26px, 100% 100%;
+}
+
+::selection {
+  @apply bg-brass-200 text-ink-900;
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-track {
+  background: #e9e3d5;
+}
+::-webkit-scrollbar-thumb {
+  @apply rounded-full bg-ink-300;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-ink-500;
+}
+
+@layer components {
+  /* بطاقة تشبه لوحة مواصفات: زوايا حادة، حد شعري، علامة نحاسية أعلى اليمين */
+  .card {
+    @apply relative rounded-sm border border-ink-900/10 bg-paper-50 p-5 shadow-hairline;
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    width: 30px;
+    height: 2px;
+    background: #c89937;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-sm border border-transparent px-4 py-2.5 text-sm font-bold transition active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn border-b-2 border-b-brass-400 bg-ink-900 text-paper-50 hover:bg-ink-800;
+  }
+  .btn-soft {
+    @apply btn border-ink-200 bg-paper-50 text-ink-700 hover:border-brass-300 hover:text-brass-700;
+  }
+  .input {
+    @apply w-full rounded-sm border border-ink-200 bg-paper-50 px-3 py-2.5 text-sm text-ink-900 outline-none transition placeholder:text-ink-300 focus:border-brass-400 focus:ring-2 focus:ring-brass-100;
+  }
+  .label {
+    @apply mb-1.5 block text-[11px] font-bold tracking-wide text-ink-500;
+  }
+
+  .page-heading {
+    @apply relative border-b border-ink-900/10 pb-5;
+  }
+  .page-heading::after {
+    content: "";
+    position: absolute;
+    bottom: -1px;
+    right: 0;
+    width: 64px;
+    height: 2px;
+    background: #c89937;
+  }
+
+  /* تسميات تقنية صغيرة */
+  .eyebrow {
+    @apply text-[10px] font-bold uppercase tracking-[0.18em] text-brass-600;
+  }
+  .micro {
+    @apply font-mono text-[10px] tracking-wider text-ink-400;
+  }
+  .stamp {
+    @apply inline-flex -rotate-2 items-center border-2 border-brass-400 px-2.5 py-1 text-[10px] font-extrabold tracking-wide text-brass-700;
+  }
+  .sheet-frame {
+    @apply border border-ink-900/15;
+  }
+  .rule-label {
+    @apply mb-2 flex items-center gap-2 border-b border-ink-900/10 pb-1.5 text-[11px] font-bold text-ink-600;
+  }
+  .rule-label::before {
+    content: "";
+    @apply inline-block h-2 w-2 bg-brass-400;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .app-main,
+  main {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  .document-preview {
+    background: #fff !important;
+    padding: 0 !important;
+  }
+  .document-sheet {
+    max-width: 100% !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+  .receipt-thermal {
+    width: 80mm !important;
+    box-shadow: none !important;
+  }
+  thead {
+    display: table-header-group;
+  }
+  tr,
+  table,
+  .rounded-2xl,
+  .break-inside-avoid {
+    break-inside: avoid;
+  }
+}

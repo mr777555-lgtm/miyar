@@ -1,0 +1,119 @@
+# مخطط قاعدة البيانات — شرح الجداول وحقول ZATCA
+
+قاعدة البيانات مبنية على **PostgreSQL** عبر Prisma، بتصميم **متعدد المستأجرين (Multi-Tenant)**:
+كل جدول يحمل `tenantId` لضمان عزل بيانات كل مؤسسة عن الأخرى.
+
+---
+
+## 1. جدول المستخدمين والمؤسسة
+
+| الجدول | الغرض | أهم الحقول |
+| --- | --- | --- |
+| `Tenant` | المؤسسة / المستأجر | `vatNumber` (15 رقمًا، فريد)، `crNumber`، `address`، `vatRate`، `zatcaEnvironment` |
+| `Branch` | الفروع / أجهزة POS | `code`، `deviceName`، `solutionName`، `serialNumber` (بيانات جهاز ZATCA) |
+| `User` | المستخدمون | `role` (ADMIN / ACCOUNTANT / CASHIER)، `branchId`، `passwordHash` |
+| `AuthAccount` / `AuthSession` / `VerificationToken` | جداول NextAuth | جلسات تسجيل الدخول والمراجع OAuth |
+
+---
+
+## 2. المنتجات والمخزون
+
+| الجدول | الغرض | أهم الحقول |
+| --- | --- | --- |
+| `Category` | تصنيفات هرمية | `parentId` (شجرة), `code` |
+| `Product` | الأصناف | `sku`, `barcode` (فريدين لكل مؤسسة), `salePrice`, `purchasePrice`, `vatRate`, `vatIncluded`, `trackStock` |
+| `Stock` | الرصيد لكل فرع | `quantity`, `reserved` — فريد بـ `(branchId, productId)` |
+| `StockMovement` | حركات المخزون | `type` (OPENING/PURCHASE/SALE/RETURN/ADJUSTMENT...)، `quantity` موجب للوارد وسالب للصادر |
+
+---
+
+## 3. العملاء (B2C / B2B)
+
+| الجدول | أهم الحقول |
+| --- | --- |
+| `Customer` | `type` (INDIVIDUAL → فاتورة مبسطة / BUSINESS → فاتورة ضريبية)، `vatNumber`, `crNumber`, `address`, `balance` |
+
+---
+
+## 4. الفواتير — حقول الفوترة الإلكترونية (الأهم)
+
+### جدول `Invoice`
+
+| الحقل | الوصف ZATCA |
+| --- | --- |
+| `uuid` | معرّف فريد (UUID v4) يُرسل في عنصر `cbc:UUID` داخل XML |
+| `icv` | **Invoice Counter Value** — عداد تسلسلي لكل جهاز/فرع، فريد وغير قابل للتكرار (`@@unique([branchId, icv])`) |
+| `invoiceNumber` | رقم الفاتورة المحلي للعرض، فريد لكل مؤسسة |
+| `type` | `SIMPLIFIED` (B2C) أو `STANDARD` (B2B) + إشعارات الدائن/المدين |
+| `status` | DRAFT → ISSUED → REPORTED → CLEARED (أو REJECTED / CANCELLED) |
+| `issueDate` / `issueTime` | تاريخ ووقت الإصدار (الحقل 3 في QR بصيغة ISO 8601) |
+| `sellerName`, `sellerVatNumber`, `sellerAddress` | بيانات البائع (الحقل 1 و2 في QR) |
+| `buyerName`, `buyerVatNumber`, `buyerAddress`, `buyerCrNumber` | بيانات المشتري — إلزامية للفواتير B2B |
+| `totalExcludingVat` | المجموع الخاضع للضريبة |
+| `vatAmount` | إجمالي الضريبة (الحقل 5 في QR) |
+| `totalIncludingVat` | إجمالي الفاتورة (الحقل 4 في QR) |
+| `qrCode` | TLV مُرمّز Base64 للحقول الخمسة |
+| `invoiceHash` | SHA-256 للـ XML المُوحّد (Canonical XML) |
+| `previousHash` | تجزئة الفاتورة السابقة — **سلسلة التجزئة (Hash Chain)** |
+| `xmlContent` | ملف UBL 2.1 XML قبل التوقيع |
+| `signedXml` | ملف XML بعد إضافة التوقيع الرقمي |
+| `digitalSignature` | الختم المشفّر (Cryptographic Stamp) |
+
+### الجداول المرتبطة
+
+| الجدول | الغرض |
+| --- | --- |
+| `InvoiceLine` | سطور الفاتورة (الكمية، السعر، الخصم، نسبة الضريبة، ضريبة السطر، الإجمالي) |
+| `InvoicePayment` | وسائل الدفع (نقدي / بطاقة / تحويل) مع رقم العملية |
+| `ICVCounter` | عداد ذري: `UPDATE ... SET "lastValue" = "lastValue" + 1 RETURNING "lastValue"` |
+| `ZATCACertificate` | شهادة الجهاز `CSID` والمفتاح الخاص والرمز (لكل فرع وبيئة) |
+| `InvoiceSubmission` | سجل الإرسال: المرحلة (REPORTING / CLEARANCE)، الحالة، الاستجابة، رمز الرفض |
+
+---
+
+## 5. المحاسبة
+
+| الجدول | الغرض |
+| --- | --- |
+| `Account` | **شجرة الحسابات** — `code` فريد، `parentId` للتسلسل الهرمي، `type` (أصول/التزامات/حقوق/إيرادات/مصروفات)، `nature` (مدين/دائن) |
+| `JournalEntry` | **القيود اليومية** — `entryNumber`، `date`، `source` (INVOICE/EXPENSE/PAYMENT/VAT...)، مرتبط بـ `invoiceId` |
+| `JournalEntryLine` | سطور القيد (مدين / دائن) — يُشترط تساوي الطرفين |
+| `FiscalPeriod` | الفترات المالية (ربع سنوي / سنوي) |
+| `TaxDeclaration` | **الإقرار الضريبي**: إجمالي المبيعات + ضريبتها، المشتريات + ضريبتها، صافي الضريبة المستحقة `netVatDue` |
+| `TaxDeclarationLine` | تفاصيل الإقرار مرتبطة حسابيًا مع شجرة الحسابات |
+
+---
+
+## 6. QR Code — ترميز TLV (Five Fields)
+
+رمز QR يحتوي على 5 حقول بصيغة **TLV** (Tag-Length-Value) ثم يُرمّز كـ **Base64**:
+
+| Tag | الحقل | المصدر في قاعدة البيانات |
+| --- | --- | --- |
+| `0x01` | اسم البائع | `sellerName` |
+| `0x02` | الرقم الضريبي | `sellerVatNumber` |
+| `0x03` | وقت وتاريخ الفاتورة (ISO 8601) | `issueDate` + `issueTime` |
+| `0x04` | إجمالي الفاتورة | `totalIncludingVat` |
+| `0x05` | إجمالي الضريبة | `vatAmount` |
+
+---
+
+## 7. سلسلة التجزئة (Hash Chain)
+
+```
+Invoice #1:  hash₁ = SHA256(XML₁),  previousHash = 0 (أو hash أولي)
+Invoice #2:  hash₂ = SHA256(XML₂),  previousHash = hash₁
+Invoice #3:  hash₃ = SHA256(XML₃),  previousHash = hash₂
+```
+
+يتم تمرير `previousHash` داخل عنصر `cbc:PreviousInvoiceHash` في ملف UBL XML،
+ويُستخدم في طلبَي التخليص (Clearance) والإبلاغ (Reporting) لضمان سلامة سلسلة الفواتير.
+
+---
+
+## 8. ملاحظات النشر السحابي
+
+- استخدم `DATABASE_URL` مع `?pgbouncer=true&connection_limit=1` للاتصال من Functions.
+- استخدم `DIRECT_URL` (بدون pgbouncer) لتشغيل `prisma migrate`.
+- يُفضّل تخزين `privateKey` في خدمة أسرار (Supabase Vault / Vercel Secrets) وليس في الجدول مباشرة في الإنتاج.
+- فهرسة `@@index([tenantId, issueDate])` و`@@index([tenantId, status])` لتسريع لوحة التحكم.

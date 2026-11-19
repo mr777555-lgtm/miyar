@@ -1,0 +1,15 @@
+import type { Metadata } from "next";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "مِعْيار | محاسبة ونقاط بيع متوافقة مع ZATCA",
+  description: "مِعْيار — نظام محاسبي سحابي مفتوح المصدر ونقاط بيع، متوافق مع متطلبات الفوترة الإلكترونية السعودية (ZATCA).",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="ar" dir="rtl">
+      <body>{children}</body>
+    </html>
+  );
+}

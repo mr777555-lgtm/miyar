@@ -1,0 +1,92 @@
+# هيكل المشروع (Folder Structure)
+
+```
+zatca-pos/
+├── prisma/
+│   ├── schema.prisma          ← مخطط قاعدة البيانات (الجداول + حقول ZATCA)
+│   ├── seed.ts                ← بيانات تجريبية (مؤسسة، فروع، مستخدمون، حسابات)
+│   └── migrations/            ← هجرات SQL (تُنشأ لاحقًا)
+│
+├── src/
+│   ├── app/                   ← Next.js App Router (الصفحات + API)
+│   │   ├── (auth)/login/      ← تسجيل الدخول
+│   │   ├── (dashboard)/
+│   │   │   ├── dashboard/     ← لوحة التحكم الفورية
+│   │   │   ├── pos/           ← شاشة نقاط البيع
+│   │   │   ├── products/      ← المنتجات والباركود
+│   │   │   ├── inventory/     ← المخزون وحركاته
+│   │   │   ├── customers/     ← العملاء (أفراد / شركات)
+│   │   │   ├── invoices/      ← الفواتير + عرض QR وXML
+│   │   │   ├── accounting/
+│   │   │   │   ├── accounts/      ← شجرة الحسابات
+│   │   │   │   ├── journal/       ← القيود اليومية
+│   │   │   │   ├── trial-balance/ ← ميزان المراجعة
+│   │   │   │   └── tax/           ← الإقرار الضريبي
+│   │   │   ├── reports/       ← التقارير
+│   │   │   └── settings/      ← الإعدادات + شهادات ZATCA
+│   │   ├── api/
+│   │   │   ├── auth/[...nextauth]/
+│   │   │   ├── products/
+│   │   │   ├── inventory/
+│   │   │   ├── customers/
+│   │   │   ├── invoices/
+│   │   │   │   ├── route.ts       ← إنشاء فاتورة ( Recycling ICV + QR + Hash )
+│   │   │   │   └── [id]/xml/      ← توليد UBL 2.1 XML
+│   │   │   ├── zatca/
+│   │   │   │   ├── onboarding/    ← طلب شهادة CSID
+│   │   │   │   ├── reporting/     ← إبلاغ ZATCA (المرحلة 1)
+│   │   │   │   └── clearance/     ← تخليص ZATCA (المرحلة 2)
+│   │   │   └── accounting/
+│   │   ├── layout.tsx             ← التخطيط العام + RTL + الثيم
+│   │   ├── globals.css            ← Tailwind + خطوط عربية
+│   │   └── page.tsx               ← إعادة توجيه للوحة/الدخول
+│   │
+│   ├── components/
+│   │   ├── ui/                ← مكوّنات واجهة مشتركة
+│   │   ├── layout/            ← الشريط الجانبي والرأس
+│   │   ├── pos/               ← سلة المشتريات، الباركود، الدفع
+│   │   ├── invoices/          ← معاينة الفاتورة، QR، طابعة A4/حرارية
+│   │   └── accounting/        ← شجرة الحسابات، القيد، ميزان المراجعة
+│   │
+│   ├── lib/
+│   │   ├── prisma.ts          ← Prisma Client Singleton
+│   │   ├── auth.ts            ← إعداد NextAuth + الصلاحيات
+│   │   ├── rbac.ts            ← حماية المسارات حسب الدور
+│   │   ├── utils.ts           ← دوال مساعدة (clsx + twMerge)
+│   │   ├── zatca/
+│   │   │   ├── tlv.ts         ← ترميز TLV ثم Base64
+│   │   │   ├── qr.ts          ← توليد صورة QR
+│   │   │   ├── hash.ts        ← SHA-256 + سلسلة التجزئة
+│   │   │   ├── icv.ts         ← عداد تسلسلي ذري
+│   │   │   ├── ubl.ts         ← بناء UBL 2.1 XML
+│   │   │   ├── sign.ts        ← التوقيع الرقمي / الختم المشفر
+│   │   │   └── client.ts      ← عميل بوابة ZATCA
+│   │   └── accounting/
+│   │       ├── journal.ts     ← توليد القيود الآلية من الفواتير
+│   │       └── trial-balance.ts
+│   │
+│   ├── hooks/                 ← React Hooks مخصصة
+│   ├── types/                 ← أنواع TypeScript
+│   ├── middleware.ts          ← حماية المسارات + RTl
+│   └── validators/            ← مخططات Zod للتحقق
+│
+├── public/
+│   ├── fonts/                 ← خط IBM Plex Sans Arabic
+│   └── images/
+│
+├── docs/
+│   ├── STRUCTURE.md           ← هذا الملف
+│   └── DATABASE.md            ← شرح الجداول وحقول ZATCA
+│
+├── .env.example
+├── package.json
+├── tailwind.config.ts
+└── README.md
+```
+
+## مبادئ التصميم
+
+1. **متعدد المستأجرين (Multi-Tenant):** كل بيانات المؤسسة معزولة عبر `tenantId`.
+2. **صلاحيات صارمة (RBAC):** المدير > المحاسب > الكاشير، مع حماية على مستوى الصفحة والـ API.
+3. **سلامة الفوترة:** `ICV` فريد لكل فرع، `UUID` فريد لكل فاتورة، و`previousHash` يربط السلسلة.
+4. **جاهز للسحابة:** `DATABASE_URL` + `DIRECT_URL` لدعم Supabase/Neon مع connection pooling.

@@ -1,0 +1,72 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { apiError } from "@/lib/api";
+import { prisma } from "@/lib/prisma";
+import { requireAuth } from "@/lib/rbac";
+
+const schema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  description: z.string().optional(),
+  lines: z.array(z.object({
+    accountId: z.string().uuid(),
+    debit: z.coerce.number().nonnegative().default(0),
+    credit: z.coerce.number().nonnegative().default(0),
+    description: z.string().optional(),
+  })).min(2),
+});
+
+export async function GET() {
+  try {
+    const user = await requireAuth();
+    const entries = await prisma.journalEntry.findMany({
+      where: { tenantId: user.tenantId },
+      orderBy: { date: "desc" },
+      take: 100,
+      include: { lines: { orderBy: { lineNumber: "asc" }, include: { account: { select: { code: true, nameAr: true, name: true } } } } },
+    });
+    return NextResponse.json({ entries });
+  } catch (error) {
+    return apiError(error);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const user = await requireAuth(["ADMIN", "ACCOUNTANT"]);
+    const parsed = schema.safeParse(await request.json());
+    if (!parsed.success) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 422 });
+
+    const { date, lines } = parsed.data;
+    const debit = lines.reduce((s, l) => s + l.debit, 0);
+    const credit = lines.reduce((s, l) => s + l.credit, 0);
+    if (Math.abs(debit - credit) > 0.001) {
+      return NextResponse.json({ error: "القيد غير متوازن: المدين لا يساوي الدائن" }, { status: 422 });
+    }
+
+    const count = await prisma.journalEntry.count({ where: { tenantId: user.tenantId } });
+    const year = date.slice(0, 4);
+    const entry = await prisma.journalEntry.create({
+      data: {
+        tenantId: user.tenantId,
+        entryNumber: `JE-${year}-${String(count + 1).padStart(5, "0")}`,
+        date: new Date(`${date}T00:00:00Z`),
+        description: parsed.data.description,
+        createdById: user.id,
+        status: "POSTED",
+        source: "MANUAL",
+        lines: {
+          create: lines.map((line, index) => ({
+            lineNumber: index + 1,
+            accountId: line.accountId,
+            debit: line.debit,
+            credit: line.credit,
+            description: line.description,
+          })),
+        },
+      },
+    });
+    return NextResponse.json(entry, { status: 201 });
+  } catch (error) {
+    return apiError(error);
+  }
+}
