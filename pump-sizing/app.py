@@ -131,12 +131,12 @@ DIAMETER_LABELS = {
 
 st.sidebar.markdown('<div class="miyar-kicker">MI\'YAR / ENGINEERING DESK</div>', unsafe_allow_html=True)
 st.sidebar.title("مكتب التصميم")
+st.sidebar.divider()
 section = st.sidebar.selectbox(
     "📂 اختر القسم", [label for label, _ in SECTIONS], key="section_nav",
 )
 section_kind = dict(SECTIONS)[section]
 
-st.sidebar.divider()
 st.sidebar.markdown("**بيانات المشروع**")
 client = st.sidebar.text_input("اسم العميل / المؤسسة", placeholder="مثال: مزرعة أبو خالد", key="client")
 phone = st.sidebar.text_input("رقم الجوال (اختياري)", placeholder="05xxxxxxxx", key="phone")
