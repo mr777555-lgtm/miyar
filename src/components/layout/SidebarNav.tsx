@@ -11,11 +11,6 @@ const groups = [
     links: [
       { href: "/dashboard", label: "لوحة التحكم", icon: "M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z" },
       { href: "/pos", label: "نقاط البيع", icon: "M4 5h16v11H4zM7 20h10M9 9h6M9 12h4" },
-    ],
-  },
-  {
-    label: "التصميم الهندسي",
-    links: [
       { href: "/pump-sizing", label: "مكتب التصميم", icon: "M12 3v7m0 0l-4 4m4-4l4 4M5 17h14M7 17v3m10-3v3M12 3a2 2 0 100 4 2 2 0 000-4z" },
     ],
   },
