@@ -59,7 +59,8 @@ st.set_page_config(
     page_title="مِعْيار | منصة التصميم الهندسي",
     page_icon="💧",
     layout="wide",
-    initial_sidebar_state="expanded",
+    # القائمة انتقلت إلى لوحة تحكم مِعْيار؛ لا شريط جانبي داخل الأداة
+    initial_sidebar_state="collapsed",
 )
 
 st.markdown(
@@ -67,6 +68,10 @@ st.markdown(
     <style>
     :root { --ink:#111820; --paper:#f6f3ea; --brass:#c89937; --muted:#6b7280; }
     html, body, [class*="css"] { direction: rtl; text-align: right; }
+    /* لا شريط جانبي داخل الإطار: هذا هو سبب الخط الذي يظهر في المنتصف */
+    section[data-testid="stSidebar"] { display: none !important; }
+    div[data-testid="stSidebarCollapsedControl"],
+    button[data-testid="stSidebarCollapseButton"] { display: none !important; }
     .block-container { max-width: 1180px; padding-top: 1.2rem; }
     .miyar-hero {
         background: var(--ink); color: #f8f5ec; border-right: 5px solid var(--brass);
@@ -129,24 +134,25 @@ DIAMETER_LABELS = {
     160: "6 بوصة (160 مم)",
 }
 
-st.sidebar.markdown('<div class="miyar-kicker">MI\'YAR / ENGINEERING DESK</div>', unsafe_allow_html=True)
-st.sidebar.title("مكتب التصميم")
-st.sidebar.divider()
-section = st.sidebar.selectbox(
-    "📂 اختر القسم", [label for label, _ in SECTIONS], key="section_nav",
-)
-section_kind = dict(SECTIONS)[section]
+# ============================================================
+#  2) القسم يأتي من لوحة تحكم مِعْيار عبر الرابط (?section=...)
+#     لم يعد هناك selectbox ولا شريط جانبي (كانا يسببان خطاً في المنتصف)
+# ============================================================
+_KIND_TO_LABEL = {kind: label for label, kind in SECTIONS}
+_requested_kind = str(st.query_params.get("section", "")).strip()
+section_kind = _requested_kind if _requested_kind in _KIND_TO_LABEL else "submersible"
+section = _KIND_TO_LABEL[section_kind]
 
-st.sidebar.markdown("**بيانات المشروع**")
-client = st.sidebar.text_input("اسم العميل / المؤسسة", placeholder="مثال: مزرعة أبو خالد", key="client")
-phone = st.sidebar.text_input("رقم الجوال (اختياري)", placeholder="05xxxxxxxx", key="phone")
-st.sidebar.divider()
-st.sidebar.markdown("**مخزون المضخات**")
-uploaded = st.sidebar.file_uploader("رفع كتالوج Excel / CSV (اختياري)", type=["xlsx", "xls", "csv"], key="catalog")
-st.sidebar.caption("الأعمدة: model, hp, max_head, flow, price — واختياري: phase, eff")
+# بيانات المشروع والمخزون داخل المحتوى — تبقى متاحة دون شريط جانبي
+with st.expander("بيانات المشروع ومخزون المضخات", expanded=False):
+    st.markdown("**بيانات المشروع**")
+    client = st.text_input("اسم العميل / المؤسسة", placeholder="مثال: مزرعة أبو خالد", key="client")
+    phone = st.text_input("رقم الجوال (اختياري)", placeholder="05xxxxxxxx", key="phone")
+    st.markdown("**مخزون المضخات**")
+    uploaded = st.file_uploader("رفع كتالوج Excel / CSV (اختياري)", type=["xlsx", "xls", "csv"], key="catalog")
+    st.caption("الأعمدة: model, hp, max_head, flow, price — واختياري: phase, eff")
 
-st.sidebar.divider()
-st.sidebar.caption("الأسعار بالريال السعودي · ضريبة القيمة المضافة 15% تُضاف تلقائياً")
+st.caption("الأسعار بالريال السعودي · ضريبة القيمة المضافة 15% تُضاف تلقائياً")
 
 st.markdown(
     '<div class="miyar-hero">'
@@ -171,10 +177,10 @@ def load_catalog(uploaded_bytes: bytes | None, filename: str | None) -> tuple[pd
                 pumps["phase"] = "3 Phase"
             if "eff" not in pumps.columns:
                 pumps["eff"] = 0.75
-            st.sidebar.success(f"✅ تم تحميل {len(pumps)} مضخة من ملفك")
+            st.success(f"✅ تم تحميل {len(pumps)} مضخة من ملفك")
             return pumps, pd.DataFrame(DEFAULT_CABLES)
         except Exception as exc:  # noqa: BLE001
-            st.sidebar.warning(f"تعذّر قراءة الملف ({exc}) — سيُستخدم المخزون المدمج.")
+            st.warning(f"تعذّر قراءة الملف ({exc}) — سيُستخدم المخزون المدمج.")
     return pd.DataFrame(DEFAULT_PUMPS), pd.DataFrame(DEFAULT_CABLES)
 
 
