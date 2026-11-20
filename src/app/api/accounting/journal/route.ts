@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
+import { assertOwned } from "@/lib/tenant";
 
 const schema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -42,6 +43,8 @@ export async function POST(request: Request) {
     if (Math.abs(debit - credit) > 0.001) {
       return NextResponse.json({ error: "القيد غير متوازن: المدين لا يساوي الدائن" }, { status: 422 });
     }
+
+    await assertOwned(user.tenantId, { account: lines.map((l) => l.accountId) });
 
     const count = await prisma.journalEntry.count({ where: { tenantId: user.tenantId } });
     const year = date.slice(0, 4);

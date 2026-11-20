@@ -7,13 +7,20 @@ import { FIREWALL } from "@/lib/security/edge";
 /** GET /api/security — نظرة عامة على جدار الحماية (للمدير فقط) */
 export async function GET() {
   try {
-    await requireAuth(["ADMIN"]);
+    const user = await requireAuth(["ADMIN"]);
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    // الأحداث العامة (tenantId=null) تُعرض للجميع؛ أحداث المؤسسات الأخرى مخفية.
+    const scope = { OR: [{ tenantId: user.tenantId }, { tenantId: null }] };
     const [events, allCount, dayCount, rules] = await Promise.all([
-      prisma.securityEvent.findMany({ orderBy: { createdAt: "desc" }, take: 80 }),
-      prisma.securityEvent.count(),
-      prisma.securityEvent.count({ where: { createdAt: { gte: since } } }),
-      prisma.firewallRule.findMany({ orderBy: { createdAt: "desc" } }),
+      prisma.securityEvent.findMany({ where: scope, orderBy: { createdAt: "desc" }, take: 80 }),
+      prisma.securityEvent.count({ where: scope }),
+      prisma.securityEvent.count({
+        where: { OR: [{ tenantId: user.tenantId }, { tenantId: null }], createdAt: { gte: since } },
+      }),
+      prisma.firewallRule.findMany({
+        where: { OR: [{ tenantId: user.tenantId }, { tenantId: null }] },
+        orderBy: { createdAt: "desc" },
+      }),
     ]);
 
     const byType: Record<string, number> = {};

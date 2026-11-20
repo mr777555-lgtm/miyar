@@ -6,6 +6,13 @@
 export type HeaderBag = { get(name: string): string | null };
 
 /* إعدادات تُقرأ من env (مرجوعة صراحةً حتى تُضمَّن في حزمة Edge) */
+/** لا يوجد سر افتراضي — غيابه يعني فشلًا مغلقًا بدل قبول أحداث مزوّرة */
+const ingestSecret = process.env.FIREWALL_INGEST_SECRET;
+if (!ingestSecret) throw new Error("FIREWALL_INGEST_SECRET is required");
+
+/** عدد بروكسيات reversed موثوقة تضيف عنوان العميل إلى X-Forwarded-For */
+const TRUST_PROXY_HOPS = Number(process.env.TRUST_PROXY_HOPS ?? "0");
+
 export const FIREWALL = {
   enabled: (process.env.FIREWALL_ENABLED ?? "true") !== "false",
   csrf: (process.env.FIREWALL_CSRF ?? "true") !== "false",
@@ -16,7 +23,8 @@ export const FIREWALL = {
   loginWindowMs: Number(process.env.FIREWALL_LOGIN_WINDOW_MS ?? 900_000),
   apiLimit: Number(process.env.FIREWALL_API_LIMIT ?? 120),
   apiWindowMs: Number(process.env.FIREWALL_API_WINDOW_MS ?? 60_000),
-  ingestSecret: process.env.FIREWALL_INGEST_SECRET ?? "miyar-local-ingest",
+  ingestLimit: Number(process.env.FIREWALL_INGEST_LIMIT ?? 120),
+  ingestSecret,
 };
 
 export function parseIpList(value?: string | null): string[] {
@@ -26,13 +34,22 @@ export function parseIpList(value?: string | null): string[] {
     .filter(Boolean);
 }
 
-/** استخراج عنوان العميل مع دعم reverse-proxy وإزالة IPv4-mapped IPv6 */
+/**
+ * استخراج عنوان العميل من X-Forwarded-For فقط، وبعدد قفزات موثوقة معلوم.
+ * لا تُقرأ cf-connecting-ip / x-real-ip من عميل عشوائي لأنها قابلة للتزوير.
+ * عند TRUST_PROXY_HOPS=0 نفشل مغلقًا بـ "unknown" (اتصال مباشر بلا وكيل موثوق).
+ */
 export function clientIp(headers: HeaderBag): string {
-  const first = (name: string) => (headers.get(name) ?? "").split(",")[0]?.trim() ?? "";
-  let ip = first("cf-connecting-ip") || first("x-forwarded-for") || first("x-real-ip");
-  ip = ip.replace(/^::ffff:/, "");
-  if (ip === "::1" || ip === "0:0:0:0:0:0:0:1") return "127.0.0.1";
-  return ip || "unknown";
+  if (TRUST_PROXY_HOPS <= 0) return "unknown";
+  const chain = (headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const index = chain.length - TRUST_PROXY_HOPS;
+  const ip = index >= 0 ? chain[index] : "";
+  const normalized = ip.replace(/^::ffff:/, "");
+  if (normalized === "::1" || normalized === "0:0:0:0:0:0:0:1") return "127.0.0.1";
+  return normalized || "unknown";
 }
 
 function ipv4ToInt(ip: string): number | null {
@@ -99,9 +116,13 @@ export function rateLimit(key: string, limit: number, windowMs: number) {
 }
 
 /* ===== رؤوس أمنية ===== */
-export function applySecurityHeaders(headers: Headers, secureRequest: boolean): void {
+export function applySecurityHeaders(
+  headers: Headers,
+  secureRequest: boolean,
+  allowFraming = false,
+): void {
   headers.delete("x-powered-by");
-  headers.set("x-frame-options", "DENY");
+  headers.set("x-frame-options", allowFraming ? "SAMEORIGIN" : "DENY");
   headers.set("x-content-type-options", "nosniff");
   headers.set("referrer-policy", "strict-origin-when-cross-origin");
   headers.set("x-xss-protection", "1; mode=block");
@@ -117,9 +138,9 @@ export function applySecurityHeaders(headers: Headers, secureRequest: boolean): 
       "font-src 'self' data: https://fonts.gstatic.com",
       "img-src 'self' data: blob: https:",
       "connect-src 'self'",
-      // أداة المقاسات تعمل محلياً على المنفذ 8501 وتُعرض داخل iframe
-      "frame-src 'self' http://localhost:8501 http://127.0.0.1:8501",
-      "frame-ancestors 'none'",
+      // أداة المقاسات تُعرض من نفس الأصل عبر /pump/ (بروكسي محلي)
+      "frame-src 'self'",
+      allowFraming ? "frame-ancestors 'self'" : "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
     ].join("; "),
@@ -138,11 +159,16 @@ export function csrfViolation(request: {
 }): boolean {
   if (!["POST", "PUT", "PATCH", "DELETE"].includes(request.method.toUpperCase())) return false;
   const origin = request.headers.get("origin");
-  if (!origin) return false; // عملاء غير متصفح (CLI) — تعتمد على المصادقة
+  // غياب Origin في طلب يغيّر حالة الخادم يُعامل كخطر (fail-closed).
+  if (!origin) return true;
   try {
-    const originHost = new URL(origin).host;
     const host = request.headers.get("host") || new URL(request.url).host;
-    return originHost !== host;
+    const proto =
+      request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
+      new URL(request.url).protocol.replace(":", "");
+    const expected = `${proto}://${host}`;
+    const received = new URL(origin);
+    return `${received.protocol.replace(":", "")}://${received.host}` !== expected;
   } catch {
     return true;
   }

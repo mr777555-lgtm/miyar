@@ -47,7 +47,10 @@ async function main() {
   });
 
   // ---------- 3. المستخدمون ----------
-  const passwordHash = await bcrypt.hash("Admin@123", 10);
+  // لا توجد كلمة مرور افتراضية في الإنتاج — يجب توفيرها صراحةً عبر البيئة.
+  const seedPassword = process.env.SEED_ADMIN_PASSWORD;
+  if (!seedPassword) throw new Error("SEED_ADMIN_PASSWORD is required to seed users");
+  const passwordHash = await bcrypt.hash(seedPassword, 12);
   const users = [
     { email: "admin@zatca-pos.local", name: "المدير", role: UserRole.ADMIN },
     { email: "accountant@zatca-pos.local", name: "المحاسب", role: UserRole.ACCOUNTANT },
@@ -225,7 +228,7 @@ async function main() {
   console.log("✅ اكتمل Seed — بيانات بيع غطاسات الآبار جاهزة");
   console.log(`   المؤسسة: ${tenant.nameAr} (VAT: ${tenant.vatNumber})`);
   console.log(`   المنتجات: ${products.length} | العملاء: ${customers.length}`);
-  console.log("   كلمات المرور التجريبية: Admin@123");
+  console.log("   كلمات المرور: استخدم SEED_ADMIN_PASSWORD من بيئة التنفيذ فقط");
 }
 
 main()

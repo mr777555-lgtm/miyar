@@ -54,8 +54,8 @@ export default function SettingsPage() {
             {branches.map((b) => <option key={b.id} value={b.id}>{b.name} — {b.deviceName ?? b.code}</option>)}
           </select>
           <input className="input" placeholder="CSID" value={form.csid} onChange={(e) => setForm({ ...form, csid: e.target.value })} required />
-          <input className="input" placeholder="Secret" value={form.secret} onChange={(e) => setForm({ ...form, secret: e.target.value })} required />
-          <input className="input" placeholder="OTP" value={form.otp} onChange={(e) => setForm({ ...form, otp: e.target.value })} required />
+          <input className="input" type="password" autoComplete="off" placeholder="Secret" value={form.secret} onChange={(e) => setForm({ ...form, secret: e.target.value })} required />
+          <input className="input" type="password" autoComplete="one-time-code" placeholder="OTP" value={form.otp} onChange={(e) => setForm({ ...form, otp: e.target.value })} required />
         </div>
         <button className="btn-primary">طلب الشهادة</button>
         {message && <p className="text-sm text-brand-700">{message}</p>}

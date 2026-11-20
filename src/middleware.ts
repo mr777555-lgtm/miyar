@@ -11,7 +11,7 @@ import {
 } from "@/lib/security/edge";
 
 /* صفحات تتطلب جلسة (نفس سلوك next-auth/middleware السابق + مركز الأمان) */
-const PROTECTED = [/^\/(dashboard|pos|products|inventory|customers|invoices|accounting|reports|settings|security|pump-sizing)(\/|$)/];
+const PROTECTED = [/^\/(dashboard|pos|products|inventory|customers|invoices|accounting|reports|settings|security|pump-sizing|compliance|quotations|sales-orders)(\/|$)/];
 const INGEST_PATH = "/api/security/ingest";
 
 type FirewallEvent = {
@@ -57,7 +57,9 @@ function blocked(request: NextRequest, status: number, message: string, retryAft
         status,
         headers: { "content-type": "text/plain; charset=utf-8", ...headers },
       });
-  if (FIREWALL.headers) applySecurityHeaders(res.headers, isSecure(request));
+  if (FIREWALL.headers) {
+    applySecurityHeaders(res.headers, isSecure(request), request.nextUrl.pathname.startsWith("/pump/"));
+  }
   return res;
 }
 
@@ -83,9 +85,17 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const ua = (request.headers.get("user-agent") ?? "").slice(0, 300);
   const extra: Record<string, string> = {};
 
-  if (FIREWALL.enabled && !isIngest) {
+  if (FIREWALL.enabled) {
+    // نقطة التسجيل الداخلية مستثناة من CSRF/IP لكنها تخضع لحدّها الخاص
+    if (isIngest) {
+      const decision = rateLimit(`ingest:${ip}`, FIREWALL.ingestLimit, 60_000);
+      if (!decision.allowed) {
+        return blocked(request, 429, "طلبات كثيرة جدًا", decision.retryAfter);
+      }
+    }
+
     // 1) قواعد العنوان
-    if (!ipAllowed(ip, parseIpList(FIREWALL.allowIps), parseIpList(FIREWALL.denyIps))) {
+    if (!isIngest && !ipAllowed(ip, parseIpList(FIREWALL.allowIps), parseIpList(FIREWALL.denyIps))) {
       report(event, request, {
         type: "IP_BLOCKED", severity: "critical", ip, path, method: request.method, userAgent: ua,
         detail: "عنوان غير مسموح به حسب سياسة جدار الحماية",
@@ -94,7 +104,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     }
 
     // 2) حماية CSRF عبر مطابقة Origin
-    if (FIREWALL.csrf && csrfViolation(request)) {
+    if (!isIngest && FIREWALL.csrf && csrfViolation(request)) {
       report(event, request, {
         type: "CSRF_BLOCK", severity: "critical", ip, path, method: request.method, userAgent: ua,
         detail: request.headers.get("origin") ?? "origin مفقود/غير مطابق",
@@ -103,7 +113,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     }
 
     // 3) تحديد المعدل
-    if (request.method !== "OPTIONS") {
+    if (!isIngest && request.method !== "OPTIONS") {
       const login = isLoginPost;
       const limit = login ? FIREWALL.loginLimit : FIREWALL.apiLimit;
       const windowMs = login ? FIREWALL.loginWindowMs : FIREWALL.apiWindowMs;
@@ -123,7 +133,9 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
 
   const response = await guardPage(request);
   for (const [key, value] of Object.entries(extra)) response.headers.set(key, value);
-  if (FIREWALL.headers) applySecurityHeaders(response.headers, isSecure(request));
+  if (FIREWALL.headers) {
+    applySecurityHeaders(response.headers, isSecure(request), path.startsWith("/pump/"));
+  }
   response.headers.set("x-firewall", "miyar/1.0");
   return response;
 }

@@ -59,36 +59,37 @@ export async function POST(request: Request, { params }: Params) {
       }
     }
 
-    const result = await issueInvoice({
-      tenantId: order.tenantId,
-      branchId: order.branchId,
-      cashierId: user.id,
-      customerId: order.customerId,
-      type: order.customer?.vatNumber ? "STANDARD" : "SIMPLIFIED",
-      paymentMethod,
-      pricesIncludeVat: false, // أسعار أوامر البيع صافية قبل الضريبة
-      notes: order.notes ?? undefined,
-      lines: planned.map(({ line, quantity }) => ({
-        productId: line.productId,
-        name: line.itemName,
-        code: line.itemCode,
-        barcode: line.itemCode,
-        quantity,
-        unitPrice: Number(line.unitPrice),
-        // الخصم مسطّح على السطر كاملًا → يُنسَب لكمية هذه الفاتورة فقط
-        discountAmount: round2(Number(line.discountAmount) * (quantity / Number(line.quantity))),
-        taxRate: Number(line.taxRate),
-      })),
-    });
-
     const allInvoiced = order.lines.every((line) => {
       const picked = planned.find((p) => p.line.id === line.id)?.quantity ?? 0;
       return Number(line.invoicedQuantity) + picked >= Number(line.quantity) - 0.0001;
     });
 
-    await prisma.$transaction(async (tx) => {
+    // إصدار الفاتورة وتحديث حالة الطلب في معاملة واحدة — لا فاتورة بلا تحديث ولا العكس
+    const result = await prisma.$transaction(async (tx) => {
+      const issued = await issueInvoice({
+        tenantId: order.tenantId,
+        branchId: order.branchId,
+        cashierId: user.id,
+        customerId: order.customerId,
+        type: order.customer?.vatNumber ? "STANDARD" : "SIMPLIFIED",
+        paymentMethod,
+        pricesIncludeVat: false, // أسعار أوامر البيع صافية قبل الضريبة
+        notes: order.notes ?? undefined,
+        lines: planned.map(({ line, quantity }) => ({
+          productId: line.productId,
+          name: line.itemName,
+          code: line.itemCode,
+          barcode: line.itemCode,
+          quantity,
+          unitPrice: Number(line.unitPrice),
+          // الخصم مسطّح على السطر كاملًا → يُنسَب لكمية هذه الفاتورة فقط
+          discountAmount: round2(Number(line.discountAmount) * (quantity / Number(line.quantity))),
+          taxRate: Number(line.taxRate),
+        })),
+      }, tx);
+
       await tx.invoice.update({
-        where: { id: result.invoiceId },
+        where: { id: issued.invoiceId },
         data: { salesOrderId: order.id },
       });
       for (const { line, quantity } of planned) {
@@ -110,6 +111,7 @@ export async function POST(request: Request, { params }: Params) {
           -1,
         );
       }
+      return issued;
     });
 
     return NextResponse.json({

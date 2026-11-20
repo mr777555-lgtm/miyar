@@ -2,8 +2,9 @@
 port = 8501
 address = "127.0.0.1"
 headless = true
-# مطلوب لعرض التطبيق داخل iframe في صفحة مِعْيار (استخدام محلي فقط)
-enableXsrfProtection = false
+# يُعرض داخل iframe من نفس الأصل عبر /pump/ — الحماية مُفعّلة
+baseUrlPath = "/pump"
+enableXsrfProtection = true
 enableCORS = false
 
 [browser]

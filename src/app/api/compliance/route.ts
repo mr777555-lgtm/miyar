@@ -20,9 +20,9 @@ export async function GET() {
       user.branchId
         ? prisma.invoice.findMany({
             where: { tenantId: user.tenantId, branchId: user.branchId },
-            orderBy: { icv: "asc" },
+            orderBy: { icv: "desc" },
             take: 1000,
-            select: { icv: true, invoiceHash: true, previousHash: true, status: true },
+            select: { icv: true, invoiceHash: true, previousHash: true, status: true, signedXml: true },
           })
         : Promise.resolve([]),
       prisma.invoiceSubmission.count({ where: { invoice: { tenantId: user.tenantId } } }),
@@ -34,13 +34,16 @@ export async function GET() {
         : Promise.resolve(null),
     ]);
 
+    // chainChecks يتوقع ترتيبًا تصاعديًا حسب ICV
+    const orderedInvoices = [...invoices].reverse();
+
     const checks = [
       ...sellerChecks(tenant),
       ...certificateChecks(certificate, tenant.zatcaEnvironment),
-      ...chainChecks(invoices, FIRST_INVOICE_HASH),
+      ...chainChecks(orderedInvoices, FIRST_INVOICE_HASH),
     ];
 
-    const last = invoices[invoices.length - 1];
+    const last = orderedInvoices[orderedInvoices.length - 1];
 
     return NextResponse.json({
       checks,
@@ -48,7 +51,7 @@ export async function GET() {
         environment: tenant.zatcaEnvironment,
         icv: counter?.lastValue ?? 0,
         invoiceCount: invoices.length,
-        signedCount: invoices.filter((i) => i.invoiceHash).length,
+        signedCount: orderedInvoices.filter((i) => i.signedXml).length,
         submittedCount: submissions,
         clearedCount: invoices.filter((i) => i.status === "CLEARED").length,
         lastHash: last?.invoiceHash ?? FIRST_INVOICE_HASH,

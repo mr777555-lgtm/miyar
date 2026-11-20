@@ -6,8 +6,8 @@ import { useRouter } from "next/navigation";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("admin@zatca-pos.local");
-  const [password, setPassword] = useState("Admin@123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -59,9 +59,6 @@ export default function LoginPage() {
             {loading ? "جارٍ الدخول..." : "دخول"}
           </button>
 
-          <p className="border-t border-ink-900/10 pt-4 text-center font-mono text-[10px] leading-relaxed text-ink-400">
-            حسابات تجريبية: admin / accountant / cashier@zatca-pos.local — Admin@123
-          </p>
         </div>
       </form>
     </main>

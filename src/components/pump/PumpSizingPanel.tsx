@@ -2,7 +2,7 @@
 
 import { PageHeading } from "@/components/ui/Primitives";
 
-const DEFAULT_URL = "http://localhost:8501";
+const DEFAULT_URL = "/pump/";
 
 export function PumpSizingPanel() {
   const url = process.env.NEXT_PUBLIC_PUMP_SIZING_URL ?? DEFAULT_URL;

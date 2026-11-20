@@ -4,6 +4,7 @@ import { apiError } from "@/lib/api";
 import { requestComplianceCSID } from "@/lib/zatca/client";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
+import { assertOwned } from "@/lib/tenant";
 
 const schema = z.object({
   branchId: z.string().uuid(),
@@ -19,6 +20,7 @@ export async function POST(request: Request) {
     const parsed = schema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 422 });
 
+    await assertOwned(user.tenantId, { branch: [parsed.data.branchId] });
     const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: user.tenantId } });
     const token = Buffer.from(`${parsed.data.csid}:${parsed.data.secret}`).toString("base64");
     const result = await requestComplianceCSID(
@@ -30,7 +32,8 @@ export async function POST(request: Request) {
     );
 
     if (!result.accepted) {
-      return NextResponse.json({ error: "رفضت بوابة ZATCA الطلب", detail: result.body }, { status: 502 });
+      console.error("zatca_onboarding_rejected", result.status, result.body);
+      return NextResponse.json({ error: "رفضت بوابة ZATCA الطلب" }, { status: 502 });
     }
 
     let responseData: Record<string, string> = {};

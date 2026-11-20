@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
+import { assertOwned } from "@/lib/tenant";
 
 const schema = z.object({
   code: z.string().min(1),
@@ -36,6 +37,7 @@ export async function POST(request: Request) {
     const user = await requireAuth(["ADMIN", "ACCOUNTANT"]);
     const parsed = schema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 422 });
+    await assertOwned(user.tenantId, { account: [parsed.data.parentId] });
     const account = await prisma.account.create({
       data: {
         tenantId: user.tenantId,

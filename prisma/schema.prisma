@@ -912,21 +912,25 @@ model SecurityEvent {
   userAgent String?
   detail    String?
   source    String   @default("middleware") // middleware / auth / api
+  tenantId  String?  @db.Uuid               // null = أحداث عامة من الـ middleware
   createdAt DateTime @default(now())
 
   @@index([type, createdAt])
   @@index([createdAt])
+  @@index([tenantId, createdAt])
 }
 
 /// قاعدة IP تُدار من مركز الأمان وتُطبَّق على طلبات الـ API
 model FirewallRule {
   id          String   @id @default(uuid()) @db.Uuid
   kind        String                      // IP_BLOCK / IP_ALLOW
-  value       String   @unique            // IP أو CIDR
+  value       String                      // IP أو CIDR
   reason      String?
   enabled     Boolean  @default(true)
   createdBy   String?
+  tenantId    String?  @db.Uuid
   createdAt   DateTime @default(now())
 
+  @@unique([tenantId, value])
   @@index([kind, enabled])
 }

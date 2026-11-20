@@ -32,6 +32,7 @@ export async function POST(request: Request) {
         ...parsed.data,
         reason: parsed.data.reason || null,
         createdBy: user.id,
+        tenantId: user.tenantId,
       },
     });
     await logRequestEvent({
@@ -39,6 +40,7 @@ export async function POST(request: Request) {
       severity: "warning",
       detail: `${parsed.data.kind} ${parsed.data.value}`,
       source: "api",
+      tenantId: user.tenantId,
     });
     return NextResponse.json(rule, { status: 201 });
   } catch (error) {

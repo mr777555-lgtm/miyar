@@ -5,7 +5,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { z } from "zod";
 import { prisma } from "./prisma";
 import { logSecurityEvent, requestContext } from "./security/audit";
-import { clientIp, ipAllowed } from "./security/edge";
+import { ipAllowed } from "./security/edge";
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -14,7 +14,7 @@ const loginSchema = z.object({
 
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma),
-  session: { strategy: "jwt" },
+  session: { strategy: "jwt", maxAge: 8 * 60 * 60 },
   pages: { signIn: "/login" },
   providers: [
     CredentialsProvider({
@@ -62,10 +62,10 @@ export const authOptions: NextAuthOptions = {
         const user = await prisma.user.findUnique({
           where: { email: parsed.data.email },
         });
-        if (!user || !user.isActive) return fail(`محاولة دخول ببريد غير نشط: ${parsed.data.email}`);
+        if (!user || !user.isActive) return fail(`محاولة دخول بحساب غير نشط: ${user?.id ?? "unknown"}`);
 
         const valid = await compare(parsed.data.password, user.passwordHash);
-        if (!valid) return fail(`كلمة مرور خاطئة: ${parsed.data.email}`);
+        if (!valid) return fail(`كلمة مرور خاطئة للمستخدم: ${user.id}`);
 
         await prisma.user.update({
           where: { id: user.id },
@@ -74,8 +74,9 @@ export const authOptions: NextAuthOptions = {
         await logSecurityEvent({
           type: "LOGIN_SUCCESS",
           severity: "info",
-          detail: `دخول ناجح: ${parsed.data.email}`,
+          detail: `دخول ناجح: ${user.id}`,
           source: "auth",
+          tenantId: user.tenantId,
           ...ctx,
         });
 

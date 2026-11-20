@@ -1,10 +1,10 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
-import { requireAuth } from "@/lib/rbac";
-import { issueInvoice } from "@/lib/zatca";
-import { createInvoiceSchema } from "@/validators/invoice";
 import { prisma } from "@/lib/prisma";
+import { requireAuth } from "@/lib/rbac";
+import { issueInvoice, type IssueInvoiceResult } from "@/lib/zatca";
+import { createInvoiceSchema } from "@/validators/invoice";
 
 /** GET /api/invoices — قائمة فواتير المؤسسة */
 export async function GET() {
@@ -26,7 +26,7 @@ export async function GET() {
   }
 }
 
-/** POST /api/invoices — إنشاء فاتورة ZATCA كاملة */
+/** POST /api/invoices — إنشاء فاتورة ZATCA كاملة داخل معاملة ذرية واحدة */
 export async function POST(request: Request) {
   try {
     const user = await requireAuth();
@@ -38,36 +38,38 @@ export async function POST(request: Request) {
         { status: 422 }
       );
     }
+    const branchId = user.branchId;
+    if (!branchId) throw new Error("المستخدم غير مرتبط بفرع");
 
-    if (!user.branchId) throw new Error("المستخدم غير مرتبط بفرع");
-
-    // إعادة إرسال آمنة: نفس المفتاح يُرجع نفس النتيجة ولا ينشئ فاتورة ثانية
     const idempotencyKey = parsed.data.idempotencyKey;
-    if (idempotencyKey) {
-      const existing = await prisma.idempotencyKey.findUnique({
-        where: { tenantId_key: { tenantId: user.tenantId, key: idempotencyKey } },
-        select: { result: true },
-      });
-      if (existing) return NextResponse.json(existing.result, { status: 201 });
-    }
+    const result = await prisma.$transaction(async (tx) => {
+      if (idempotencyKey) {
+        const existing = await tx.idempotencyKey.findUnique({
+          where: { tenantId_key: { tenantId: user.tenantId, key: idempotencyKey } },
+          select: { result: true },
+        });
+        if (existing) return existing.result as unknown as IssueInvoiceResult;
+        // الحجز داخل نفس المعاملة يمنع إنشاء فاتورتين عند إعادة الإرسال المتزامنة
+        await tx.idempotencyKey.create({
+          data: { tenantId: user.tenantId, key: idempotencyKey, result: {} },
+        });
+      }
 
-    const result = await issueInvoice({
-      tenantId: user.tenantId,
-      branchId: user.branchId,
-      cashierId: user.id,
-      ...parsed.data,
+      const issued = await issueInvoice({
+        tenantId: user.tenantId,
+        branchId,
+        cashierId: user.id,
+        ...parsed.data,
+      }, tx);
+
+      if (idempotencyKey) {
+        await tx.idempotencyKey.update({
+          where: { tenantId_key: { tenantId: user.tenantId, key: idempotencyKey } },
+          data: { result: issued as unknown as Prisma.InputJsonValue },
+        });
+      }
+      return issued;
     });
-
-    if (idempotencyKey) {
-      await prisma.idempotencyKey.createMany({
-        data: [{
-          tenantId: user.tenantId,
-          key: idempotencyKey,
-          result: result as unknown as Prisma.InputJsonValue,
-        }],
-        skipDuplicates: true,
-      });
-    }
 
     return NextResponse.json(result, { status: 201 });
   } catch (error) {

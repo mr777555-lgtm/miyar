@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
+import { clientIp } from "./edge";
 
 export type SecurityEventInput = {
   type: string;
@@ -10,6 +11,7 @@ export type SecurityEventInput = {
   userAgent?: string | null;
   detail?: string | null;
   source?: string;
+  tenantId?: string | null;
 };
 
 export type RequestContext = {
@@ -23,12 +25,8 @@ export type RequestContext = {
 export async function requestContext(): Promise<RequestContext> {
   try {
     const h = await headers();
-    const first = (name: string) => (h.get(name) ?? "").split(",")[0]?.trim() ?? "";
-    let ip = first("cf-connecting-ip") || first("x-forwarded-for") || first("x-real-ip");
-    ip = ip.replace(/^::ffff:/, "");
-    if (ip === "::1" || ip === "0:0:0:0:0:0:0:1") ip = "127.0.0.1";
     return {
-      ip: ip || "unknown",
+      ip: clientIp(h),
       path: h.get("x-invoke-path") || h.get("next-url") || "(server)",
       method: h.get("x-forwarded-method") || "(server)",
       userAgent: (h.get("user-agent") ?? "").slice(0, 300),
@@ -51,6 +49,7 @@ export async function logSecurityEvent(input: SecurityEventInput): Promise<void>
         userAgent: input.userAgent?.slice(0, 300) ?? null,
         detail: input.detail?.slice(0, 1000) ?? null,
         source: (input.source ?? "api").slice(0, 32),
+        tenantId: input.tenantId ?? null,
       },
     });
   } catch {

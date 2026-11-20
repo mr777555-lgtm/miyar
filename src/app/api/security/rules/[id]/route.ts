@@ -9,11 +9,11 @@ type Params = { params: Promise<{ id: string }> };
 /** PATCH /api/security/rules/[id] — تفعيل/تعطيل قاعدة */
 export async function PATCH(request: Request, { params }: Params) {
   try {
-    await requireAuth(["ADMIN"]);
+    const user = await requireAuth(["ADMIN"]);
     const { id } = await params;
     const body = (await request.json()) as { enabled?: boolean };
     const rule = await prisma.firewallRule.update({
-      where: { id },
+      where: { id, tenantId: user.tenantId },
       data: { enabled: Boolean(body.enabled) },
     });
     await logRequestEvent({
@@ -21,6 +21,7 @@ export async function PATCH(request: Request, { params }: Params) {
       severity: "warning",
       detail: `${rule.kind} ${rule.value} → ${rule.enabled ? "مفعّلة" : "معطّلة"}`,
       source: "api",
+      tenantId: user.tenantId,
     });
     return NextResponse.json(rule);
   } catch (error) {
@@ -31,14 +32,15 @@ export async function PATCH(request: Request, { params }: Params) {
 /** DELETE /api/security/rules/[id] — حذف قاعدة */
 export async function DELETE(_request: Request, { params }: Params) {
   try {
-    await requireAuth(["ADMIN"]);
+    const user = await requireAuth(["ADMIN"]);
     const { id } = await params;
-    const rule = await prisma.firewallRule.delete({ where: { id } });
+    const rule = await prisma.firewallRule.delete({ where: { id, tenantId: user.tenantId } });
     await logRequestEvent({
       type: "FIREWALL_RULE_REMOVED",
       severity: "warning",
       detail: `${rule.kind} ${rule.value}`,
       source: "api",
+      tenantId: user.tenantId,
     });
     return NextResponse.json({ ok: true });
   } catch (error) {

@@ -37,7 +37,7 @@ async function enforceIpRules(): Promise<void> {
       select: { value: true },
     });
     if (blocks.length === 0) return;
-    if (!ipAllowed(ip, [], [], blocks.map((b) => b.value))) {
+    if (ip !== "unknown" && blocks.length && !ipAllowed(ip, [], [], blocks.map((b) => b.value))) {
       await logRequestEvent({
         type: "IP_BLOCKED",
         severity: "critical",
@@ -62,14 +62,52 @@ export async function requireAuth(required?: UserRole | UserRole[]): Promise<Ses
     throw new Error("UNAUTHORIZED");
   }
   const user = session.user as SessionUser;
-  if (required && !hasRole(user.role, required)) {
+
+  // الرمز وحده غير كافٍ: نتحقق من الحالة والدور والمؤسسة/الفرع من قاعدة البيانات
+  const fresh = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { isActive: true, role: true, tenantId: true, branchId: true },
+  });
+  if (!fresh?.isActive) {
+    await logRequestEvent({
+      type: "UNAUTHORIZED",
+      severity: "warning",
+      detail: `حساب غير نشط أو محذوف: ${user.id}`,
+      source: "api",
+      tenantId: user.tenantId,
+    });
+    throw new Error("UNAUTHORIZED");
+  }
+  if (
+    fresh.role !== user.role ||
+    fresh.tenantId !== user.tenantId ||
+    fresh.branchId !== user.branchId
+  ) {
     await logRequestEvent({
       type: "FORBIDDEN",
       severity: "warning",
-      detail: `المستخدم ${user.email ?? user.id} حاول الوصول بصلاحية ${user.role} بينما المطلوب ${String(required)}`,
+      detail: `تغيّرت صلاحيات المستخدم ${user.id} بعد إصدار الرمز`,
       source: "api",
+      tenantId: user.tenantId,
     });
     throw new Error("FORBIDDEN");
   }
-  return user;
+
+  const current: SessionUser = {
+    ...user,
+    role: fresh.role,
+    tenantId: fresh.tenantId,
+    branchId: fresh.branchId,
+  };
+  if (required && !hasRole(current.role, required)) {
+    await logRequestEvent({
+      type: "FORBIDDEN",
+      severity: "warning",
+      detail: `المستخدم ${user.id} حاول الوصول بصلاحية ${current.role} بينما المطلوب ${String(required)}`,
+      source: "api",
+      tenantId: user.tenantId,
+    });
+    throw new Error("FORBIDDEN");
+  }
+  return current;
 }

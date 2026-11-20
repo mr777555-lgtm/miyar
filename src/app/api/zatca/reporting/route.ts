@@ -27,8 +27,9 @@ export async function POST(request: Request) {
       },
     });
     if (!invoice) return NextResponse.json({ error: "الفاتورة غير موجودة" }, { status: 404 });
-    if (!invoice.invoiceHash || !invoice.xmlContent) {
-      return NextResponse.json({ error: "الفاتورة غير موقّعة/مجهزة للإرسال" }, { status: 409 });
+    // لا تُرسل فاتورة غير موقّعة إلى ZATCA تحت أي ظرف
+    if (!invoice.signedXml || !invoice.invoiceHash || !invoice.xmlContent) {
+      return NextResponse.json({ error: "الفاتورة غير موقّعة" }, { status: 409 });
     }
 
     const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: user.tenantId } });
@@ -36,8 +37,13 @@ export async function POST(request: Request) {
       where: { tenantId: user.tenantId, branchId: invoice.branchId, isActive: true },
       orderBy: { createdAt: "desc" },
     });
-    if (!certificate?.token) {
-      return NextResponse.json({ error: "لا توجد شهادة ZATCA نشطة لهذا الفرع" }, { status: 409 });
+    if (
+      !certificate?.token ||
+      !certificate.privateKey ||
+      !certificate.certificate ||
+      (certificate.expiresAt && certificate.expiresAt <= new Date())
+    ) {
+      return NextResponse.json({ error: "لا توجد شهادة ZATCA صالحة لهذا الفرع" }, { status: 409 });
     }
 
     const config = {

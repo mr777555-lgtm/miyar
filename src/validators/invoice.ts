@@ -24,7 +24,6 @@ export const createInvoiceSchema = z.object({
   paymentMethod: z.enum(["CASH", "CARD", "BANK_TRANSFER", "APPLE_PAY", "OTHER"]),
   lines: z.array(invoiceLineSchema).min(1, "الفاتورة تحتاج صنفًا واحدًا على الأقل"),
   notes: z.string().optional(),
-  sign: z.boolean().optional(),
   /** أسعار الأصناف المدخلة شاملة ضريبة القيمة المضافة (تُحوَّل إلى صافي قبل احتسابها) */
   pricesIncludeVat: z.boolean().optional(),
   /** مفتاح منع التكرار عند إعادة إرسال فاتورة أُنجزت أثناء انقطاع الاتصال */

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
+import { assertOwned } from "@/lib/tenant";
 
 const productSchema = z.object({
   name: z.string().min(1),
@@ -37,6 +38,7 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 422 });
     }
+    await assertOwned(user.tenantId, { category: [parsed.data.categoryId] });
     const product = await prisma.product.create({
       data: { tenantId: user.tenantId, ...parsed.data },
     });

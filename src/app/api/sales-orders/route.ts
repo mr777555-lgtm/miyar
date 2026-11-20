@@ -3,6 +3,7 @@ import { apiError } from "@/lib/api";
 import { calculateDocument, documentNumber } from "@/lib/documents";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
+import { assertOwned } from "@/lib/tenant";
 import { createSalesOrderSchema } from "@/validators/document";
 
 /** GET /api/sales-orders */
@@ -37,6 +38,11 @@ export async function POST(request: Request) {
     if (!user.branchId) throw new Error("المستخدم غير مرتبط بفرع");
 
     const body = parsed.data;
+    await assertOwned(user.tenantId, {
+      customer: [body.customerId],
+      quotation: [body.quotationId],
+      product: body.lines.map((l) => l.productId),
+    });
     const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: user.tenantId } });
     const vatRate = body.vatRate ?? Number(tenant.vatRate);
     const calc = calculateDocument(body.lines, vatRate);

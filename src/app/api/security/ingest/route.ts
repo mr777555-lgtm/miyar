@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { FIREWALL } from "@/lib/security/edge";
@@ -16,7 +17,9 @@ const schema = z.object({
 
 export async function POST(request: Request) {
   try {
-    if (request.headers.get("x-firewall-secret") !== FIREWALL.ingestSecret) {
+    const supplied = Buffer.from(request.headers.get("x-firewall-secret") ?? "");
+    const expected = Buffer.from(FIREWALL.ingestSecret);
+    if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
       return NextResponse.json({ error: "غير مصرّح" }, { status: 401 });
     }
     const parsed = schema.safeParse(await request.json());

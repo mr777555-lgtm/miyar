@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
+import { assertOwned } from "@/lib/tenant";
 
 const adjustSchema = z.object({
   branchId: z.string().uuid(),
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
     const parsed = adjustSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 422 });
     const { branchId, productId, quantity, unitCost, note } = parsed.data;
+    await assertOwned(user.tenantId, { branch: [branchId], product: [productId] });
 
     const result = await prisma.$transaction(async (tx) => {
       const stock = await tx.stock.upsert({

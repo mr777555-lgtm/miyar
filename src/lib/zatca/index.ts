@@ -1,4 +1,4 @@
-import type { PaymentMethod } from "@prisma/client";
+import type { PaymentMethod, Prisma } from "@prisma/client";
 import { createInvoiceJournalEntry } from "../accounting/journal";
 import { prisma } from "../prisma";
 import { round2 } from "../utils";
@@ -28,8 +28,6 @@ export interface IssueInvoiceInput {
   paymentMethod: PaymentMethod;
   lines: IssueInvoiceLineInput[];
   notes?: string;
-  /** توقيع الملف بمفتاح الشهادة المخزّن للفرع إن وُجد */
-  sign?: boolean;
   /** أسعار الأصناف شاملة الضريبة (مثل أسعار البيع بالمحل) — تُحوَّل إلى صافي ZATCA */
   pricesIncludeVat?: boolean;
 }
@@ -58,28 +56,41 @@ function saudiNow(): { date: string; time: string; iso: string } {
 }
 
 /**
- * Creating a ZATCA-compliant invoice end-to-end:
- * ICV → PreviousHash → QR(TLV) → UBL XML → SHA-256 Hash → Signature → DB + Journal + Stock
+ * ICV → PreviousHash → QR(TLV) → UBL XML → Hash → Signature → DB + Journal + Stock
+ * كل الخطوات في معاملة واحدة لمنع فجوات السلسلة وتكرار الفواتير عند التزامن.
  */
-export async function issueInvoice(input: IssueInvoiceInput): Promise<IssueInvoiceResult> {
+export async function issueInvoice(
+  input: IssueInvoiceInput,
+  tx?: Prisma.TransactionClient,
+): Promise<IssueInvoiceResult> {
+  if (tx) return issueInvoiceTx(input, tx);
+  return prisma.$transaction((client) => issueInvoiceTx(input, client));
+}
+
+async function issueInvoiceTx(
+  input: IssueInvoiceInput,
+  tx: Prisma.TransactionClient,
+): Promise<IssueInvoiceResult> {
   const [tenant, branch, customer] = await Promise.all([
-    prisma.tenant.findUniqueOrThrow({ where: { id: input.tenantId } }),
-    prisma.branch.findUniqueOrThrow({ where: { id: input.branchId } }),
+    tx.tenant.findUniqueOrThrow({ where: { id: input.tenantId } }),
+    tx.branch.findFirstOrThrow({ where: { id: input.branchId, tenantId: input.tenantId } }),
     input.customerId
-      ? prisma.customer.findUnique({ where: { id: input.customerId } })
+      ? tx.customer.findFirst({ where: { id: input.customerId, tenantId: input.tenantId } })
       : Promise.resolve(null),
   ]);
 
   const isStandard = input.type.startsWith("STANDARD");
-  if (isStandard && !customer?.vatNumber) {
-    throw new Error("B2B_INVOICE_REQUIRES_CUSTOMER_VAT");
-  }
+  if (isStandard && !customer?.vatNumber) throw new Error("B2B_INVOICE_REQUIRES_CUSTOMER_VAT");
   if (input.lines.length === 0) throw new Error("INVOICE_HAS_NO_LINES");
 
+  // كل صنف يجب أن يعود إلى هذه المؤسسة
+  const productIds = [...new Set(input.lines.map((l) => l.productId).filter((v): v is string => Boolean(v)))];
+  if (productIds.length) {
+    const owned = await tx.product.count({ where: { tenantId: input.tenantId, id: { in: productIds } } });
+    if (owned !== productIds.length) throw new Error("INVALID_REFERENCE");
+  }
+
   // ---------- حساب المبالغ ----------
-  // أسعار ZATCA في الـ UBL يجب أن تكون صافية من الضريبة. إذا كانت المدخلات
-  // شاملة (أسعار البيع في المحل) نستخرج الصافي والضريبة من المبلغ الشامل
-  // حتى لا يُضاف 15% مرتين ويختلف إجمالي الفاتورة عن ما رآه العميل.
   const mappedLines = input.lines.map((line, index) => {
     const quantity = Number(line.quantity);
     const rawUnitPrice = Number(line.unitPrice);
@@ -122,14 +133,13 @@ export async function issueInvoice(input: IssueInvoiceInput): Promise<IssueInvoi
   const vatAmount = round2(mappedLines.reduce((s, l) => s + l.taxAmount, 0));
   const totalIncludingVat = round2(totalExcludingVat + vatAmount);
 
-  // ---------- هوية الفاتورة ----------
-  const icv = await nextICV(tenant.id, branch.id);
-  const previousHash = await lastInvoiceHash(tenant.id, branch.id);
+  // ---------- هوية الفاتورة (داخل المعاملة) ----------
+  const icv = await nextICV(tx, tenant.id, branch.id);
+  const previousHash = await lastInvoiceHash(tx, tenant.id, branch.id);
   const now = saudiNow();
   const invoiceNumber = `INV-${now.date.slice(0, 4)}-${String(icv).padStart(5, "0")}`;
   const uuid = crypto.randomUUID();
 
-  // ---------- QR (TLV → Base64) ----------
   const qrBase64 = generateInvoiceQRBase64({
     sellerName: tenant.nameAr ?? tenant.name,
     vatNumber: tenant.vatNumber,
@@ -138,7 +148,6 @@ export async function issueInvoice(input: IssueInvoiceInput): Promise<IssueInvoi
     vatAmount,
   });
 
-  // ---------- UBL XML ----------
   const xml = buildInvoiceXml({
     invoiceNumber,
     uuid,
@@ -187,16 +196,23 @@ export async function issueInvoice(input: IssueInvoiceInput): Promise<IssueInvoi
 
   const invoiceHash = computeInvoiceHash(xml);
 
-  // ---------- التوقيع الرقمي (اختياري) ----------
+  // ---------- التوقيع الرقمي ----------
+  // القرار هنا على الخادم فقط؛ العميل لا يملك تبديله. في الإنتاج يُلزم بـ ZATCA_REQUIRE_SIGNING.
   let signedXml: string | null = null;
   let digitalSignature: string | null = null;
-  if (input.sign) {
-    const certificate = await prisma.zATCACertificate.findFirst({
-      where: { tenantId: tenant.id, branchId: branch.id, isActive: true },
-      orderBy: { createdAt: "desc" },
-    });
-    if (!certificate?.privateKey) throw new Error("NO_ACTIVE_ZATCA_CERTIFICATE");
-    const signed = signInvoiceXml(xml, certificate.privateKey, {
+  const certificate = await tx.zATCACertificate.findFirst({
+    where: { tenantId: tenant.id, branchId: branch.id, isActive: true },
+    orderBy: { createdAt: "desc" },
+  });
+  const usable =
+    Boolean(certificate?.privateKey && certificate?.certificate && certificate?.token) &&
+    (!certificate?.expiresAt || certificate.expiresAt > new Date());
+
+  if (process.env.ZATCA_REQUIRE_SIGNING === "true" && !usable) {
+    throw new Error("NO_USABLE_ZATCA_CERTIFICATE");
+  }
+  if (usable && certificate) {
+    const signed = signInvoiceXml(xml, certificate.privateKey!, {
       certificateBase64: certificate.certificate ?? undefined,
       signingTime: now.iso,
     });
@@ -205,104 +221,97 @@ export async function issueInvoice(input: IssueInvoiceInput): Promise<IssueInvoi
   }
 
   // ---------- الحفظ + القيد الآلي + حركة المخزون ----------
-  const invoice = await prisma.$transaction(async (tx) => {
-    const created = await tx.invoice.create({
+  const created = await tx.invoice.create({
+    data: {
+      tenantId: tenant.id,
+      branchId: branch.id,
+      cashierId: input.cashierId ?? null,
+      customerId: customer?.id ?? null,
+      uuid,
+      icv,
+      invoiceNumber,
+      type: input.type,
+      status: "ISSUED",
+      issueDate: new Date(`${now.date}T00:00:00Z`),
+      issueTime: new Date(`1970-01-01T${now.time}Z`),
+      sellerName: tenant.nameAr ?? tenant.name,
+      sellerVatNumber: tenant.vatNumber,
+      sellerAddress: tenant.address,
+      sellerCrNumber: tenant.crNumber,
+      buyerName: customer ? customer.nameAr ?? customer.name : null,
+      buyerVatNumber: customer?.vatNumber ?? null,
+      buyerAddress: customer?.address ?? null,
+      buyerCrNumber: customer?.crNumber ?? null,
+      currency: tenant.currency,
+      subtotal,
+      discountAmount,
+      totalExcludingVat,
+      vatRate: tenant.vatRate,
+      vatAmount,
+      totalIncludingVat,
+      amountDue: totalIncludingVat,
+      qrCode: qrBase64,
+      invoiceHash,
+      previousHash,
+      xmlContent: xml,
+      signedXml,
+      digitalSignature,
+      paymentMethod: input.paymentMethod,
+      paidAmount: totalIncludingVat,
+      issuedAt: new Date(),
+      lines: {
+        create: mappedLines.map(({ net: _net, ...line }) => ({
+          lineNumber: line.lineNumber,
+          productId: line.productId,
+          itemName: line.itemName,
+          itemCode: line.itemCode,
+          barcode: line.barcode,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice,
+          discountAmount: line.discountAmount,
+          taxRate: line.taxRate,
+          taxAmount: line.taxAmount,
+          lineTotal: line.lineTotal,
+        })),
+      },
+      payments: {
+        create: [{ method: input.paymentMethod, amount: totalIncludingVat }],
+      },
+    },
+  });
+
+  await createInvoiceJournalEntry(tx, {
+    tenantId: tenant.id,
+    invoiceId: created.id,
+    entryNumber: `JE-${now.date.slice(0, 4)}-${String(icv).padStart(5, "0")}`,
+    date: new Date(`${now.date}T00:00:00Z`),
+    description: `قيد فاتورة ${invoiceNumber}`,
+    paymentMethod: input.paymentMethod,
+    netAmount: totalExcludingVat,
+    vatAmount,
+    total: totalIncludingVat,
+  });
+
+  for (const line of mappedLines) {
+    if (!line.productId) continue;
+    await tx.stock.updateMany({
+      where: { tenantId: tenant.id, branchId: branch.id, productId: line.productId },
+      data: { quantity: { decrement: line.quantity } },
+    });
+    await tx.stockMovement.create({
       data: {
         tenantId: tenant.id,
         branchId: branch.id,
-        cashierId: input.cashierId ?? null,
-        customerId: customer?.id ?? null,
-        uuid,
-        icv,
-        invoiceNumber,
-        type: input.type,
-        status: "ISSUED",
-        issueDate: new Date(`${now.date}T00:00:00Z`),
-        issueTime: new Date(`1970-01-01T${now.time}Z`),
-        sellerName: tenant.nameAr ?? tenant.name,
-        sellerVatNumber: tenant.vatNumber,
-        sellerAddress: tenant.address,
-        sellerCrNumber: tenant.crNumber,
-        buyerName: customer ? customer.nameAr ?? customer.name : null,
-        buyerVatNumber: customer?.vatNumber ?? null,
-        buyerAddress: customer?.address ?? null,
-        buyerCrNumber: customer?.crNumber ?? null,
-        currency: tenant.currency,
-        subtotal,
-        discountAmount,
-        totalExcludingVat,
-        vatRate: tenant.vatRate,
-        vatAmount,
-        totalIncludingVat,
-        amountDue: totalIncludingVat,
-        qrCode: qrBase64,
-        invoiceHash,
-        previousHash,
-        xmlContent: xml,
-        signedXml,
-        digitalSignature,
-        paymentMethod: input.paymentMethod,
-        paidAmount: totalIncludingVat,
-        issuedAt: new Date(),
-        lines: {
-          create: mappedLines.map(({ net: _net, ...line }) => ({
-            lineNumber: line.lineNumber,
-            productId: line.productId,
-            itemName: line.itemName,
-            itemCode: line.itemCode,
-            barcode: line.barcode,
-            quantity: line.quantity,
-            unitPrice: line.unitPrice,
-            discountAmount: line.discountAmount,
-            taxRate: line.taxRate,
-            taxAmount: line.taxAmount,
-            lineTotal: line.lineTotal,
-          })),
-        },
-        payments: {
-          create: [{
-            method: input.paymentMethod,
-            amount: totalIncludingVat,
-          }],
-        },
+        productId: line.productId,
+        type: "SALE",
+        quantity: -line.quantity,
+        reference: invoiceNumber,
       },
     });
-
-    await createInvoiceJournalEntry(tx, {
-      tenantId: tenant.id,
-      invoiceId: created.id,
-      entryNumber: `JE-${now.date.slice(0, 4)}-${String(icv).padStart(5, "0")}`,
-      date: new Date(`${now.date}T00:00:00Z`),
-      description: `قيد فاتورة ${invoiceNumber}`,
-      paymentMethod: input.paymentMethod,
-      netAmount: totalExcludingVat,
-      vatAmount,
-      total: totalIncludingVat,
-    });
-
-    for (const line of mappedLines) {
-      if (!line.productId) continue;
-      await tx.stock.updateMany({
-        where: { tenantId: tenant.id, branchId: branch.id, productId: line.productId },
-        data: { quantity: { decrement: line.quantity } },
-      });
-      await tx.stockMovement.create({
-        data: {
-          tenantId: tenant.id,
-          branchId: branch.id,
-          productId: line.productId,
-          type: "SALE",
-          quantity: -line.quantity,
-          reference: invoiceNumber,
-        },
-      });
-    }
-
-    return created;
-  });
+  }
 
   return {
-    invoiceId: invoice.id,
+    invoiceId: created.id,
     invoiceNumber,
     icv,
     qrBase64,
