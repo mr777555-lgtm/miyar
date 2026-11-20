@@ -111,9 +111,9 @@ Invoice #3:  hash₃ = SHA256(XML₃),  previousHash = hash₂
 
 ---
 
-## 8. ملاحظات النشر السحابي
+## 8. ملاحظات التشغيل المحلي (مجاني 100%)
 
-- استخدم `DATABASE_URL` مع `?pgbouncer=true&connection_limit=1` للاتصال من Functions.
-- استخدم `DIRECT_URL` (بدون pgbouncer) لتشغيل `prisma migrate`.
-- يُفضّل تخزين `privateKey` في خدمة أسرار (Supabase Vault / Vercel Secrets) وليس في الجدول مباشرة في الإنتاج.
+- `DATABASE_URL` و`DIRECT_URL` يشيران إلى PostgreSQL المحلي؛ لا حاجة إلى pgbouncer.
+- أسرار ZATCA مشفّرة داخل قاعدة البيانات بمفتاح `.env` (`ZATCA_SECRET_ENCRYPTION_KEY`) دون خدمة مدفوعة.
+- لا يوجد نشر سحابي أو استضافة مدفوعة مطلوبة.
 - فهرسة `@@index([tenantId, issueDate])` و`@@index([tenantId, status])` لتسريع لوحة التحكم.

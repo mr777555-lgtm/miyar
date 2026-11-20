@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "مِعْيار | محاسبة ونقاط بيع متوافقة مع ZATCA",
-  description: "مِعْيار — نظام محاسبي سحابي مفتوح المصدر ونقاط بيع، متوافق مع متطلبات الفوترة الإلكترونية السعودية (ZATCA).",
+  description: "مِعْيار — نظام محاسبي محلي مفتوح المصدر ومجاني 100% ونقاط بيع، متوافق مع متطلبات الفوترة الإلكترونية السعودية (ZATCA).",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

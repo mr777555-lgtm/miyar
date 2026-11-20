@@ -2,7 +2,7 @@
   "name": "zatca-pos",
   "version": "0.1.0",
   "private": true,
-  "description": "نظام محاسبي ونقاط بيع سحابي مفتوح المصدر متوافق مع الفوترة الإلكترونية ZATCA",
+  "description": "نظام محاسبي ونقاط بيع محلي مفتوح المصدر ومجاني 100% متوافق مع الفوترة الإلكترونية ZATCA",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

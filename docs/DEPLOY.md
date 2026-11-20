@@ -1,7 +1,13 @@
-# إعداد قاعدة البيانات والنشر
+# إعداد قاعدة البيانات والتشغيل المحلي
 
-> المشروع يعمل حاليًا **محليًا فقط**. لا توجد عملية نشر عامة ولا remote pushing.
-> راجع [SECURITY.md](./SECURITY.md) قبل أي توسيع.
+> المشروع يعمل **محليًا فقط وبـ 100% مجاني**. لا توجد عملية نشر عامة ولا remote pushing
+> ولا أي خدمة مدفوعة أو اشتراك. راجع [SECURITY.md](./SECURITY.md) قبل أي توسيع.
+>
+> **الافتراضي المطلوب:** PostgreSQL محلي (مضمّن في `runtime/pg` أو Docker) + التطبيق + Streamlit
+> على جهاز واحد. الخيارات السحابية أدناه بدائل مجانية اختيارية وليست شرطًا للتشغيل.
+
+الخطوط المستخدمة (IBM Plex Sans Arabic / IBM Plex Mono / Noto Kufi Arabic) مفتوحة المصدر
+بترخيص SIL OFL المجاني، ولا تتطلب أي اشتراك. يمكن تشغيل التطبيق دون اتصال بالإنترنت بعد تثبيت الحزم.
 
 ## المتغيرات المطلوبة قبل التشغيل
 
@@ -29,23 +35,30 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 `FIREWALL_INGEST_SECRET` إلزامي وبدون قيمة افتراضية. `TRUST_PROXY_HOPS=0` يعني اتصالًا مباشرًا؛
 لا ترفعه إلا خلف reverse proxy موثوق يضيف `X-Forwarded-For`.
 
-## الخيار 1: Supabase (مجاني)
+## الخيار 1 (الافتراضي، مجاني): PostgreSQL محلي
+
+يعمل بدون أي حساب خارجي أو اتصال إنترنت؛ هذا هو المسار الموصى به بالكامل.
+استخدم `runtime/pg` المرفق أو Docker أدناه. لا تحتاج Supabase ولا Neon ولا Vercel.
+
+## الخيار 2 (بديل اختياري مجاني، غير مطلوب): Supabase
+
+الطبقة المجانية كافية للتجربة، لكنها ليست شرطًا. إن استخدمتها:
 
 1. أنشئ مشروعًا جديدًا على [supabase.com](https://supabase.com).
 2. من **Project Settings → Database**:
    - انسخ **Connection string (URI)** واستخدمه في `DIRECT_URL` (بدون pgbouncer).
    - انسخ **Connection pooling → Transaction** واستخدمه في `DATABASE_URL` وأضف `?pgbouncer=true&connection_limit=1`.
 3. من **SQL Editor** نفّذ مخطط Prisma عبر migrate (انظر أدناه).
-4. استخدم **Supabase Vault** أو متغير بيئة مشفّرًا لـ `ZATCA_SECRET_ENCRYPTION_KEY`؛ لا تخزّنه في قاعدة البيانات.
+4. احتفظ بـ `ZATCA_SECRET_ENCRYPTION_KEY` في `.env` فقط؛ التشفير مطبّق محليًا في `src/lib/zatca/secrets.ts`.
 
-## الخيار 2: Neon (مجاني)
+## الخيار 3 (بديل اختياري مجاني، غير مطلوب): Neon
 
 1. أنشئ مشروعًا على [neon.tech](https://neon.tech).
 2. انسخ رابط الاتصال من لوحة Project واستخدمه في `DIRECT_URL`.
 3. فعّل **Connection Pooling** واستخدم رابط الـ pool في `DATABASE_URL`.
 4. أضف `?pgbouncer=true&connection_limit=1` إلى رابط الـ pool.
 
-## الخيار 3: PostgreSQL محلي (Docker)
+## الخيار 4: PostgreSQL محلي عبر Docker (اختياري)
 
 `docker-compose.yml` يرفض التشغيل بدون كلمة مرور، ويستخدم SCRAM، ويربط المنفذ بـ `127.0.0.1` فقط:
 
@@ -100,15 +113,11 @@ npm run dev
 > كل فرع ZATCA يحتاج تسجيل جهاز خاص به (CSID)؛ لا تشارك الشهادة بين الفروع.
 > لا تعرّض المنفذ 3000 للإنترنت العام مباشرة.
 
-## Vercel / سحابة عامة
+## لا يوجد نشر سحابي مطلوب
 
-هذا الخيار **غير مُفعّل حاليًا** ولا ينبغي استخدامه قبل مراجعة [SECURITY.md](./SECURITY.md)
-وحل فجوة XAdES-BES/C14N والتحقق مع ZATCA sandbox. عند النشر لاحقًا:
-
-1. اربط المستودع بـ Vercel.
-2. أضف متغيرات البيئة المطلوبة أعلاه بالإضافة إلى `ZATCA_API_BASE`.
-3. أمر البناء: `npm run build` — أمر البدء: `npm run start`.
-4. شغّل `npx prisma db seed` مرة واحدة من بيئة تحتوي على `DATABASE_URL` صالح.
+المنصة تعمل محليًا بالكامل، مجانًا 100%، عبر `scripts\start-miyaar.cmd`.
+لا يوجد remote ولا دفع ولا استضافة مدفوعة. أي نشر عام مؤجل حتى إتمام مراجعة
+[SECURITY.md](./SECURITY.md) وحل فجوة XAdES-BES/C14N والتحقق مع ZATCA sandbox.
 
 ## حسابات المستخدمين
 

@@ -90,6 +90,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 ## قاعدة البيانات والنشر
 
+- كل شيء محلي ومجاني 100%: لا اشتراكات ولا خدمات مدفوعة ولا remote pushing.
 - PostgreSQL المحلي يستخدم `scram-sha-256` (ملف `pg_hba.conf` و`password_encryption`) وكلمة المرور في `.env`.
 - `docker-compose.yml` يرفض التشغيل بدون `POSTGRES_PASSWORD` ويربط المنفذ بـ `127.0.0.1` فقط.
 - سكربتات `scripts/*.cmd` تستخرج مسار المشروع من موقعها، وتفتح `NEXTAUTH_URL` من `.env` إن وُجد.
