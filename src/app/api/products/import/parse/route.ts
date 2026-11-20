@@ -23,6 +23,20 @@ export async function POST(request: Request) {
     }
 
     const buffer = Buffer.from(await uploaded.arrayBuffer());
+    const ext = uploaded.name.toLowerCase().split(".").pop();
+    const looksLikeZip = buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b &&
+      (buffer[2] === 0x03 || buffer[2] === 0x05 || buffer[2] === 0x07);
+    const looksLikePdf = buffer.subarray(0, 5).toString("latin1") === "%PDF-";
+    const looksLikeText = !buffer.includes(0) &&
+      Buffer.from(buffer.toString("utf8"), "utf8").equals(buffer);
+    if (
+      (ext === "xlsx" || ext === "xlsm") && !looksLikeZip ||
+      ext === "pdf" && !looksLikePdf ||
+      (ext === "csv" || ext === "txt") && !looksLikeText
+    ) {
+      return NextResponse.json({ error: "محتوى الملف لا يطابق امتداده" }, { status: 422 });
+    }
+
     const parsed = await parseProductFile(buffer, uploaded.name);
     if (parsed.rows.length > MAX_ROWS) {
       return NextResponse.json({ error: `عدد الصفوف ${parsed.rows.length} يتجاوز الحد المسموح (${MAX_ROWS})` }, { status: 422 });

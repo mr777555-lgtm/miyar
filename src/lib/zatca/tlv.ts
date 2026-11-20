@@ -11,6 +11,8 @@
  * الناتج يُرمّز Base64 ويُوضع داخل العنصر QR في ملف UBL XML.
  */
 
+import { round2 } from "../utils";
+
 export interface TLVField {
   tag: number;
   value: string;
@@ -29,7 +31,7 @@ export interface InvoiceQRData {
 export function formatAmount(value: number | string): string {
   const n = typeof value === "string" ? Number(value) : value;
   if (!Number.isFinite(n)) throw new Error("Invalid amount for QR");
-  return n.toFixed(2);
+  return round2(n).toFixed(2);
 }
 
 export function encodeTLV(fields: TLVField[]): Buffer {

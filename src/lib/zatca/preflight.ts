@@ -105,7 +105,7 @@ export function certificateChecks(
       label: "مفتاح التوقيع الرقمي",
       status: certificate.privateKey ? "pass" : "warn",
       detail: certificate.privateKey
-        ? "متاح للتوقيع — يُنصح بنقله إلى مدير أسرار قبل الإنتاج"
+        ? "متاح للتوقيع — مخزّن مشفّرًا في قاعدة البيانات"
         : "غير متاح — لن يمكن توقيع XML",
     },
     {

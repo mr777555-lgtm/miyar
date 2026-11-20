@@ -69,6 +69,15 @@ function num(value: number | string | null | undefined): string {
   return (Number.isFinite(n) ? n : 0).toFixed(2);
 }
 
+function round2(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function percent(value: number): string {
+  const n = Number.isFinite(value) ? round2(value * 100) : 0;
+  return String(n);
+}
+
 function typeInfo(type: ZATCAInvoiceKind): { code: string; name: string } {
   switch (type) {
     case "STANDARD":
@@ -128,7 +137,7 @@ function lineBlock(line: UBLLine, index: number): string {
           ${line.code ? `<cac:StandardItemIdentification><cbc:ID schemeID="0160">${esc(line.code)}</cbc:ID></cac:StandardItemIdentification>` : ""}
           <cac:ClassifiedTaxCategory>
             <cbc:ID>S</cbc:ID>
-            <cbc:Percent>${taxRate * 100}</cbc:Percent>
+            <cbc:Percent>${percent(taxRate)}</cbc:Percent>
             <cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme>
           </cac:ClassifiedTaxCategory>
         </cac:Item>
@@ -136,13 +145,41 @@ function lineBlock(line: UBLLine, index: number): string {
       </cac:InvoiceLine>`;
 }
 
+/** تجميع TaxSubtotal حسب نسبة الضريبة — ZATCA ترفض subgroup واحدًا لعدة نسب */
+function taxSubtotalBlocks(input: UBLInvoiceInput, currency: string): string {
+  const groups = new Map<string, { rate: number; taxable: number; tax: number }>();
+  for (const line of input.lines) {
+    const rate = Number(line.taxRate ?? 0.15);
+    const key = (Number.isFinite(rate) ? rate : 0.15).toFixed(4);
+    const taxable = Number(line.lineTotal ?? 0) - Number(line.taxAmount ?? 0);
+    const tax = Number(line.taxAmount ?? 0);
+    const group = groups.get(key) ?? { rate: Number(key), taxable: 0, tax: 0 };
+    group.taxable = round2(group.taxable + (Number.isFinite(taxable) ? taxable : 0));
+    group.tax = round2(group.tax + (Number.isFinite(tax) ? tax : 0));
+    groups.set(key, group);
+  }
+  if (groups.size === 0) {
+    groups.set("0.1500", { rate: 0.15, taxable: 0, tax: 0 });
+  }
+
+  return [...groups.values()]
+    .map((group) => `
+      <cac:TaxSubtotal>
+        <cbc:TaxableAmount currencyID="${currency}">${num(group.taxable)}</cbc:TaxableAmount>
+        <cbc:TaxAmount currencyID="${currency}">${num(group.tax)}</cbc:TaxAmount>
+        <cac:TaxCategory>
+          <cbc:ID>S</cbc:ID>
+          <cbc:Percent>${percent(group.rate)}</cbc:Percent>
+          <cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme>
+        </cac:TaxCategory>
+      </cac:TaxSubtotal>`)
+    .join("\n");
+}
+
 export function buildInvoiceXml(input: UBLInvoiceInput): string {
   const type = typeInfo(input.type);
   const currency = input.currency ?? "SAR";
   const profile = input.profile ?? "reporting:1.0";
-  const vatRatePercent = Number(
-    input.lines[0]?.taxRate ?? 0.15
-  ) * 100;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
@@ -178,15 +215,7 @@ export function buildInvoiceXml(input: UBLInvoiceInput): string {
 
   <cac:TaxTotal>
     <cbc:TaxAmount currencyID="${currency}">${num(input.vatAmount)}</cbc:TaxAmount>
-    <cac:TaxSubtotal>
-      <cbc:TaxableAmount currencyID="${currency}">${num(input.totalExcludingVat)}</cbc:TaxableAmount>
-      <cbc:TaxAmount currencyID="${currency}">${num(input.vatAmount)}</cbc:TaxAmount>
-      <cac:TaxCategory>
-        <cbc:ID>S</cbc:ID>
-        <cbc:Percent>${vatRatePercent}</cbc:Percent>
-        <cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme>
-      </cac:TaxCategory>
-    </cac:TaxSubtotal>
+    ${taxSubtotalBlocks(input, currency)}
   </cac:TaxTotal>
 
   <cac:LegalMonetaryTotal>

@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 import assert from "node:assert/strict";
-import { decodeTLV, generateInvoiceQRBase64 } from "../src/lib/zatca/tlv";
+import { decodeTLV, formatAmount, generateInvoiceQRBase64 } from "../src/lib/zatca/tlv";
 import { buildInvoiceXml } from "../src/lib/zatca/ubl";
 import { computeInvoiceHash, FIRST_INVOICE_HASH } from "../src/lib/zatca/hash";
 import { signInvoiceXml } from "../src/lib/zatca/sign";
@@ -18,6 +18,7 @@ const decoded = decodeTLV(Buffer.from(qr, "base64"));
 assert.deepEqual(decoded.map((f) => f.tag), [1, 2, 3, 4, 5]);
 assert.equal(decoded[3].value, "115.00");
 assert.equal(decoded[4].value, "15.00");
+assert.equal(formatAmount(1.005), "1.01");
 console.log("✅ TLV/QR:", decoded.map((f) => `${f.tag}=${f.value}`).join(" | "));
 
 const xml = buildInvoiceXml({
@@ -76,6 +77,35 @@ const brokenChain = chainChecks([
   { icv: 3, invoiceHash: "H3", previousHash: "HX" },
 ], FIRST_INVOICE_HASH);
 assert.ok(brokenChain.some((c) => c.status === "fail"), "فجوة ICV أو قطع السلسلة يجب كشفه");
+
+const multiRateXml = buildInvoiceXml({
+  invoiceNumber: "INV-2026-00002",
+  uuid: "4f9a1c2e-7b4d-4a8f-9c1e-2d3f4a5b6c7d",
+  icv: 2,
+  issueDate: "2026-11-18",
+  issueTime: "11:00:00",
+  type: "SIMPLIFIED",
+  seller: {
+    name: "شركة التجارة التجريبية",
+    vatNumber: "300000000000003",
+    address: "الرياض",
+    city: "الرياض",
+  },
+  buyer: null,
+  lines: [
+    { name: "صنف ضريبة كاملة", quantity: 1, unitPrice: 100, taxRate: 0.15, taxAmount: 15, lineTotal: 115 },
+    { name: "صنف ضريبة مخفضة", quantity: 1, unitPrice: 20, taxRate: 0.05, taxAmount: 1, lineTotal: 21 },
+  ],
+  subtotal: 120,
+  totalExcludingVat: 120,
+  vatAmount: 16,
+  totalIncludingVat: 136,
+  qrBase64: qr,
+});
+assert.equal((multiRateXml.match(/<cac:TaxSubtotal>/g) ?? []).length, 2);
+assert.ok(multiRateXml.includes("<cbc:Percent>15</cbc:Percent>"));
+assert.ok(multiRateXml.includes("<cbc:Percent>5</cbc:Percent>"));
+console.log("✅ UBL: TaxSubtotal متعدد المعدلات");
 
 const badSeller = sellerChecks({
   vatNumber: "123", crNumber: null, address: "قصير", city: null, region: null, country: "SA",

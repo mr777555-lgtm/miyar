@@ -2,8 +2,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
+import { logTxEvent, requestContext } from "@/lib/security/audit";
 import { requireAuth } from "@/lib/rbac";
 import { clearInvoice, reportInvoice } from "@/lib/zatca/client";
+import { openZatcaSecret } from "@/lib/zatca/secrets";
 
 const schema = z.object({
   invoiceId: z.string().uuid(),
@@ -22,9 +24,7 @@ export async function POST(request: Request) {
 
     const invoice = await prisma.invoice.findFirst({
       where: { id: parsed.data.invoiceId, tenantId: user.tenantId },
-      include: {
-        submissions: true,
-      },
+      include: { submissions: true },
     });
     if (!invoice) return NextResponse.json({ error: "الفاتورة غير موجودة" }, { status: 404 });
     // لا تُرسل فاتورة غير موقّعة إلى ZATCA تحت أي ظرف
@@ -37,10 +37,12 @@ export async function POST(request: Request) {
       where: { tenantId: user.tenantId, branchId: invoice.branchId, isActive: true },
       orderBy: { createdAt: "desc" },
     });
+    const token = openZatcaSecret(certificate?.token);
+    const privateKey = openZatcaSecret(certificate?.privateKey);
     if (
-      !certificate?.token ||
-      !certificate.privateKey ||
-      !certificate.certificate ||
+      !token ||
+      !privateKey ||
+      !certificate?.certificate ||
       (certificate.expiresAt && certificate.expiresAt <= new Date())
     ) {
       return NextResponse.json({ error: "لا توجد شهادة ZATCA صالحة لهذا الفرع" }, { status: 409 });
@@ -48,7 +50,7 @@ export async function POST(request: Request) {
 
     const config = {
       baseUrl: tenant.zatcaApiBase ?? process.env.ZATCA_API_BASE ?? "",
-      token: certificate.token,
+      token,
     };
     const xml = invoice.signedXml ?? invoice.xmlContent;
 
@@ -66,26 +68,39 @@ export async function POST(request: Request) {
           invoiceXml: xml,
         });
 
-    await prisma.invoiceSubmission.create({
-      data: {
-        invoiceId: invoice.id,
-        certificateId: certificate.id,
-        stage: useClearance ? "CLEARANCE" : "REPORTING",
-        status: result.accepted ? "ACCEPTED" : "REJECTED",
-        requestXml: xml,
-        responseBody: result.body,
-        responseCode: String(result.status),
-        message: result.accepted ? undefined : result.body.slice(0, 1000),
-        submittedAt: new Date(),
-      },
-    });
-
-    if (result.accepted) {
-      await prisma.invoice.update({
-        where: { id: invoice.id },
-        data: { status: useClearance ? "CLEARED" : "REPORTED" },
+    const stage = useClearance ? "CLEARANCE" : "REPORTING";
+    const auditCtx = await requestContext();
+    await prisma.$transaction(async (tx) => {
+      await tx.invoiceSubmission.create({
+        data: {
+          invoiceId: invoice.id,
+          certificateId: certificate.id,
+          stage,
+          status: result.accepted ? "ACCEPTED" : "REJECTED",
+          requestXml: xml,
+          responseBody: result.body,
+          responseCode: String(result.status),
+          message: result.accepted ? undefined : result.body.slice(0, 1000),
+          submittedAt: new Date(),
+        },
       });
-    }
+
+      if (result.accepted) {
+        await tx.invoice.update({
+          where: { id: invoice.id },
+          data: { status: useClearance ? "CLEARED" : "REPORTED" },
+        });
+      }
+
+      await logTxEvent(tx, {
+        ...auditCtx,
+        type: "ZATCA_SUBMISSION",
+        severity: result.accepted ? "info" : "warning",
+        tenantId: user.tenantId,
+        detail: `${invoice.invoiceNumber} | ${stage} | HTTP ${result.status} | ${result.accepted ? "accepted" : "rejected"}`,
+        source: "zatca",
+      });
+    });
 
     return NextResponse.json(result, { status: result.ok ? 200 : 502 });
   } catch (error) {

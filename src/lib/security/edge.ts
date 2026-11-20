@@ -60,27 +60,86 @@ function ipv4ToInt(ip: string): number | null {
   return (((nums[0] << 24) | (nums[1] << 16) | (nums[2] << 8) | nums[3]) >>> 0);
 }
 
-/** يطابق IP أو CIDR (IPv4 كامل، IPv6 كبادئة best-effort) */
+/** تحويل IPv6 (مضغوط أو مع IPv4 مدمج) إلى عدد 128-بت */
+function ipv6ToBigInt(input: string): bigint | null {
+  let ip = input.trim().toLowerCase();
+  if (ip.startsWith("[") && ip.endsWith("]")) ip = ip.slice(1, -1);
+  const zone = ip.indexOf("%");
+  if (zone >= 0) ip = ip.slice(0, zone);
+
+  // ::ffff:192.168.1.1 أو ::192.168.1.1
+  const lastColon = ip.lastIndexOf(":");
+  if (lastColon >= 0 && ip.slice(lastColon + 1).includes(".")) {
+    const v4 = ipv4ToInt(ip.slice(lastColon + 1));
+    if (v4 === null) return null;
+    ip =
+      ip.slice(0, lastColon + 1) +
+      ((v4 >>> 16) & 0xffff).toString(16) + ":" +
+      (v4 & 0xffff).toString(16);
+  }
+
+  const halves = ip.split("::");
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(":").filter(Boolean) : [];
+  const right = halves[1] ? halves[1].split(":").filter(Boolean) : [];
+  if (halves.length === 1 && left.length !== 8) return null;
+  if (halves.length === 2 && left.length + right.length > 7) return null;
+
+  const words = halves.length === 2
+    ? [...left, ...Array(8 - left.length - right.length).fill("0"), ...right]
+    : left;
+  if (words.length !== 8) return null;
+
+  let value = 0n;
+  for (const word of words) {
+    if (!/^[0-9a-f]{1,4}$/.test(word)) return null;
+    value = (value << 16n) | BigInt(parseInt(word, 16));
+  }
+  return value;
+}
+
+function mask128(bits: number): bigint {
+  if (bits <= 0) return 0n;
+  if (bits >= 128) return (1n << 128n) - 1n;
+  return ((1n << BigInt(bits)) - 1n) << BigInt(128 - bits);
+}
+
+function stripIpv4Mapped(value: string): string {
+  return value.trim().replace(/^::ffff:/i, "");
+}
+
+/** يطابق IP أو CIDR حقيقيًا (IPv4 و IPv6) */
 export function ipMatches(rule: string, ip: string): boolean {
-  const r = rule.trim();
+  const r = stripIpv4Mapped(rule);
+  const candidate = stripIpv4Mapped(ip);
   if (!r || r === "*" || r.toLowerCase() === "all") return true;
 
   if (r.includes("/")) {
     const [base, bitsRaw] = r.split("/");
     const bits = Number(bitsRaw);
+    if (base.includes(":")) {
+      if (!Number.isInteger(bits) || bits < 0 || bits > 128) return false;
+      const a = ipv6ToBigInt(base);
+      const b = ipv6ToBigInt(candidate);
+      if (a === null || b === null) return false;
+      const mask = mask128(bits);
+      return (a & mask) === (b & mask);
+    }
     const a = ipv4ToInt(base);
-    const b = ipv4ToInt(ip);
+    const b = ipv4ToInt(candidate);
     if (a !== null && b !== null && Number.isInteger(bits) && bits >= 0 && bits <= 32) {
       const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
       return (a & mask) === (b & mask);
     }
-    return ip.toLowerCase().startsWith(base.toLowerCase());
+    return false;
   }
 
   if (r.includes(":")) {
-    return ip.toLowerCase() === r.toLowerCase() || ip.toLowerCase().startsWith(r.toLowerCase());
+    const a = ipv6ToBigInt(r);
+    const b = ipv6ToBigInt(candidate);
+    return a !== null && b !== null && a === b;
   }
-  return ip === r;
+  return candidate === r;
 }
 
 export function ipAllowed(

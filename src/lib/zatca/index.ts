@@ -1,9 +1,11 @@
 import type { PaymentMethod, Prisma } from "@prisma/client";
 import { createInvoiceJournalEntry } from "../accounting/journal";
 import { prisma } from "../prisma";
+import { requestContext, logTxEvent } from "../security/audit";
 import { round2 } from "../utils";
 import { computeInvoiceHash } from "./hash";
 import { lastInvoiceHash, nextICV } from "./icv";
+import { openZatcaSecret } from "./secrets";
 import { signInvoiceXml } from "./sign";
 import { generateInvoiceQRBase64 } from "./tlv";
 import { buildInvoiceXml, type ZATCAInvoiceKind } from "./ubl";
@@ -82,6 +84,8 @@ async function issueInvoiceTx(
   const isStandard = input.type.startsWith("STANDARD");
   if (isStandard && !customer?.vatNumber) throw new Error("B2B_INVOICE_REQUIRES_CUSTOMER_VAT");
   if (input.lines.length === 0) throw new Error("INVOICE_HAS_NO_LINES");
+
+  const auditCtx = await requestContext();
 
   // كل صنف يجب أن يعود إلى هذه المؤسسة
   const productIds = [...new Set(input.lines.map((l) => l.productId).filter((v): v is string => Boolean(v)))];
@@ -204,15 +208,17 @@ async function issueInvoiceTx(
     where: { tenantId: tenant.id, branchId: branch.id, isActive: true },
     orderBy: { createdAt: "desc" },
   });
+  const privateKey = openZatcaSecret(certificate?.privateKey);
+  const certificateToken = openZatcaSecret(certificate?.token);
   const usable =
-    Boolean(certificate?.privateKey && certificate?.certificate && certificate?.token) &&
+    Boolean(privateKey && certificate?.certificate && certificateToken) &&
     (!certificate?.expiresAt || certificate.expiresAt > new Date());
 
   if (process.env.ZATCA_REQUIRE_SIGNING === "true" && !usable) {
     throw new Error("NO_USABLE_ZATCA_CERTIFICATE");
   }
-  if (usable && certificate) {
-    const signed = signInvoiceXml(xml, certificate.privateKey!, {
+  if (usable && certificate && privateKey) {
+    const signed = signInvoiceXml(xml, privateKey, {
       certificateBase64: certificate.certificate ?? undefined,
       signingTime: now.iso,
     });
@@ -280,7 +286,7 @@ async function issueInvoiceTx(
     },
   });
 
-  await createInvoiceJournalEntry(tx, {
+  const journal = await createInvoiceJournalEntry(tx, {
     tenantId: tenant.id,
     invoiceId: created.id,
     entryNumber: `JE-${now.date.slice(0, 4)}-${String(icv).padStart(5, "0")}`,
@@ -290,6 +296,14 @@ async function issueInvoiceTx(
     netAmount: totalExcludingVat,
     vatAmount,
     total: totalIncludingVat,
+  });
+  await logTxEvent(tx, {
+    ...auditCtx,
+    type: "JOURNAL_POSTED",
+    severity: "info",
+    tenantId: tenant.id,
+    detail: `قيد ${journal.entryNumber} للفاتورة ${invoiceNumber}`,
+    source: "accounting",
   });
 
   for (const line of mappedLines) {
@@ -309,6 +323,15 @@ async function issueInvoiceTx(
       },
     });
   }
+
+  await logTxEvent(tx, {
+    ...auditCtx,
+    type: "INVOICE_ISSUED",
+    severity: signedXml ? "info" : "warning",
+    tenantId: tenant.id,
+    detail: `${invoiceNumber} | ICV ${icv} | ${signedXml ? "signed" : "unsigned"}`,
+    source: "invoicing",
+  });
 
   return {
     invoiceId: created.id,

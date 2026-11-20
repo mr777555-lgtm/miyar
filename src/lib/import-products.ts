@@ -14,6 +14,11 @@ export type FieldKey =
 
 export type ProductUnit = "PIECE" | "BOX" | "KG" | "LITER" | "METER" | "SERVICE" | "OTHER";
 
+/** حدود آمنة لمنع ملفات Excel/PDF المصمّمة لإغراق الذاكرة أو قاعدة البيانات */
+const MAX_CELL_CHARS = 500;
+const MAX_COLUMNS = 64;
+const MAX_MATRIX_ROWS = 2000;
+
 export type ParsedRow = {
   sourceRow: number;
   name: string;
@@ -137,7 +142,7 @@ function cellText(value: unknown): string {
   if (typeof value === "object" && "richText" in (value as Record<string, unknown>)) {
     return normalizeText((value as { text?: string }).text ?? "");
   }
-  return normalizeText(value);
+  return normalizeText(value).slice(0, MAX_CELL_CHARS);
 }
 
 function isTotalRow(cells: string[]): boolean {
@@ -164,8 +169,11 @@ function rowsFromMatrix(matrix: string[][], warnings: string[]): ParsedRow[] {
     return [];
   }
   const rows: ParsedRow[] = [];
-  for (let i = header.index + 1; i < matrix.length; i++) {
-    const cells = matrix[i];
+  if (matrix.length > MAX_MATRIX_ROWS) {
+    warnings.push(`الملف يحتوي ${matrix.length} سطرًا؛ ستُقرأ أول ${MAX_MATRIX_ROWS} سطرًا فقط.`);
+  }
+  for (let i = header.index + 1; i < Math.min(matrix.length, MAX_MATRIX_ROWS); i++) {
+    const cells = matrix[i].slice(0, MAX_COLUMNS);
     if (!cells.some((c) => c.trim())) continue;
     if (isTotalRow(cells)) continue;
     const get = (field: FieldKey) => {
@@ -205,7 +213,7 @@ function rowsFromMatrix(matrix: string[][], warnings: string[]): ParsedRow[] {
       category: get("category"),
       branch: get("branch"),
       description: get("description"),
-      raw: cells.join(" | "),
+      raw: cells.join(" | ").slice(0, 1000),
       issues,
     });
   }
@@ -334,7 +342,7 @@ export async function parseProductFile(buffer: Buffer, filename: string): Promis
     sheet = ws.name;
     ws.eachRow({ includeEmpty: false }, (row) => {
       const values: unknown[] = Array.isArray(row.values) ? row.values : [];
-      matrix.push(values.slice(1).map(cellText));
+      matrix.push(values.slice(1, 1 + MAX_COLUMNS).map(cellText));
     });
   } else if (ext === "csv" || ext === "txt") {
     source = "csv";
@@ -347,5 +355,11 @@ export async function parseProductFile(buffer: Buffer, filename: string): Promis
   }
 
   const rows = rowsFromMatrix(matrix, warnings);
-  return { source, sheet, headers: matrix[0]?.map(String) ?? [], rows, warnings };
+  return {
+    source,
+    sheet,
+    headers: matrix[0]?.slice(0, MAX_COLUMNS).map(String) ?? [],
+    rows,
+    warnings,
+  };
 }

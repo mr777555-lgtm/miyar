@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { requestComplianceCSID } from "@/lib/zatca/client";
+import { sealZatcaSecret } from "@/lib/zatca/secrets";
 import { prisma } from "@/lib/prisma";
+import { logTxEvent, requestContext } from "@/lib/security/audit";
 import { requireAuth } from "@/lib/rbac";
 import { assertOwned } from "@/lib/tenant";
 
@@ -28,11 +30,11 @@ export async function POST(request: Request) {
         baseUrl: tenant.zatcaApiBase ?? process.env.ZATCA_API_BASE ?? "",
         token,
       },
-      { csid: parsed.data.csid, otp: parsed.data.otp }
+      { csid: parsed.data.csid, otp: parsed.data.otp },
     );
 
     if (!result.accepted) {
-      console.error("zatca_onboarding_rejected", result.status, result.body);
+      console.error("zatca_onboarding_rejected", result.status);
       return NextResponse.json({ error: "رفضت بوابة ZATCA الطلب" }, { status: 502 });
     }
 
@@ -43,32 +45,45 @@ export async function POST(request: Request) {
       responseData = {};
     }
 
-    const certificate = await prisma.zATCACertificate.upsert({
-      where: {
-        tenantId_branchId_environment: {
+    const csid = responseData.csid ?? parsed.data.csid;
+    const secret = responseData.secret ?? parsed.data.secret;
+    const storedToken = Buffer.from(`${csid}:${secret}`).toString("base64");
+    const certificateData = {
+      csid,
+      secret: sealZatcaSecret(secret),
+      token: sealZatcaSecret(storedToken),
+      privateKey: sealZatcaSecret(responseData.privateKey),
+      certificate: responseData.certificate ?? null,
+      isActive: true,
+    };
+    const auditCtx = await requestContext();
+
+    const certificate = await prisma.$transaction(async (tx) => {
+      const saved = await tx.zATCACertificate.upsert({
+        where: {
+          tenantId_branchId_environment: {
+            tenantId: tenant.id,
+            branchId: parsed.data.branchId,
+            environment: tenant.zatcaEnvironment,
+          },
+        },
+        update: certificateData,
+        create: {
           tenantId: tenant.id,
           branchId: parsed.data.branchId,
           environment: tenant.zatcaEnvironment,
+          ...certificateData,
         },
-      },
-      update: {
-        csid: responseData.csid ?? parsed.data.csid,
-        secret: responseData.secret ?? parsed.data.secret,
-        token: Buffer.from(
-          `${responseData.csid ?? parsed.data.csid}:${responseData.secret ?? parsed.data.secret}`
-        ).toString("base64"),
-        isActive: true,
-      },
-      create: {
+      });
+      await logTxEvent(tx, {
+        ...auditCtx,
+        type: "ZATCA_CSID_SAVED",
+        severity: "critical",
         tenantId: tenant.id,
-        branchId: parsed.data.branchId,
-        environment: tenant.zatcaEnvironment,
-        csid: responseData.csid ?? parsed.data.csid,
-        secret: responseData.secret ?? parsed.data.secret,
-        token: Buffer.from(
-          `${responseData.csid ?? parsed.data.csid}:${responseData.secret ?? parsed.data.secret}`
-        ).toString("base64"),
-      },
+        detail: `حفظ شهادة الفرع ${parsed.data.branchId} — ${certificate.id}`,
+        source: "zatca",
+      });
+      return saved;
     });
 
     return NextResponse.json({ ok: true, certificateId: certificate.id });

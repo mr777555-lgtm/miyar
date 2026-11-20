@@ -24,6 +24,8 @@ export function apiError(error: unknown): NextResponse {
         return NextResponse.json({ error: "الفاتورة الضريبية تحتاج عميلاً برقم ضريبي" }, { status: 422 });
       case "INVOICE_HAS_NO_LINES":
         return NextResponse.json({ error: "الفاتورة تحتاج صنفًا واحدًا على الأقل" }, { status: 422 });
+      case "AUDIT_LOG_FAILED":
+        return NextResponse.json({ error: "تعذّر تسجيل الحدث الأمني" }, { status: 500 });
       case "المستخدم غير مرتبط بفرع":
         return NextResponse.json({ error: "المستخدم غير مرتبط بفرع" }, { status: 422 });
       case "لا توجد فترة مالية تغطي هذا النطاق":

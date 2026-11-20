@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
+import { logTxEvent, requestContext } from "@/lib/security/audit";
 import { assertOwned } from "@/lib/tenant";
 
 const schema = z.object({
@@ -46,27 +47,39 @@ export async function POST(request: Request) {
 
     await assertOwned(user.tenantId, { account: lines.map((l) => l.accountId) });
 
-    const count = await prisma.journalEntry.count({ where: { tenantId: user.tenantId } });
-    const year = date.slice(0, 4);
-    const entry = await prisma.journalEntry.create({
-      data: {
-        tenantId: user.tenantId,
-        entryNumber: `JE-${year}-${String(count + 1).padStart(5, "0")}`,
-        date: new Date(`${date}T00:00:00Z`),
-        description: parsed.data.description,
-        createdById: user.id,
-        status: "POSTED",
-        source: "MANUAL",
-        lines: {
-          create: lines.map((line, index) => ({
-            lineNumber: index + 1,
-            accountId: line.accountId,
-            debit: line.debit,
-            credit: line.credit,
-            description: line.description,
-          })),
+    const auditCtx = await requestContext();
+    const entry = await prisma.$transaction(async (tx) => {
+      const count = await tx.journalEntry.count({ where: { tenantId: user.tenantId } });
+      const year = date.slice(0, 4);
+      const saved = await tx.journalEntry.create({
+        data: {
+          tenantId: user.tenantId,
+          entryNumber: `JE-${year}-${String(count + 1).padStart(5, "0")}`,
+          date: new Date(`${date}T00:00:00Z`),
+          description: parsed.data.description,
+          createdById: user.id,
+          status: "POSTED",
+          source: "MANUAL",
+          lines: {
+            create: lines.map((line, index) => ({
+              lineNumber: index + 1,
+              accountId: line.accountId,
+              debit: line.debit,
+              credit: line.credit,
+              description: line.description,
+            })),
+          },
         },
-      },
+      });
+      await logTxEvent(tx, {
+        ...auditCtx,
+        type: "JOURNAL_POSTED",
+        severity: "info",
+        tenantId: user.tenantId,
+        detail: `قيد يدوي ${saved.entryNumber} بواسطة ${user.id}`,
+        source: "accounting",
+      });
+      return saved;
     });
     return NextResponse.json(entry, { status: 201 });
   } catch (error) {

@@ -5,7 +5,10 @@ headless = true
 # يُعرض داخل iframe من نفس الأصل عبر /pump/ — الحماية مُفعّلة
 baseUrlPath = "/pump"
 enableXsrfProtection = true
-enableCORS = false
+# يُعرض من نفس الأصل عبر /pump/ — نقيّد المضيفين والـ Origins بدل السماح المفتوح
+enableCORS = true
+corsAllowedOrigins = ["http://localhost:3000", "http://127.0.0.1:3000"]
+allowedHosts = ["localhost", "127.0.0.1"]
 
 [browser]
 gatherUsageStats = false

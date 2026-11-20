@@ -1,5 +1,8 @@
 @echo off
-cd /d "C:\Users\maldb\zatca-pos\pump-sizing"
+setlocal
+for %%I in ("%~dp0..") do set "ROOT=%%~fI"
+cd /d "%ROOT%\pump-sizing"
 title MIYAR / PUMP DESK
-echo Starting pump sizing tool on http://localhost:8501
-"C:\Users\maldb\zatca-pos\pump-sizing\.venv\Scripts\python.exe" -m streamlit run app.py --server.port 8501
+echo Starting pump sizing tool from %ROOT%\pump-sizing
+"%ROOT%\pump-sizing\.venv\Scripts\python.exe" -m streamlit run app.py --server.port 8501
+endlocal

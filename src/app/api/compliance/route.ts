@@ -3,6 +3,7 @@ import { apiError } from "@/lib/api";
 import { requireAuth } from "@/lib/rbac";
 import { FIRST_INVOICE_HASH } from "@/lib/zatca/hash";
 import { certificateChecks, chainChecks, sellerChecks } from "@/lib/zatca/preflight";
+import { openZatcaSecret } from "@/lib/zatca/secrets";
 import { prisma } from "@/lib/prisma";
 
 /** GET /api/compliance — فحص جاهزية ZATCA وسلامة سلسلة التجزئة */
@@ -39,7 +40,12 @@ export async function GET() {
 
     const checks = [
       ...sellerChecks(tenant),
-      ...certificateChecks(certificate, tenant.zatcaEnvironment),
+      ...certificateChecks(
+        certificate
+          ? { ...certificate, privateKey: openZatcaSecret(certificate.privateKey) }
+          : null,
+        tenant.zatcaEnvironment,
+      ),
       ...chainChecks(orderedInvoices, FIRST_INVOICE_HASH),
     ];
 

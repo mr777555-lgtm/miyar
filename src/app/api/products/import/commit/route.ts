@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
+import { logTxEvent, requestContext } from "@/lib/security/audit";
 
 export const runtime = "nodejs";
 
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "الفرع غير صالح لهذا الحساب" }, { status: 422 });
     }
 
+    const auditCtx = await requestContext();
     const report = await prisma.$transaction(async (tx) => {
       let created = 0;
       let updated = 0;
@@ -132,6 +134,14 @@ export async function POST(request: Request) {
           errors.push(`الصف ${i + 1}: ${rowError instanceof Error ? rowError.message : "تعذّر الحفظ"}`);
         }
       }
+      await logTxEvent(tx, {
+        ...auditCtx,
+        type: "PRODUCT_IMPORT",
+        severity: errors.length ? "warning" : "info",
+        tenantId: user.tenantId,
+        detail: `استيراد ${rows.length} صفًا | جديد ${created} | محدَّث ${updated} | مخزون ${stockUpdated} | أخطاء ${errors.length}`,
+        source: "import",
+      });
       return { created, updated, stockUpdated, errors };
     });
 

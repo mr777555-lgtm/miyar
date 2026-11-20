@@ -1,8 +1,19 @@
 @echo off
 setlocal
-set "ROOT=C:\Users\maldb\zatca-pos"
+for %%I in ("%~dp0..") do set "ROOT=%%~fI"
+
+set "APP_URL=http://localhost:3000"
+if exist "%ROOT%\.env" (
+  for /f "usebackq tokens=1,* delims==" %%A in ("%ROOT%\.env") do (
+    if /i "%%A"=="NEXTAUTH_URL" set "APP_URL=%%B"
+  )
+)
+set "APP_URL=%APP_URL:"=%"
+
 echo ============================================
 echo   MIYAR / local startup
+echo   Root: %ROOT%
+echo   URL:  %APP_URL%
 echo ============================================
 
 echo [1/3] PostgreSQL ...
@@ -14,6 +25,6 @@ powershell -NoProfile -Command "if (-not (Get-NetTCPConnection -LocalPort 3000 -
 echo [3/3] Pump sizing tool (port 8501) ...
 powershell -NoProfile -Command "if (-not (Get-NetTCPConnection -LocalPort 8501 -State Listen -ErrorAction SilentlyContinue)) { Start-Process -FilePath '%ROOT%\scripts\run-pump.cmd' -WorkingDirectory '%ROOT%\scripts' -WindowStyle Minimized }"
 
-powershell -NoProfile -Command "Start-Sleep -Seconds 6; Start-Process 'http://localhost:3000'"
-echo Done. Browser opened at http://localhost:3000
+powershell -NoProfile -Command "Start-Sleep -Seconds 6; Start-Process '%APP_URL%'"
+echo Done. Browser opened at %APP_URL%
 endlocal
