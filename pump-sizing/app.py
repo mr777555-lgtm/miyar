@@ -153,6 +153,11 @@ with st.expander("بيانات المشروع ومخزون المضخات", expa
     st.caption("الأعمدة: model, hp, max_head, flow, price — واختياري: phase, eff")
 
 st.caption("الأسعار بالريال السعودي · ضريبة القيمة المضافة 15% تُضاف تلقائياً")
+st.markdown(
+    '<div class="warn">⚠️ أداة تقدير أولية — لا تُغني عن مراجعة مهندس مرخّص أو كتالوج المصنّع. '
+    'تظهر تحذيرات الافتراضات كاملة مع كل تقرير.</div>',
+    unsafe_allow_html=True,
+)
 
 st.markdown(
     '<div class="miyar-hero">'
@@ -189,6 +194,18 @@ pumps_df, cables_df = load_catalog(uploaded.getvalue() if uploaded else None, up
 # ============================================================
 #  3) عرض التقرير الموحّد
 # ============================================================
+# مراجعة المراجع العالمية 2026-11-21: تحذيرات ثابتة تُعرض مع كل تقرير
+DESIGN_ASSUMPTION_NOTICES: list[str] = [
+    "لم يُحسب NPSHa — أدرج NPSHr من كتالوج المصنّع قبل اعتماد الاختيار.",
+    "منحنى المضخة مستوفى خطياً من 3 نقاط توضيحية؛ لا تنبؤ خارج النطاق المدخل.",
+    "الخشونة اسمية ولا تشمل التقادم أو الترسبات؛ معامل K للتجهيزات موحّد تقريباً.",
+    "مقاومة الكيبل محسوبة عند 20°م؛ الهبوط عند التشغيل أعلى، والحد المعتمد غير مؤكد.",
+    "اختيار القاطع أولي (1.25×تيار التصميم)؛ راجع منحنى الرحلة وتيار الإقلاع.",
+    "حد محرك الغاطس 15 حصان افتراضي؛ راجع قطر البئر ومواصفة المصنّع.",
+    "أرقام جداول السعة/الهبوط من معايير مدفوعة؛ راجع النسخة المعتمدة لدى الجهة المختصة.",
+]
+
+
 def show_report(result: SizingResult, svg: str = "") -> None:
     st.success("✅ تم تحليل المنظومة وإنشاء التقرير الفني.")
     if result.kpis:
@@ -198,7 +215,7 @@ def show_report(result: SizingResult, svg: str = "") -> None:
                 f'<div class="kpi"><div class="lbl">{label}</div><div class="val">{value}</div></div>',
                 unsafe_allow_html=True,
             )
-    for warning in result.warnings:
+    for warning in [*DESIGN_ASSUMPTION_NOTICES, *result.warnings]:
         st.markdown(f'<div class="warn">⚠️ {warning}</div>', unsafe_allow_html=True)
 
     with st.expander("🔍 التحليل الهندسي الكامل", expanded=False):

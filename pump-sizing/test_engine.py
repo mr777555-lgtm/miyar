@@ -25,6 +25,9 @@ def check_submersible_example() -> None:
     assert result.max_motor_hp == 15, result.max_motor_hp
     assert float(result.pump["hp"]) <= 15
     assert result.cable_size == 16, result.cable_size
+    # اختبار انحدار ذهبي: أي تغيير في المعادلات يجب أن يُراجَع صراحةً
+    assert abs(result.tdh - 429.0) < 0.5, result.tdh
+    assert abs(result.voltage_drop - 2.6002) < 0.01, result.voltage_drop
     assert result.voltage_drop <= se.MAX_VOLTAGE_DROP, result.voltage_drop
     text = se.quote_text(result)
     assert "موديل المضخة" in text and "sp5A-52" in text

@@ -74,3 +74,31 @@
 (Qoyod، Wafeq، Zoho، Xero، Daftra، Snad، Modarhem، Alostaz، Kashier) وأدلة أخطاء
 ZATCA Phase 2 (iWesabe، FlexigoTech، WaslaSoft، Riv-ERP، BengalTech).
 المعلومات تسويقية بطبيعتها؛ يُنصح بالتحقق من الوثائق الرسمية لـ ZATCA قبل أي قرار شراء.
+
+---
+
+## 6. تحديث 21 نوفمبر 2026 — مصادر رسمية إضافية
+
+راجعتُ صفحات المنتجات والوثائق الرسمية نفسها. كل سعر موثّق بتاريخ `2026-11-21`، وما شكّ فيه كُتب بجانبه **«تحقق من السعر الحالي»**. المصادر:
+
+| المصدر | النوع | ما أكّده |
+| --- | --- | --- |
+| [ZATCA — E-Invoicing Introduction](https://zatca.gov.sa/en/E-Invoicing/Introduction/Pages/default.aspx) | رسمي | الإطار العام للفوترة الإلكترونية |
+| [ZATCA — Roll-out Phases](https://zatca.gov.sa/en/E-Invoicing/Introduction/Pages/Roll-out-phases.aspx) | رسمي | المرحلة الثانية = تكامل تدريجي مع أنظمة الهيئة |
+| [ZATCA Developer Portal User Manual (PDF)](https://zatca.gov.sa/en/E-Invoicing/SystemsDevelopers/ComplianceEnablementToolbox/Documents/Developer%20Portal%20User%20Manual.pdf) | رسمي | Integration Sandbox وonboarding واختبار Reporting/Clearance (مقتطف بحث) |
+| [Zoho Books — Saudi pricing](https://www.zoho.com/sa/books/pricing/) | رسمي | `SAR0 / 60 / 90 / 120 / 280 / 660` شهرياً مفوتر سنوياً + إضافات مستخدم/موقع/موظف |
+| [Qoyod — باقات الاشتراك](https://www.qoyod.com/knowledge-base/%D8%A8%D8%A7%D9%82%D8%A7%D8%AA-%D9%82%D9%8A%D9%88%D8%AF-%D9%84%D9%84%D8%A7%D8%B4%D8%AA%D8%B1%D8%A7%D9%83-qoyod-2025/) | رسمي | المرحلة 2 من Pro، POS إضافة، حدود مستخدم/موقع (بلا أرقام أسعار في المقال) |
+| [Daftra — plans](https://www.daftra.com/plans) | رسمي | أساسية `120 ر.س/شهر`، متقدمة `220`، شاملة `320`؛ POS offline جهاز إضافي `48.75 ر.س/شهر` |
+| [Kashierapp — الباقات](https://kashierapp.com/الباقات) | رسمي | Start `799`، Plus `1,150`، Pro `2,050 ر.س/سنة`؛ المرحلة 2 من Plus، المحاسبة من Pro |
+| [Odoo 18 — Saudi localization](https://www.odoo.com/documentation/18.0/applications/finance/fiscal_localizations/saudi_arabia.html) | رسمي | `l10n_sa`/`l10n_sa_edi`/`l10n_sa_pos` وتوصية بمحاكاة Fatoora قبل الإنتاج |
+| [Odoo — Licenses](https://www.odoo.com/documentation/18.0/legal/licenses.html) و[Pricing](https://www.odoo.com/pricing) | رسمي | Community `LGPLv3`، Enterprise ترخيص proprietary؛ One App Free `$0`، Standard `$13.50`/مستخدم/شهر |
+| [ERPNext — Pricing](https://frappe.io/erpnext/pricing) | رسمي | مجاني self-host بترخيص `GPL-3.0`؛ زاتكا عبر تطبيق [zatca_erpgulf](https://github.com/ERPGulf/zatca_erpgulf) خارجي لا في النواة |
+| [Dolibarr](https://www.dolibarr.org/) · [Tryton](https://www.tryton.org/) | رسمي | self-host مفتوح المصدر، محاسبة مزدوجة، لا توطين ZATCA في المصادر المتاحة |
+| [Akaunting](https://akaunting.com/plans-on-premise) | رسمي | On-prem Standard مجاني، Premium `$72/سنة`؛ التطبيقات تُشترى منفصلة |
+| [Invoice Ninja](https://www.invoiceninja.com/) | رخصة رسمية | `ELv2` — PEPPOL/E-invoicing في Enterprise فقط |
+
+**استنتاج محدَّث:** لا يقدّم أي من المنافسين الذين فحصتهم **أداة تصميم هندسي مدمجة** مع الفوترة — هذه ميزة تمايز ضمن هذه العينة، لا ادعاء عالمي. وفي المقابل يتأخر مِعْيار في: XAdES-BES، onboarding/sandbox، توليد QR لحظة البيع بدون اتصال، صلاحيات لكل فرع، وتطبيقات الكاشير الناضجة.
+
+**تحذير ترخيصي:** لا تنقل كود Odoo Enterprise/tApps أو Invoice Ninja (`ELv2`) أو تطبيقات Akaunting المدفوعة إلى مشروع MIT. تراخيص `GPL/LGPL` في Odoo Community وERPNext وDolibarr وTryton قد تفرض مشاركة التعديلات عند التوزيع؛ الأسلم تنفيذ نظيف (clean-room) من المواصفات الرسمية.
+
+> لا يجوز وصف مِعْيار بأنه «متوافق مع ZATCA للإنتاج» قبل: إتمام **XAdES B-B / ECDSA-SHA256 / C14N11**، onboarding وCSID إنتاجي، واختبار Reporting/Clearance في Sandbox على 6 مستندات. ونجاح أداة SDK وحده لا يعني اعتماد ZATCA. الوصف الدقيق اليوم: **مجاني، عربي، self-hosted، بتصميم موجّه لـ ZATCA وفي مرحلة الجاهزية للاختبار — غير معتمد رسمياً**.
