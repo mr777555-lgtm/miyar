@@ -11,7 +11,7 @@ const MAX_ROWS = 500;
 
 export async function POST(request: Request) {
   try {
-    const user = await requireAuth(["ADMIN", "ACCOUNTANT"]);
+    const user = await requireAuth(["ADMIN", "ACCOUNTANT"], { capability: "products.manage" });
     const form = await request.formData();
     const file = form.get("file");
     if (!file || typeof file === "string" || typeof (file as File).arrayBuffer !== "function") {

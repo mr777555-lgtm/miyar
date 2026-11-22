@@ -372,6 +372,7 @@ function ThermalSheet({ data }: { data: DocumentSheetData }) {
         <p className="font-display text-sm font-extrabold">{data.sellerName}</p>
         <p>{data.sellerAddress}</p>
         <p dir="ltr" className="mt-0.5 font-mono text-[9px]">VAT: {data.sellerVatNumber}</p>
+        {data.sellerCrNumber && <p dir="ltr" className="font-mono text-[9px]">CR: {data.sellerCrNumber}</p>}
       </div>
       <div className="mt-2 flex justify-between font-bold">
         <span>{data.kindLabel}</span>

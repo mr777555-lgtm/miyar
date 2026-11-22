@@ -11,7 +11,7 @@ type Params = { params: Promise<{ id: string }> };
 /** POST /api/sales-orders/[id]/invoice — إصدار فاتورة ZATCA من أمر البيع */
 export async function POST(request: Request, { params }: Params) {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { capability: "invoices.create" });
     const { id } = await params;
     const body = await request.json().catch(() => ({}));
     const paymentMethod = body.paymentMethod ?? "CASH";

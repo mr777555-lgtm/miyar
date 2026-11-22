@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/rbac";
+import { requireAuth, requirePlatformAdmin } from "@/lib/rbac";
 import { logRequestEvent } from "@/lib/security/audit";
 
 type Params = { params: Promise<{ id: string }> };
@@ -10,6 +10,7 @@ type Params = { params: Promise<{ id: string }> };
 export async function PATCH(request: Request, { params }: Params) {
   try {
     const user = await requireAuth(["ADMIN"]);
+    requirePlatformAdmin(user);
     const { id } = await params;
     const body = (await request.json()) as { enabled?: boolean };
     const rule = await prisma.firewallRule.update({
@@ -33,6 +34,7 @@ export async function PATCH(request: Request, { params }: Params) {
 export async function DELETE(_request: Request, { params }: Params) {
   try {
     const user = await requireAuth(["ADMIN"]);
+    requirePlatformAdmin(user);
     const { id } = await params;
     const rule = await prisma.firewallRule.delete({ where: { id, tenantId: user.tenantId } });
     await logRequestEvent({

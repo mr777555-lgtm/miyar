@@ -11,7 +11,10 @@
 | --- | --- | --- |
 | `Tenant` | المؤسسة / المستأجر | `vatNumber` (15 رقمًا، فريد)، `crNumber`، `address`، `vatRate`، `zatcaEnvironment` |
 | `Branch` | الفروع / أجهزة POS | `code`، `deviceName`، `solutionName`، `serialNumber` (بيانات جهاز ZATCA) |
-| `User` | المستخدمون | `role` (ADMIN / ACCOUNTANT / CASHIER)، `branchId`، `passwordHash` |
+| `User` | المستخدمون | `role` (ADMIN / ACCOUNTANT / CASHIER)، `branchId`، `passwordHash`، `isPlatformAdmin` (للمتحكم فقط) |
+| `RoleCapability` | مصفوفة صلاحيات قابلة للتخصيص لكل `(tenantId, role)` | `capabilities` (JSON)، `updatedById` |
+| `Subscription` | حالة تفعيل الشركة | `status`، `expiresAt`، `activatedAt`، `gateway` |
+| `PaymentOrder` | طلب دفع تفعيل الشركة | `reference`، `idempotencyKey`، `status`، `credentialsCipher` |
 | `AuthAccount` / `AuthSession` / `VerificationToken` | جداول NextAuth | جلسات تسجيل الدخول والمراجع OAuth |
 
 ---
@@ -111,7 +114,7 @@ Invoice #3:  hash₃ = SHA256(XML₃),  previousHash = hash₂
 
 ---
 
-## 8. ملاحظات التشغيل المحلي (مجاني 100%)
+## 8. ملاحظات التشغيل المحلي (بلا تكلفة افتراضياً)
 
 - `DATABASE_URL` و`DIRECT_URL` يشيران إلى PostgreSQL المحلي؛ لا حاجة إلى pgbouncer.
 - أسرار ZATCA مشفّرة داخل قاعدة البيانات بمفتاح `.env` (`ZATCA_SECRET_ENCRYPTION_KEY`) دون خدمة مدفوعة.

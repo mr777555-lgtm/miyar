@@ -86,18 +86,64 @@ export const authOptions: NextAuthOptions = {
           email: user.email,
           role: user.role,
           tenantId: user.tenantId,
+          activeTenantId: user.tenantId,
           branchId: user.branchId,
+          isPlatformAdmin: user.isPlatformAdmin,
         };
       },
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger, session }) {
       if (user) {
         token.id = user.id;
         token.role = user.role;
         token.tenantId = user.tenantId;
+        token.activeTenantId = user.activeTenantId ?? user.tenantId;
         token.branchId = user.branchId;
+        token.isPlatformAdmin = user.isPlatformAdmin;
+      }
+
+      // ترقية الجلسات القديمة التي أُنشئت قبل إضافة علم المتحكم الوحيد
+      if (token.isPlatformAdmin === undefined && token.id) {
+        const dbUser = await prisma.user.findUnique({
+          where: { id: token.id },
+          select: { isPlatformAdmin: true },
+        });
+        token.isPlatformAdmin = Boolean(dbUser?.isPlatformAdmin);
+      }
+
+      // تبديل الشركة النشطة: لا نثق بالقيمة القادمة من المتصفح قبل التحقق
+      // من العضوية وحالة الشركة في قاعدة البيانات.
+      if (trigger === "update" && session && typeof session === "object" && "activeTenantId" in session) {
+        const requested = String((session as { activeTenantId?: unknown }).activeTenantId ?? "");
+        if (requested) {
+          const membership = await prisma.userTenant.findUnique({
+            where: { userId_tenantId: { userId: token.id, tenantId: requested } },
+            select: { isActive: true, tenant: { select: { status: true } } },
+          });
+          if (
+            (membership?.isActive || token.isPlatformAdmin) &&
+            membership?.tenant.status !== "SUSPENDED"
+          ) {
+            token.activeTenantId = requested;
+            // الفرع يتبع الشركة النشطة — اختر أول فرع مرتب بها إن لم يكن للمستخدم فرع فيها
+            const branch = await prisma.branch.findFirst({
+              where: { tenantId: requested },
+              orderBy: { code: "asc" },
+              select: { id: true },
+            });
+            token.branchId = branch?.id ?? null;
+          } else {
+            await logSecurityEvent({
+              type: "TENANT_SWITCH_REJECTED",
+              severity: "warning",
+              detail: `محاولة تبديل إلى شركة غير مسموحة: ${requested.slice(0, 64)}`,
+              source: "auth",
+              tenantId: token.tenantId,
+            });
+          }
+        }
       }
       return token;
     },
@@ -106,7 +152,9 @@ export const authOptions: NextAuthOptions = {
         session.user.id = token.id as string;
         session.user.role = token.role;
         session.user.tenantId = token.tenantId as string;
+        session.user.activeTenantId = token.activeTenantId ?? token.tenantId;
         session.user.branchId = token.branchId ?? null;
+        session.user.isPlatformAdmin = Boolean(token.isPlatformAdmin);
       }
       return session;
     },

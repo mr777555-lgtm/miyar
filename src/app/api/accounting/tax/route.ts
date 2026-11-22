@@ -14,7 +14,7 @@ const schema = z.object({
 
 export async function GET(request: Request) {
   try {
-    const user = await requireAuth(["ADMIN", "ACCOUNTANT"]);
+    const user = await requireAuth(["ADMIN", "ACCOUNTANT"], { capability: "reports.view" });
     const { searchParams } = new URL(request.url);
     const from = searchParams.get("from");
     const to = searchParams.get("to");
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const user = await requireAuth(["ADMIN", "ACCOUNTANT"]);
+    const user = await requireAuth(["ADMIN", "ACCOUNTANT"], { capability: "accounting.manage" });
     const parsed = schema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 422 });
 

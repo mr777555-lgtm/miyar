@@ -2,6 +2,7 @@ import type { UserRole } from "@prisma/client";
 import { headers } from "next/headers";
 import { getServerSession } from "next-auth";
 import { authOptions } from "./auth";
+import { hasCapability, type CapabilityKey } from "./capabilities";
 import { prisma } from "./prisma";
 import { logRequestEvent, requestContext } from "./security/audit";
 import { clientIp, ipAllowed } from "./security/edge";
@@ -20,11 +21,23 @@ export function hasRole(current: UserRole, required: UserRole | UserRole[]): boo
 export type SessionUser = {
   id: string;
   role: UserRole;
+  /** الشركة الأساسية — تُستخدم كملجأ عند غياب الشركة النشطة */
   tenantId: string;
+  /** الشركة النشطة في هذه الجلسة — هي التي تُطبَّق فعلياً على طلبات API */
+  activeTenantId?: string;
   branchId: string | null;
+  /** المتحكم الوحيد في المنصة — يُمنح في الـ seed فقط ولا يُغيَّر عبر API */
+  isPlatformAdmin?: boolean;
   name?: string | null;
   email?: string | null;
 };
+
+/** خيارات تسمح بالعمل أثناء عدم تفعيل الشركة، وتفرض صلاحية محددة من المصفوفة */
+export type AuthOptions = { allowInactive?: boolean; capability?: CapabilityKey };
+
+export function requirePlatformAdmin(user: SessionUser): void {
+  if (!user.isPlatformAdmin) throw new Error("PLATFORM_ADMIN_ONLY");
+}
 
 /** قواعد الحظر المخزنة في قاعدة البيانات — تكمل فحص الـ Edge (الذي لا يصل إلى DB) */
 async function enforceIpRules(): Promise<void> {
@@ -53,7 +66,10 @@ async function enforceIpRules(): Promise<void> {
 }
 
 /** يتحقق من الجلسة والصلاحية، ويرمي استثناءً يمكن ترجمته إلى 401/403 */
-export async function requireAuth(required?: UserRole | UserRole[]): Promise<SessionUser> {
+export async function requireAuth(
+  required?: UserRole | UserRole[],
+  options: AuthOptions = {},
+): Promise<SessionUser> {
   await enforceIpRules();
 
   const session = await getServerSession(authOptions);
@@ -66,7 +82,7 @@ export async function requireAuth(required?: UserRole | UserRole[]): Promise<Ses
   // الرمز وحده غير كافٍ: نتحقق من الحالة والدور والمؤسسة/الفرع من قاعدة البيانات
   const fresh = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { isActive: true, role: true, tenantId: true, branchId: true },
+    select: { isActive: true, role: true, tenantId: true, branchId: true, isPlatformAdmin: true },
   });
   if (!fresh?.isActive) {
     await logRequestEvent({
@@ -78,27 +94,83 @@ export async function requireAuth(required?: UserRole | UserRole[]): Promise<Ses
     });
     throw new Error("UNAUTHORIZED");
   }
-  if (
-    fresh.role !== user.role ||
-    fresh.tenantId !== user.tenantId ||
-    fresh.branchId !== user.branchId
-  ) {
+  if (fresh.role !== user.role) {
     await logRequestEvent({
       type: "FORBIDDEN",
       severity: "warning",
-      detail: `تغيّرت صلاحيات المستخدم ${user.id} بعد إصدار الرمز`,
+      detail: `تغيّرت صلاحية المستخدم ${user.id} بعد إصدار الرمز`,
       source: "api",
       tenantId: user.tenantId,
     });
     throw new Error("FORBIDDEN");
   }
 
+  // الشركة النشطة تُقرأ من الجلسة، ثم يُعاد التحقق من العضوية هنا حتى لو كان الرمز قديماً
+  const activeTenantId = user.activeTenantId ?? user.tenantId ?? fresh.tenantId;
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: activeTenantId },
+    select: { status: true },
+  });
+  let member = activeTenantId === fresh.tenantId || fresh.isPlatformAdmin;
+  if (!member) {
+    const membership = await prisma.userTenant.findUnique({
+      where: { userId_tenantId: { userId: user.id, tenantId: activeTenantId } },
+      select: { isActive: true },
+    });
+    member = Boolean(membership?.isActive);
+  }
+  if (!tenant || tenant.status === "SUSPENDED" || !member) {
+    await logRequestEvent({
+      type: "FORBIDDEN",
+      severity: "warning",
+      detail: `محاولة عمل خارج شركة مُخوَّل بها: ${user.id}`,
+      source: "api",
+      tenantId: user.tenantId,
+    });
+    throw new Error("FORBIDDEN");
+  }
+
+  // الفرع يجب أن يتبع الشركة النشطة — لا نثق بفرع الشركة الأساسية عند التبديل
+  let branchId = user.branchId;
+  if (!branchId || !(await prisma.branch.count({ where: { id: branchId, tenantId: activeTenantId } }))) {
+    const first = await prisma.branch.findFirst({
+      where: { tenantId: activeTenantId },
+      orderBy: { code: "asc" },
+      select: { id: true },
+    });
+    branchId = first?.id ?? null;
+  }
+
   const current: SessionUser = {
     ...user,
     role: fresh.role,
-    tenantId: fresh.tenantId,
-    branchId: fresh.branchId,
+    tenantId: activeTenantId,
+    activeTenantId,
+    branchId,
+    isPlatformAdmin: fresh.isPlatformAdmin,
   };
+
+  // الشركة غير المفعّلة ممنوعة من كل شيء عدا مسارات الاشتراك/التبديل صراحةً
+  if (!options.allowInactive) {
+    const subscription = await prisma.subscription.findUnique({
+      where: { tenantId: activeTenantId },
+      select: { status: true, expiresAt: true },
+    });
+    const usable =
+      subscription?.status === "ACTIVE" &&
+      (!subscription.expiresAt || subscription.expiresAt.getTime() > Date.now());
+    if (!usable) {
+      await logRequestEvent({
+        type: "SUBSCRIPTION_BLOCKED",
+        severity: "warning",
+        detail: `محاولة استخدام شركة غير مفعّلة: ${activeTenantId}`,
+        source: "api",
+        tenantId: activeTenantId,
+      });
+      throw new Error("SUBSCRIPTION_INACTIVE");
+    }
+  }
+
   if (required && !hasRole(current.role, required)) {
     await logRequestEvent({
       type: "FORBIDDEN",
@@ -108,6 +180,25 @@ export async function requireAuth(required?: UserRole | UserRole[]): Promise<Ses
       tenantId: user.tenantId,
     });
     throw new Error("FORBIDDEN");
+  }
+
+  // مصفوفة المتحكم: تُفرض على كل مستخدم عدا المتحكم نفسه (حتى لا يُقفل نفسه)
+  if (options.capability && !current.isPlatformAdmin) {
+    const allowed = await hasCapability(
+      current.tenantId,
+      current.role,
+      options.capability,
+    );
+    if (!allowed) {
+      await logRequestEvent({
+        type: "CAPABILITY_DENIED",
+        severity: "warning",
+        detail: `الصلاحية ${options.capability} ممنوعة للدور ${current.role} في الشركة ${current.tenantId}`,
+        source: "api",
+        tenantId: current.tenantId,
+      });
+      throw new Error("CAPABILITY_DENIED");
+    }
   }
   return current;
 }

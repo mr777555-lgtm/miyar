@@ -9,7 +9,7 @@ import { createSalesOrderSchema } from "@/validators/document";
 /** GET /api/sales-orders */
 export async function GET() {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { capability: "salesOrders.view" });
     const orders = await prisma.salesOrder.findMany({
       where: { tenantId: user.tenantId },
       orderBy: { createdAt: "desc" },
@@ -29,7 +29,7 @@ export async function GET() {
 /** POST /api/sales-orders */
 export async function POST(request: Request) {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { capability: "salesOrders.manage" });
     const parsed = createSalesOrderSchema.safeParse(await request.json());
     if (!parsed.success) {
       const message = parsed.error.issues.map((i) => i.message).filter((m, i, a) => a.indexOf(m) === i).join("، ");

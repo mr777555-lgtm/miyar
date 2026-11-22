@@ -11,7 +11,7 @@ type Params = { params: Promise<{ id: string }> };
 /** GET /api/sales-orders/[id] */
 export async function GET(_request: Request, { params }: Params) {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { capability: "salesOrders.view" });
     const { id } = await params;
     const order = await prisma.salesOrder.findFirst({
       where: { id, tenantId: user.tenantId },
@@ -33,7 +33,7 @@ export async function GET(_request: Request, { params }: Params) {
 /** PATCH /api/sales-orders/[id] — تأكيد/إلغاء/تسليم مع إدارة الحجز */
 export async function PATCH(request: Request, { params }: Params) {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { capability: "salesOrders.manage" });
     const { id } = await params;
     const parsed = documentStatusSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "حالة غير صالحة" }, { status: 422 });
@@ -81,7 +81,7 @@ export async function PATCH(request: Request, { params }: Params) {
 /** DELETE /api/sales-orders/[id] — المسودة فقط */
 export async function DELETE(_request: Request, { params }: Params) {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { capability: "salesOrders.manage" });
     const { id } = await params;
     const result = await prisma.salesOrder.deleteMany({
       where: { id, tenantId: user.tenantId, status: "DRAFT" },

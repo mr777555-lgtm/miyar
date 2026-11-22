@@ -24,7 +24,7 @@ const HELP: Record<string, string> = {
 
 export async function GET(request: Request) {
   try {
-    await requireAuth();
+    await requireAuth(undefined, { capability: "products.manage" });
     const format = new URL(request.url).searchParams.get("format") ?? "xlsx";
 
     if (format === "csv") {

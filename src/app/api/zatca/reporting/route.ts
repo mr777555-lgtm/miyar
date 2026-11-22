@@ -16,7 +16,7 @@ const schema = z.object({
 /** POST /api/zatca/reporting — إرسال الفاتورة إلى بوابة ZATCA */
 export async function POST(request: Request) {
   try {
-    const user = await requireAuth(["ADMIN", "ACCOUNTANT"]);
+    const user = await requireAuth(["ADMIN", "ACCOUNTANT"], { capability: "invoices.clearance" });
     const parsed = schema.safeParse(await request.json());
     if (!parsed.success) {
       return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 422 });

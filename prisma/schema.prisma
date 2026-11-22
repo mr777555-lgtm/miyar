@@ -29,6 +29,22 @@ enum TenantStatus {
   SUSPENDED
 }
 
+/// حالة اشتراك الشركة — الشركة غير المفعّلة لا تستطيع استخدام البرنامج
+enum SubscriptionStatus {
+  NONE
+  PENDING
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum PaymentOrderStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+}
+
 enum CustomerType {
   INDIVIDUAL  // فرد (B2C) → فاتورة مبسطة
   BUSINESS    // شركة (B2B) → فاتورة ضريبية
@@ -203,6 +219,10 @@ model Tenant {
   idempotencyKeys IdempotencyKey[]
   quotations      Quotation[]
   salesOrders     SalesOrder[]
+  members         UserTenant[]
+  subscription    Subscription?
+  paymentOrders   PaymentOrder[]
+  capabilities    RoleCapability[]
 }
 
 model Branch {
@@ -247,6 +267,8 @@ model User {
   phone        String?
   avatarUrl    String?
   isActive     Boolean   @default(true)
+  /// المتحكم الوحيد في المنصة؛ يُمنح يدوياً في الـ seed ولا يمكن منحه عبر API
+  isPlatformAdmin Boolean @default(false)
   lastLoginAt  DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
@@ -258,8 +280,92 @@ model User {
   auditLogs      AuditLog[]
   authAccounts   AuthAccount[]
   authSessions   AuthSession[]
+  tenants        UserTenant[]
+  paymentOrders  PaymentOrder[]
+  capabilityEdits RoleCapability[]
 
   @@index([tenantId, role])
+}
+
+/// عضوية المستخدم في شركة (Tenant) — تسمح بالتبديل بين شركات متعددة
+/// الرقم الضريبي الخاص بكل شركة مستقل؛ المستخدم لا يصل إلا للشركات التي يعضو فيها.
+model UserTenant {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  tenantId  String   @db.Uuid
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tenantId])
+  @@index([tenantId])
+}
+
+// ============================================================
+//  الاشتراكات والدفع — تفعيل الشركة من قِبل مدير المنصة فقط
+// ============================================================
+
+/// اشتراك شركة واحدة. الشركة التي ليست ACTIVE هنا ممنوعة من استخدام البرنامج.
+model Subscription {
+  id              String             @id @default(uuid()) @db.Uuid
+  tenantId        String             @unique @db.Uuid
+  status          SubscriptionStatus @default(NONE)
+  plan            String             @default("LOCAL")
+  amountCents     Int                @default(0)
+  currency        String             @default("SAR")
+  gateway         String             @default("mock")
+  paymentOrderId  String?            @unique @db.Uuid
+  startsAt        DateTime?
+  expiresAt       DateTime?
+  activatedAt     DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  paymentOrder PaymentOrder? @relation(fields: [paymentOrderId], references: [id], onDelete: SetNull)
+}
+
+/// طلب دفع محلي قابل للربط بمزوّد لاحقاً. لا يُنشأ إلا من مدير المنصة.
+model PaymentOrder {
+  id               String            @id @default(uuid()) @db.Uuid
+  tenantId         String            @db.Uuid
+  reference        String            @unique @db.VarChar(80)
+  idempotencyKey   String            @unique @db.VarChar(120)
+  amountCents      Int
+  currency         String            @default("SAR")
+  status           PaymentOrderStatus @default(PENDING)
+  gateway          String            @default("mock")
+  createdById      String?           @db.Uuid
+  /// بيانات حسابات الشركة مشفّرة AES-256-GCM؛ تُعرض مرة واحدة بعد التفعيل
+  credentialsCipher String?          @db.Text
+  paidAt           DateTime?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  tenant      Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdBy   User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  subscription Subscription?
+
+  @@index([tenantId, status])
+}
+
+/// مصفوفة الصلاحيات لكل دور داخل شركة — يديرها المتحكم الوحيد فقط
+model RoleCapability {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @db.Uuid
+  role         UserRole
+  /// خريطة JSON: مفتاح الصلاحية -> مسموح ( boolean )
+  capabilities Json
+  updatedAt    DateTime @updatedAt
+  updatedById  String?  @db.Uuid
+
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  updatedBy  User?  @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, role])
+  @@index([tenantId])
 }
 
 // جداول NextAuth (Auth Adapter)

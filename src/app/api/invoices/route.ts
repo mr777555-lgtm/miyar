@@ -9,7 +9,7 @@ import { createInvoiceSchema } from "@/validators/invoice";
 /** GET /api/invoices — قائمة فواتير المؤسسة */
 export async function GET() {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { capability: "invoices.view" });
     const invoices = await prisma.invoice.findMany({
       where: { tenantId: user.tenantId },
       orderBy: { createdAt: "desc" },
@@ -29,7 +29,7 @@ export async function GET() {
 /** POST /api/invoices — إنشاء فاتورة ZATCA كاملة داخل معاملة ذرية واحدة */
 export async function POST(request: Request) {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { capability: "invoices.create" });
     const body = await request.json();
     const parsed = createInvoiceSchema.safeParse(body);
     if (!parsed.success) {

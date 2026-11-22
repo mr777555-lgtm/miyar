@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/rbac";
+import { requireAuth, requirePlatformAdmin } from "@/lib/rbac";
 import { FIREWALL } from "@/lib/security/edge";
 
 /** GET /api/security — نظرة عامة على جدار الحماية (للمدير فقط) */
 export async function GET() {
   try {
     const user = await requireAuth(["ADMIN"]);
+    requirePlatformAdmin(user);
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
     // الأحداث العامة (tenantId=null) تُعرض للجميع؛ أحداث المؤسسات الأخرى مخفية.
     const scope = { OR: [{ tenantId: user.tenantId }, { tenantId: null }] };

@@ -17,7 +17,7 @@ const schema = z.object({
 
 export async function GET() {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { capability: "accounting.view" });
     const accounts = await prisma.account.findMany({
       where: { tenantId: user.tenantId },
       orderBy: { code: "asc" },
@@ -34,7 +34,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const user = await requireAuth(["ADMIN", "ACCOUNTANT"]);
+    const user = await requireAuth(["ADMIN", "ACCOUNTANT"], { capability: "accounting.manage" });
     const parsed = schema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 422 });
     await assertOwned(user.tenantId, { account: [parsed.data.parentId] });

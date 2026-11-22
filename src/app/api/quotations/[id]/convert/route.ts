@@ -9,7 +9,7 @@ type Params = { params: Promise<{ id: string }> };
 /** POST /api/quotations/[id]/convert — تحويل عرض السعر إلى أمر بيع */
 export async function POST(_request: Request, { params }: Params) {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { capability: "salesOrders.manage" });
     const { id } = await params;
     const quote = await prisma.quotation.findFirst({
       where: { id, tenantId: user.tenantId },

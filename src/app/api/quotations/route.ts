@@ -9,7 +9,7 @@ import { createQuotationSchema } from "@/validators/document";
 /** GET /api/quotations — عروض الأسعار */
 export async function GET() {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { capability: "quotations.view" });
     const quotations = await prisma.quotation.findMany({
       where: { tenantId: user.tenantId },
       orderBy: { createdAt: "desc" },
@@ -25,7 +25,7 @@ export async function GET() {
 /** POST /api/quotations — إنشاء عرض سعر */
 export async function POST(request: Request) {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { capability: "quotations.manage" });
     const parsed = createQuotationSchema.safeParse(await request.json());
     if (!parsed.success) {
       const message = parsed.error.issues.map((i) => i.message).filter((m, i, a) => a.indexOf(m) === i).join("، ");

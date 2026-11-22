@@ -10,7 +10,7 @@ type Params = { params: Promise<{ id: string }> };
 /** GET /api/quotations/[id] */
 export async function GET(_request: Request, { params }: Params) {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { capability: "quotations.view" });
     const { id } = await params;
     const quotation = await prisma.quotation.findFirst({
       where: { id, tenantId: user.tenantId },
@@ -30,7 +30,7 @@ export async function GET(_request: Request, { params }: Params) {
 /** PATCH /api/quotations/[id] — تغيير الحالة */
 export async function PATCH(request: Request, { params }: Params) {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { capability: "quotations.manage" });
     const { id } = await params;
     const parsed = documentStatusSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "حالة غير صالحة" }, { status: 422 });
@@ -54,7 +54,7 @@ export async function PATCH(request: Request, { params }: Params) {
 /** DELETE /api/quotations/[id] — المسودات فقط */
 export async function DELETE(_request: Request, { params }: Params) {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { capability: "quotations.manage" });
     const { id } = await params;
     const result = await prisma.quotation.deleteMany({
       where: { id, tenantId: user.tenantId, status: "DRAFT" },

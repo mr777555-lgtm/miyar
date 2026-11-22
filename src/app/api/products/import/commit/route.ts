@@ -31,7 +31,7 @@ const importSchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    const user = await requireAuth(["ADMIN", "ACCOUNTANT"]);
+    const user = await requireAuth(["ADMIN", "ACCOUNTANT"], { capability: "products.manage" });
     const parsed = importSchema.safeParse(await request.json());
     if (!parsed.success) {
       return NextResponse.json({ error: "بيانات غير صالحة — راجع الأعمدة المعدّلة" }, { status: 422 });

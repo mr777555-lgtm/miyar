@@ -58,9 +58,14 @@ async function main() {
   ];
 
   for (const u of users) {
-    await prisma.user.upsert({
+    const seeded = await prisma.user.upsert({
       where: { email: u.email },
-      update: { role: u.role, branchId: branch.id },
+      update: {
+        role: u.role,
+        branchId: branch.id,
+        tenantId: tenant.id,
+        isPlatformAdmin: u.email === "admin@zatca-pos.local",
+      },
       create: {
         tenantId: tenant.id,
         branchId: branch.id,
@@ -68,7 +73,14 @@ async function main() {
         email: u.email,
         passwordHash,
         role: u.role,
+        isPlatformAdmin: u.email === "admin@zatca-pos.local",
       },
+    });
+    // عضوية الشركة الأساسية — أساس تبديل الشركة النشطة لاحقاً
+    await prisma.userTenant.upsert({
+      where: { userId_tenantId: { userId: seeded.id, tenantId: tenant.id } },
+      update: { isActive: true },
+      create: { userId: seeded.id, tenantId: tenant.id, isActive: true },
     });
   }
 
@@ -77,6 +89,32 @@ async function main() {
     where: { tenantId_branchId: { tenantId: tenant.id, branchId: branch.id } },
     update: {},
     create: { tenantId: tenant.id, branchId: branch.id, lastValue: 0 },
+  });
+
+  // ---------- 4ب. اشتراك الشركة التجريبية ----------
+  // الحسابات الجديدة تُفعَّل عبر الدفع؛ الشركة الأساسية مفعّلة مسبقاً.
+  const expiresAt = new Date(Date.now() + 365 * 86_400_000);
+  await prisma.subscription.upsert({
+    where: { tenantId: tenant.id },
+    update: {
+      status: "ACTIVE",
+      plan: "SEED",
+      gateway: "seed",
+      startsAt: new Date(),
+      expiresAt,
+      activatedAt: new Date(),
+    },
+    create: {
+      tenantId: tenant.id,
+      status: "ACTIVE",
+      plan: "SEED",
+      amountCents: 0,
+      currency: "SAR",
+      gateway: "seed",
+      startsAt: new Date(),
+      expiresAt,
+      activatedAt: new Date(),
+    },
   });
 
   // ---------- 5. شجرة الحسابات الأساسية ----------

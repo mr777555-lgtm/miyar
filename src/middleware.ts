@@ -80,6 +80,7 @@ async function guardPage(request: NextRequest) {
 export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const path = request.nextUrl.pathname;
   const isIngest = path === INGEST_PATH;
+  const isPaymentWebhook = path === "/api/payments/webhook";
   const isLoginPost = (path === "/api/auth/callback/credentials" || path === "/login") && request.method === "POST";
   const ip = clientIp(request.headers);
   const ua = (request.headers.get("user-agent") ?? "").slice(0, 300);
@@ -104,7 +105,8 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     }
 
     // 2) حماية CSRF عبر مطابقة Origin
-    if (!isIngest && FIREWALL.csrf && csrfViolation(request)) {
+    // Webhook موثّق بتوقيع HMAC؛ origin المزوّد ليس origin التطبيق
+    if (!isIngest && !isPaymentWebhook && FIREWALL.csrf && csrfViolation(request)) {
       report(event, request, {
         type: "CSRF_BLOCK", severity: "critical", ip, path, method: request.method, userAgent: ua,
         detail: request.headers.get("origin") ?? "origin مفقود/غير مطابق",

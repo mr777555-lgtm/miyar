@@ -2,7 +2,7 @@
   "name": "zatca-pos",
   "version": "0.1.0",
   "private": true,
-  "description": "نظام محاسبي ونقاط بيع محلي مفتوح المصدر ومجاني 100% متوافق مع الفوترة الإلكترونية ZATCA",
+  "description": "مِعْيار: نظام محاسبي ونقاط بيع محلي مفتوح المصدر موجّه لـ ZATCA، مع اشتراك شركات اختياري عبر بوابة دفع قابلة للتوصيل",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -15,7 +15,7 @@
     "db:seed": "tsx --env-file=.env prisma/seed.ts",
     "db:reset": "tsx --env-file=.env prisma/reset.ts",
     "db:studio": "prisma studio",
-    "test": "tsx tests/zatca-smoke.ts && tsx tests/firewall-smoke.ts",
+    "test": "tsx tests/zatca-smoke.ts && tsx tests/firewall-smoke.ts && tsx tests/payment-smoke.ts && tsx tests/capabilities-smoke.ts",
     "test:integration": "tsx --env-file=.env tests/integration.ts"
   },
   "dependencies": {

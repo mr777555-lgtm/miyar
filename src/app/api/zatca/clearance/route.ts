@@ -5,7 +5,7 @@ import { requireAuth } from "@/lib/rbac";
 /** POST /api/zatca/clearance — يُعاد توجيهه لنفس منطق الإرسال مع فرض التخليص */
 export async function POST(request: Request) {
   try {
-    await requireAuth(["ADMIN", "ACCOUNTANT"]);
+    await requireAuth(["ADMIN", "ACCOUNTANT"], { capability: "invoices.clearance" });
     const body = await request.json();
     const target = new URL("/api/zatca/reporting", request.url);
     const response = await fetch(target, {

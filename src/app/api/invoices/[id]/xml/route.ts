@@ -6,7 +6,7 @@ import { requireAuth } from "@/lib/rbac";
 /** GET /api/invoices/:id/xml — تنزيل ملف UBL 2.1 XML */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { capability: "invoices.view" });
     const { id } = await params;
     const invoice = await prisma.invoice.findFirst({
       where: { id, tenantId: user.tenantId },

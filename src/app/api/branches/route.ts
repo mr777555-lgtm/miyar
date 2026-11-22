@@ -5,7 +5,7 @@ import { requireAuth } from "@/lib/rbac";
 
 export async function GET() {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { allowInactive: true, capability: "settings.manage" });
     const branches = await prisma.branch.findMany({
       where: { tenantId: user.tenantId },
       select: { id: true, name: true, code: true, deviceName: true },

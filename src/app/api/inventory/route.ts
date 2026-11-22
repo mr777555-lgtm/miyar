@@ -15,7 +15,7 @@ const adjustSchema = z.object({
 
 export async function GET(request: Request) {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { capability: "inventory.view" });
     const { searchParams } = new URL(request.url);
     const branchId = searchParams.get("branchId") ?? user.branchId ?? undefined;
     const stocks = await prisma.stock.findMany({
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
 /** تسوية يدوية للمخزون مع تسجيل حركة */
 export async function POST(request: Request) {
   try {
-    const user = await requireAuth(["ADMIN", "ACCOUNTANT"]);
+    const user = await requireAuth(["ADMIN", "ACCOUNTANT"], { capability: "inventory.manage" });
     const parsed = adjustSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 422 });
     const { branchId, productId, quantity, unitCost, note } = parsed.data;

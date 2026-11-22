@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 /** GET /api/compliance — فحص جاهزية ZATCA وسلامة سلسلة التجزئة */
 export async function GET() {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { capability: "compliance.view" });
     const [tenant, certificate, invoices, submissions, counter] = await Promise.all([
       prisma.tenant.findUniqueOrThrow({ where: { id: user.tenantId } }),
       user.branchId

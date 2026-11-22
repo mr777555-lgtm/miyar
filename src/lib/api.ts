@@ -26,6 +26,53 @@ export function apiError(error: unknown): NextResponse {
         return NextResponse.json({ error: "الفاتورة تحتاج صنفًا واحدًا على الأقل" }, { status: 422 });
       case "AUDIT_LOG_FAILED":
         return NextResponse.json({ error: "تعذّر تسجيل الحدث الأمني" }, { status: 500 });
+      case "VAT_DUPLICATE":
+        return NextResponse.json({ error: "هذا الرقم الضريبي مسجّل لشركة أخرى" }, { status: 409 });
+      case "INVALID_VAT":
+        return NextResponse.json({ error: "الرقم الضريبي يجب أن يتكوّن من 15 رقمًا" }, { status: 422 });
+      case "INVALID_CR":
+        return NextResponse.json({ error: "السجل التجاري يجب أن يتكوّن من أرقام فقط" }, { status: 422 });
+      case "INVALID_ADDRESS":
+        return NextResponse.json({ error: "العنوان المسجّل قصير جداً (10 أحرف على الأقل)" }, { status: 422 });
+      case "TENANT_NOT_FOUND":
+        return NextResponse.json({ error: "الشركة غير موجودة" }, { status: 404 });
+      case "TENANT_ACCESS_DENIED":
+        return NextResponse.json({ error: "غير مسموح لك بالوصول إلى هذه الشركة" }, { status: 403 });
+      case "TENANT_SUSPENDED":
+        return NextResponse.json({ error: "هذه الشركة موقوفة — راجع المدير" }, { status: 403 });
+      case "SUBSCRIPTION_INACTIVE":
+        return NextResponse.json(
+          { error: "اشتراك هذه الشركة غير مفعّل — راجع مدير المنصة", code: "SUBSCRIPTION_INACTIVE" },
+          { status: 402 },
+        );
+      case "PLATFORM_ADMIN_ONLY":
+        return NextResponse.json({ error: "هذا الإجراء مقتصر على المتحكم الوحيد في المنصة" }, { status: 403 });
+      case "CAPABILITY_DENIED":
+        return NextResponse.json(
+          { error: "هذا الإجراء غير مسموح لك حسب مصفوفة الصلاحيات التي حددها المتحكم", code: "CAPABILITY_DENIED" },
+          { status: 403 },
+        );
+      case "PAYMENT_ORDER_NOT_FOUND":
+        return NextResponse.json({ error: "طلب الدفع غير موجود" }, { status: 404 });
+      case "PAYMENT_ORDER_NOT_PENDING":
+        return NextResponse.json({ error: "تمت معالجة طلب الدفع مسبقاً" }, { status: 409 });
+      case "PAYMENT_SIGNATURE_INVALID":
+        return NextResponse.json({ error: "توقيع الدفع غير صالح" }, { status: 403 });
+      case "PAYMENT_SECRET_MISSING":
+        return NextResponse.json({ error: "سر الدفع غير مضبوط على الخادم" }, { status: 503 });
+      case "GATEWAY_NOT_CONFIGURED":
+        return NextResponse.json(
+          { error: "مزوّد الدفع غير مكوّن — المحاكي المحلي هو الواجهة المتاحة حالياً" },
+          { status: 503 },
+        );
+      case "USER_NOT_FOUND":
+        return NextResponse.json({ error: "المستخدم غير موجود" }, { status: 404 });
+      case "EMAIL_DUPLICATE":
+        return NextResponse.json({ error: "البريد الإلكتروني مستخدم بالفعل" }, { status: 409 });
+      case "CANNOT_CHANGE_PLATFORM_ADMIN":
+        return NextResponse.json({ error: "صلاحية المتحكم الوحيد لا تُغيَّر من الواجهة" }, { status: 403 });
+      case "NO_ACTIVE_BRANCH":
+        return NextResponse.json({ error: "تحتاج الشركة إلى فرع واحد على الأقل قبل توليد CSR" }, { status: 422 });
       case "المستخدم غير مرتبط بفرع":
         return NextResponse.json({ error: "المستخدم غير مرتبط بفرع" }, { status: 422 });
       case "لا توجد فترة مالية تغطي هذا النطاق":

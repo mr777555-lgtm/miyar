@@ -19,7 +19,7 @@ const productSchema = z.object({
 
 export async function GET() {
   try {
-    const user = await requireAuth();
+    const user = await requireAuth(undefined, { capability: "products.view" });
     const products = await prisma.product.findMany({
       where: { tenantId: user.tenantId, isActive: true },
       include: { stocks: { select: { branchId: true, quantity: true } } },
@@ -33,7 +33,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const user = await requireAuth(["ADMIN", "ACCOUNTANT"]);
+    const user = await requireAuth(["ADMIN", "ACCOUNTANT"], { capability: "products.manage" });
     const parsed = productSchema.safeParse(await request.json());
     if (!parsed.success) {
       return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 422 });

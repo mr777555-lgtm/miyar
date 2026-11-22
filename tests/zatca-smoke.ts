@@ -1,10 +1,11 @@
-import { generateKeyPairSync } from "node:crypto";
+import { createPublicKey, generateKeyPairSync, verify } from "node:crypto";
 import assert from "node:assert/strict";
 import { decodeTLV, formatAmount, generateInvoiceQRBase64 } from "../src/lib/zatca/tlv";
 import { buildInvoiceXml } from "../src/lib/zatca/ubl";
 import { computeInvoiceHash, FIRST_INVOICE_HASH } from "../src/lib/zatca/hash";
 import { signInvoiceXml } from "../src/lib/zatca/sign";
 import { chainChecks, sellerChecks } from "../src/lib/zatca/preflight";
+import { generateCompanyCsr } from "../src/lib/zatca/csr";
 
 const qr = generateInvoiceQRBase64({
   sellerName: "شركة التجارة التجريبية",
@@ -112,5 +113,55 @@ const badSeller = sellerChecks({
 });
 assert.ok(badSeller.some((c) => c.status === "fail"), "عنوان ناقص ورقم ضريبي خاطئ يجب رفضهما");
 console.log("✅ ZATCA preflight: السلسلة والبيانات تُفحص بشكل صحيح");
+
+// CSR محلي من بيانات الشركة — توقيع PKCS#10 صالح وحقول ZATCA الأساسية
+const csr = generateCompanyCsr(
+  {
+    country: "SA",
+    organization: "شركة مِعْيار لخدمات الآبار",
+    organizationalUnit: "الفرع الرئيسي",
+    commonName: "POS-MAIN-01",
+    serialNumber: "1010123456",
+    uid: "300000000000003",
+  },
+  { environment: "sandbox", curve: "secp256k1" },
+);
+assert.ok(csr.csrPem.startsWith("-----BEGIN CERTIFICATE REQUEST-----"));
+assert.equal(csr.subject.UID, "300000000000003");
+assert.equal(csr.subject.serialNumber, "1010123456");
+assert.ok(csr.fields.some((f) => f.key === "C" && f.value === "SA"));
+assert.equal(csr.certificateTemplateName, "TSTZATCA-Code-Signing");
+assert.ok(csr.warnings.length >= 2, "تحذيرات المنحنى والقالب إلزامية");
+
+function readTlv(buf: Buffer, offset: number) {
+  const tag = buf[offset];
+  let i = offset + 1;
+  let len = buf[i++];
+  if (len & 0x80) {
+    const count = len & 0x7f;
+    len = 0;
+    for (let j = 0; j < count; j += 1) len = len * 256 + buf[i++];
+  }
+  return { tag, content: buf.subarray(i, i + len), next: i + len };
+}
+
+const csrDer = Buffer.from(
+  csr.csrPem.replace(/-----[^-]+-----/g, "").replace(/\s/g, ""),
+  "base64",
+);
+const csrOuter = readTlv(csrDer, 0);
+const criTlv = readTlv(csrOuter.content, 0);
+const algTlv = readTlv(csrOuter.content, criTlv.next);
+const sigTlv = readTlv(csrOuter.content, algTlv.next);
+assert.equal(algTlv.tag, 0x30);
+assert.equal(sigTlv.tag, 0x03);
+const validSignature = verify(
+  "sha256",
+  csrOuter.content.subarray(0, criTlv.next),
+  { key: createPublicKey(csr.publicKeyPem), dsaEncoding: "der" },
+  sigTlv.content.subarray(1),
+);
+assert.ok(validSignature, "توقيع CSR يجب أن يتحقق بالمفتاح العام");
+console.log("✅ CSR: PKCS#10 موقّع + UID/CR/قالب الشركة");
 
 console.log("\n🎉 جميع اختبارات المحرك نجحت");

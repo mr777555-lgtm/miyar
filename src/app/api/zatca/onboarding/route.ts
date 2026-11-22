@@ -18,7 +18,7 @@ const schema = z.object({
 /** طلب شهادة المطابقة (Compliance CSID) وحفظها للفرع */
 export async function POST(request: Request) {
   try {
-    const user = await requireAuth(["ADMIN"]);
+    const user = await requireAuth(["ADMIN"], { capability: "zatca.manage" });
     const parsed = schema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 422 });
 

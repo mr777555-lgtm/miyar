@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/rbac";
+import { requireAuth, requirePlatformAdmin } from "@/lib/rbac";
 import { logRequestEvent } from "@/lib/security/audit";
 
 const schema = z.object({
@@ -20,6 +20,7 @@ const schema = z.object({
 export async function POST(request: Request) {
   try {
     const user = await requireAuth(["ADMIN"]);
+    requirePlatformAdmin(user);
     const parsed = schema.safeParse(await request.json());
     if (!parsed.success) {
       return NextResponse.json(
