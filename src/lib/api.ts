@@ -73,6 +73,30 @@ export function apiError(error: unknown): NextResponse {
         return NextResponse.json({ error: "صلاحية المتحكم الوحيد لا تُغيَّر من الواجهة" }, { status: 403 });
       case "NO_ACTIVE_BRANCH":
         return NextResponse.json({ error: "تحتاج الشركة إلى فرع واحد على الأقل قبل توليد CSR" }, { status: 422 });
+      case "VOUCHER_INVALID_AMOUNT":
+        return NextResponse.json({ error: "مبلغ السند يجب أن يكون أكبر من صفر", code: "VOUCHER_INVALID_AMOUNT" }, { status: 422 });
+      case "VOUCHER_SAME_ACCOUNT":
+        return NextResponse.json({ error: "لا يمكن أن يكون الحساب المالي والحساب المقابل متطابقين", code: "VOUCHER_SAME_ACCOUNT" }, { status: 422 });
+      case "VOUCHER_ACCOUNT_INVALID":
+        return NextResponse.json({ error: "أحد الحسابات غير موجود أو غير مفعّل لهذه الشركة", code: "VOUCHER_ACCOUNT_INVALID" }, { status: 422 });
+      case "VOUCHER_ACCOUNT_NOT_CASH":
+        return NextResponse.json({ error: "الحساب المالي يجب أن يكون حساب نقدية أو بنك نشط يبدأ بالرمز 11", code: "VOUCHER_ACCOUNT_NOT_CASH" }, { status: 422 });
+      case "VOUCHER_ACCOUNT_KIND_MISMATCH":
+        return NextResponse.json({ error: "الحساب المالي لا يطابق نوع السند المختار (نقدي أو بنكي)", code: "VOUCHER_ACCOUNT_KIND_MISMATCH" }, { status: 422 });
+      case "VOUCHER_BRANCH_REQUIRED":
+        return NextResponse.json({ error: "يجب ربط المستخدم بفرع قبل إنشاء السند", code: "VOUCHER_BRANCH_REQUIRED" }, { status: 422 });
+      case "VOUCHER_BRANCH_INVALID":
+        return NextResponse.json({ error: "الفرع غير موجود أو لا يتبع الشركة الحالية", code: "VOUCHER_BRANCH_INVALID" }, { status: 422 });
+      case "VOUCHER_INVALID_DATE":
+        return NextResponse.json({ error: "تاريخ السند غير صالح", code: "VOUCHER_INVALID_DATE" }, { status: 422 });
+      case "VOUCHER_NOT_FOUND":
+        return NextResponse.json({ error: "السند غير موجود", code: "VOUCHER_NOT_FOUND" }, { status: 404 });
+      case "VOUCHER_ALREADY_CANCELLED":
+        return NextResponse.json({ error: "تم إلغاء هذا السند مسبقاً", code: "VOUCHER_ALREADY_CANCELLED" }, { status: 409 });
+      case "VOUCHER_JOURNAL_MISSING":
+        return NextResponse.json({ error: "القيد المحاسبي للسند غير موجود", code: "VOUCHER_JOURNAL_MISSING" }, { status: 409 });
+      case "CASH_STATEMENT_INVALID_DATE":
+        return NextResponse.json({ error: "نطاق تاريخ الكشف غير صالح", code: "CASH_STATEMENT_INVALID_DATE" }, { status: 422 });
       case "المستخدم غير مرتبط بفرع":
         return NextResponse.json({ error: "المستخدم غير مرتبط بفرع" }, { status: 422 });
       case "لا توجد فترة مالية تغطي هذا النطاق":

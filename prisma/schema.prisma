@@ -160,6 +160,22 @@ enum JournalEntrySource {
   VAT
 }
 
+enum VoucherType {
+  RECEIPT  // سند قبض
+  PAYMENT  // سند صرف
+}
+
+enum VoucherStatus {
+  POSTED
+  CANCELLED
+}
+
+/// مصدر النقد: صندوق نقدي أو حساب بنكي — مستقل عن نوع السند (قبض/صرف)
+enum VoucherAccountKind {
+  CASH
+  BANK
+}
+
 enum FiscalPeriodStatus {
   OPEN
   CLOSED
@@ -223,6 +239,8 @@ model Tenant {
   subscription    Subscription?
   paymentOrders   PaymentOrder[]
   capabilities    RoleCapability[]
+  vouchers        Voucher[]
+  documentCounters DocumentCounter[]
 }
 
 model Branch {
@@ -252,6 +270,7 @@ model Branch {
   certificates   ZATCACertificate[]
   quotations     Quotation[]
   salesOrders    SalesOrder[]
+  vouchers       Voucher[]            @relation("VoucherBranch")
 
   @@unique([tenantId, code])
 }
@@ -283,6 +302,7 @@ model User {
   tenants        UserTenant[]
   paymentOrders  PaymentOrder[]
   capabilityEdits RoleCapability[]
+  vouchers       Voucher[]
 
   @@index([tenantId, role])
 }
@@ -523,6 +543,7 @@ model Customer {
   invoices    Invoice[]
   quotations  Quotation[]
   salesOrders SalesOrder[]
+  vouchers    Voucher[]
 
   @@unique([tenantId, vatNumber])
   @@index([tenantId, phone])
@@ -743,6 +764,8 @@ model Account {
   children            Account[]             @relation("AccountTree")
   journalLines        JournalEntryLine[]
   taxDeclarationLines TaxDeclarationLine[]
+  cashVouchers        Voucher[]            @relation("VoucherCashAccount")
+  counterVouchers     Voucher[]            @relation("VoucherCounterAccount")
 
   @@unique([tenantId, code])
   @@index([tenantId, parentId])
@@ -769,6 +792,7 @@ model JournalEntry {
   createdBy User?              @relation(fields: [createdById], references: [id])
   period    FiscalPeriod?      @relation(fields: [periodId], references: [id])
   lines     JournalEntryLine[]
+  voucher   Voucher?           @relation("VoucherJournal")
 
   @@unique([tenantId, entryNumber])
   @@index([tenantId, date])
@@ -789,6 +813,60 @@ model JournalEntryLine {
 
   @@unique([entryId, lineNumber])
   @@index([accountId])
+}
+
+/// عدّاد مستندات ذري لكل شركة — يمنع تكرار الأرقام عند الطلبات المتزامنة
+model DocumentCounter {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  key       String   @db.VarChar(40)   // مثال: JE-2026 | RV-2026 | PV-2026
+  lastValue Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, key])
+}
+
+/// سند قبض أو صرف — يُنشئ قيداً محاسبياً متوازناً في نفس المعاملة
+model Voucher {
+  id               String        @id @default(uuid()) @db.Uuid
+  tenantId         String        @db.Uuid
+  type             VoucherType
+  accountKind      VoucherAccountKind @default(CASH)
+  branchId         String?       @db.Uuid
+  number           String        @db.VarChar(40)
+  date             DateTime      @db.Date
+  /// الحساب المالي الذي تحرّك النقد (نقدية / بنك)
+  accountId        String        @db.Uuid
+  /// الحساب المقابل (عميل / مورد / مصروف / إيراد)
+  counterAccountId String        @db.Uuid
+  customerId       String?       @db.Uuid
+  partyName        String        @db.VarChar(160)
+  amount           Decimal       @db.Decimal(15, 2)
+  method           PaymentMethod @default(CASH)
+  reference        String?       @db.VarChar(120)
+  description      String?       @db.Text
+  status           VoucherStatus @default(POSTED)
+  journalEntryId   String?       @unique @db.Uuid
+  createdById      String?       @db.Uuid
+  cancelledAt      DateTime?
+  cancelReason     String?       @db.Text
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  tenant         Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch         Branch?       @relation("VoucherBranch", fields: [branchId], references: [id], onDelete: SetNull)
+  account        Account       @relation("VoucherCashAccount", fields: [accountId], references: [id])
+  counterAccount Account       @relation("VoucherCounterAccount", fields: [counterAccountId], references: [id])
+  customer       Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  journalEntry   JournalEntry? @relation("VoucherJournal", fields: [journalEntryId], references: [id])
+  createdBy      User?         @relation(fields: [createdById], references: [id])
+
+  @@unique([tenantId, number])
+  @@index([tenantId, date])
+  @@index([tenantId, type, status])
+  @@index([tenantId, branchId, createdById, date])
 }
 
 model FiscalPeriod {

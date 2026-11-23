@@ -102,3 +102,58 @@ ZATCA Phase 2 (iWesabe، FlexigoTech، WaslaSoft، Riv-ERP، BengalTech).
 **تحذير ترخيصي:** لا تنقل كود Odoo Enterprise/tApps أو Invoice Ninja (`ELv2`) أو تطبيقات Akaunting المدفوعة إلى مشروع MIT. تراخيص `GPL/LGPL` في Odoo Community وERPNext وDolibarr وTryton قد تفرض مشاركة التعديلات عند التوزيع؛ الأسلم تنفيذ نظيف (clean-room) من المواصفات الرسمية.
 
 > لا يجوز وصف مِعْيار بأنه «متوافق مع ZATCA للإنتاج» قبل: إتمام **XAdES B-B / ECDSA-SHA256 / C14N11**، onboarding وCSID إنتاجي، واختبار Reporting/Clearance في Sandbox على 6 مستندات. ونجاح أداة SDK وحده لا يعني اعتماد ZATCA. الوصف الدقيق اليوم: **مفتوح المصدر، عربي، self-hosted، بتكلفة تشغيل صفرية افتراضياً وبوابة دفع محلية لتفعيل الشركات، بتصميم موجّه لـ ZATCA وفي مرحلة الجاهزية للاختبار — غير معتمد رسمياً**.
+
+---
+
+## 7. مقارنة عالمية احترافية لتطوير مِعْيار (23 نوفمبر 2026)
+
+الهدف من هذه الجولة ليس «من أفضل برنامج عالمياً» — فمِعْيار ليس ERP عالمياً بعد — بل استخراج **أنماط تشغيلية مجرّبة** من منتجات ناضجة، ثم تحويلها إلى قرارات قابلة للتنفيذ داخل مشروع محلي MIT. الاعتماد هنا على صفحات الوثائق الرسمية للبائعين وZATCA، لا على مراجعات تسويقية. الأسعار المذكورة في القسم 6 موثّقة بتاريخ `2026-11-21`، وما لم يتوفر له دليل رسمي مُقتبَس يُوسَم **غير مؤكد** ولا يُستخدم كقرار برمجي.
+
+### 7.1 مصفوفة المقارنة
+
+| النظام | توطين ZATCA | offline B2C | Self-host / ملكية البيانات | POS وجلسات الصندوق | عربي RTL | الترخيص / التكلفة | ما نتعلمه لمِعْيار |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **مِعْيار** | تصميم موجّه + جاهزية اختبار؛ **غير معتمد** | طابور B2C محلي + عدّاد 24 ساعة | نعم، PostgreSQL محلي افتراضياً | POS ويب + سندات + كشف لكل فرع/مستخدم | نعم كامل | MIT، تكلفة تشغيل صفرية افتراضياً | التخصص: بيع الغطاسات + هندسة + امتثال محلي بلا أقفال باقة |
+| **Odoo 19/20** | وحدات رسمية `l10n_sa`, `l10n_sa_reports`, `l10n_sa_edi`, `l10n_sa_edi_pos`, `l10n_sa_pos`, `l10n_sa_withholding_tax`؛ B2B clearance وB2C QR + reporting؛ sandbox/simulation/production | وثائق POS تقول إنه يعمل أثناء انقطاع شبكة مؤقت؛ تفاصيل QR/PIH محلياً **غير مؤكد** | Community self-host؛ Enterprise سحابة/ترخيص proprietary | POS متكامل، طابعات/أجهزة/وسائل دفع، جلسات وتقارير | نعم، بما فيها وثائق عربية | Community `LGPLv3` / Enterprise proprietary؛ `$0` أو `$13.50`/مستخدم/شهر حسب القسم 6 — **تحقق من السعر الحالي** | فصل التوطين إلى وحدات، بيئة محاكاة قبل الإنتاج، وربط POS بالمحاسبة لا كإضافة هامشية |
+| **Microsoft Dynamics 365 Finance + Commerce** | أدلة رسمية مفصّلة: ER configs، وربط وسائل الدفع، استيراد استجابة QR، `CCSID` ثم `PCSID`؛ Commerce يولّد ويوقّع QR محلياً عند انقطاع الاتصال ثم يرسل من HQ لاحقاً | نعم في Commerce للفواتير المبسطة، مع CSID لكل جهاز POS | SaaS فقط؛ لا self-host | نقطة بيع مؤسسية، أجهزة/مخازن/مستخدمون، Key Vault للتجديد | واجهات عربية مدعومة في السياق السعودي؛ لا نعتمدها كمعيار تصميمي | ترخيص تجاري مرتفع/غير منشور هنا — **تحقق من السعر الحالي** | دورة حياة CSID لكل جهاز، تخزين أسرار منفصل، وحالات onboarding صريحة (3/3/6 مستندات، OTP 60 دقيقة) |
+| **SAP (Help Portal / Business Network)** | ضريبة Saudi عبر SAP Business Network؛ CSID لكل وحدة EGS؛ ترقيم رسمي فريد لكل سنة مالية | غير مؤكد في المصادر المتاحة | Usually on-premise أو cloud حسب النسخة — **غير مؤكد** | ERP واسع، تدقيق قوي، أقل مرونة لمتجر صغير | عربي مدعوم مؤسسياً، لكن التوطين ليس تصميم RTL أولاً | ترخيص/تنفيذ مرتفع — **تحقق من السعر الحالي** | ربط الفرع = وحدة EGS = شهادة، وترقيم مستندات لا يتكرر عبر السنوات |
+| **Oracle NetSuite** | **غير مؤكد** — لم يُعثر على صفحة رسمية يمكن الاقتباس منها في هذه الجولة | غير مؤكد | SaaS | ERP سحابي شامل | عربي جزئي حسب الإصدار — **غير مؤكد** | اشتراك + تنفيذ — **تحقق من السعر الحالي** | لا تُستخدم ادعاءاتها كمرجع قبل توثيق رسمي؛ مثال على أهمية «الدليل قبل القرار» |
+| **Zoho Books** | معتمد Phase 1/2؛ UBL 2.1 + CSID + QR + رابط دفع بالفاتورة، ثنائي اللغة | محدود/غير مؤكد كنظام POS مستقل | SaaS | محاسبة قوية، الفاتورة بعد الإرسال تُعدل بإشعار دائن فقط | ثنائي اللغة نعم | `SAR0 / 60 / 90 / 120 / 280 / 660` شهرياً مفوتر سنوياً + إضافات — **تحقق من السعر الحالي** | جعل الفاتورة المُصدَرة غير قابلة للتعديل، وفحص الحقول الإلزامية قبل الإرسال |
+| **Xero / QuickBooks Online** | **لا يدعم ZATCA أصلاً** في المصادر المتاحة؛ يحتاج وسيط طرف ثالث | غير مؤكد | SaaS | محاسبة عامة ممتازة، POS/Xero ضعيف أو غائب | عربي غير مُوطَّن أصلاً | اشتراك شهري — **تحقق من السعر الحالي** | لا يكفي أن يكون البرنامج «محاسبة جيدة»؛ الامتثال المحلي يجب أن يكون في النواة |
+| **Shopify POS** | لا يوجد توطين ZATCA في الوثيقة الرسمية المستعرَضة | وثائق POS تذكر المزامنة والمواقع؛ تفاصيل offline **غير مؤكدة** | SaaS، البيانات لدى البائع | تطبيق iOS/Android، مخزون وطلبات لكل موقع، تجربة كاشير ناضجة | واجهات عربية حسب المتجر — **غير مؤكد** | اشتراك + أجهزة — **تحقق من السعر الحالي** | نضج تطبيق الكاشير وربط الموقع بالمخزون؛ ونحتاج PWA/جهازاً لاحقاً بشروط محلية |
+| **ERPNext / Dolibarr / Tryton** | ERPNext: زاتكا عبر تطبيق خارجي `zatca_erpgulf` لا في النواة؛ الآخرون لا توطين في المصادر المتاحة | غير مؤكد | self-host نعم | ERP/محاسبة مزدوجة، POS في ERPNext | عربي موجود لكن تفاوت في الجودة | ERPNext `GPL-3.0` مجاني self-host | الفصل بين «النواة» و«الامتثال» مفيد تنظيمياً، لكن GPL يمنع نسخ الكود إلى MIT |
+
+### 7.2 خلاصة التمايز مقابل الواقع العالمي
+
+1. **ما نتفوق فيه فعلاً ضمن هذه العينة:** عربي RTL كامل، self-host بمعنى ملكية البيانات، تكلفة تشغيل صفرية افتراضياً، سندات قبض/صرف + كشف مستقل لكل فرع ومستخدم، وأداة تصميم مضخات مدمجة. لا تدّعي المصادر أن أياً من Odoo/Dynamics/SAP/Zoho يجمع هذه العناصر معاً لنشاط غطاسات الآبار.
+2. **ما يتفوق فيه العالم علينا:** نضج دورة CSID/onboarding، توقيع XAdES B-B الكامل، أجهزة POS وأدراج نقدية فعلية، تطبيقات كاشير أصلية، وتدقيق مؤسسي append-only. هذه ليست فجوات تسويقية بل شروط تشغيل وامتثال.
+3. **ما لا نقلّده:** نماذج الاشتراك السحابي، أقفال الباقات، وربط الامتثال ب مزوّد مدفوع. مِعْيار يبقى محلياً First وMIT.
+4. **ما لا ننقله:** أي كود من Odoo Community (`LGPLv3`)، Odoo Enterprise، ERPNext (`GPL-3.0`)، Invoice Ninja (`ELv2`)، أو منتجات proprietary. نقلنا **أنماطاً معمارية فقط** من الوثائق العامة.
+5. **ما لا نقوله:** «متوافق مع ZATCA للإنتاج» أو «معتمد رسمياً». الوصف الصادق ما زال **جاهزية للاختبار — غير معتمد رسمياً** إلى حين SDK/sandbox وCSID حقيقي.
+
+### 7.3 قرارات تطويرية مُستخلَصة (مُسجَّلة في `ROADMAP.md`)
+
+| القرار | المصدر الذي دعمه | الأثر في مِعْيار |
+| --- | --- | --- |
+| فصل نوع السند (قبض/صرف) عن مصدر المبلغ (صندوق/بنك) | تعريف وسائل الدفع في Odoo/Dynamics | حقل `accountKind` مستقل، وقائمة حسابات مُرشَّحة، وكشف منفصل |
+| كشف نقد لكل `(فرع، مستخدم، مصدر)` | جلسات POS في Odoo/Shopify وربط الجهاز في Dynamics | `cash-statement` + `cash-context` بصلاحية `accounting.view` |
+| CSID لكل جهاز/فرع + حالة CCID/PCSID صريحة | Dynamics onboarding وSAP EGS | يُبقى 🔒 حتى onboarding فعلي؛ لا يُخترع في الواجهة |
+| طابور B2C يُولّد QR/PIH محلياً ثم يُبلّغ لاحقاً | Dynamics Commerce + ZATCA قاعدة 24 ساعة | يُكمّل طابور POS الحالي دون السماح بـ B2B offline |
+| فحص إلزامي للحقول قبل الإصدار + منع تعديل المُصدَر | Zoho/Odoo/ZATCA specs | `preflight` حالياً؛ تثبيت状态 النهائي للفاتورة المُصدَرة لاحقاً |
+| ربط وسيلة الدفع بحساب مالي قابل للضبط | Dynamics ER payment mapping | حالياً قاعدة ثابتة: نقدي→صندوق، تحويل→بنك، والباقي مستبعد؛ التعميم يبقى 📋 |
+
+### 7.4 المصادر الرسمية لهذه الجولة
+
+| المصدر | التاريخ/التحديث | ما استُخدم منه |
+| --- | --- | --- |
+| [Odoo 19 — Saudi localization](https://www.odoo.com/documentation/19.0/applications/finance/fiscal_localizations/saudi_arabia.html) · [Odoo 20 — Saudi e-invoicing](https://www.odoo.com/documentation/20.0/applications/finance/accounting/customer_invoices/electronic_invoicing/saudi_arabia.html) | وثائق الإصدارات 19/20، رُوجعت 2026-11-21 | الوحدات، B2B/B2C، sandbox، OTP 60 دقيقة، تخزين UBL/XML |
+| [Odoo 19 — Point of Sale](https://www.odoo.com/documentation/19.0/applications/sales/point_of_sale.html) | وثائق الإصدار 19، رُوجعت 2026-11-23 | POS قائم على المتصفح، استمرار العمل أثناء انقطاع مؤقت، وسائل الدفع/الطابعات |
+| [Microsoft Dynamics 365 Finance — ZATCA get started](https://learn.microsoft.com/en-us/dynamics365/finance/localizations/mea/gs-e-invoicing-sa-get-started) | `2026-05-04`، تحديث `2026-09-01` | ER configs، ربط وسائل الدفع، QR response import |
+| [Microsoft Dynamics 365 Commerce — simplified invoices](https://learn.microsoft.com/en-us/dynamics365/commerce/localizations/mea/emea-sau-simplified-e-invoices) | `2026-05-12`، تحديث `2026-09-01` | توليد/توقيع QR محلياً عند offline، إرسال لاحق من HQ، CSID لكل register |
+| [Microsoft — ZATCA onboarding](https://learn.microsoft.com/en-us/dynamics365/finance/localizations/mea/gs-e-invoicing-sa-onboarding) | `2026-09-01` | CCSID→PCSID، OTP 1 ساعة، عيّنات 3/3/6، endpoints المحاكاة والإنتاج |
+| [SAP Help Portal — Tax invoicing in KSA](https://help.sap.com/docs/buying-invoicing/sap-business-network-guide-to-invoicing/tax-invoicing-in-kingdom-of-saudi-arabia-3c97579c343243d0bf7435bb07b2ca96) | صفحة المساعدة الرسمية، رُوجعت 2026-11-21 | CSID لكل EGS، ترقيم فريد لكل سنة مالية |
+| [ZATCA — E-Invoicing](https://zatca.gov.sa/en/E-Invoicing/Pages/default.aspx) · [specifications](https://zatca.gov.sa/en/E-Invoicing/SystemsDevelopers/Pages/E-Invoice-specifications.aspx) | آخر تحديث صفحة E-Invoicing `10 Aug 2026`؛ المواصفات `12 Jan 2026` | مرحلتا التنفيذ، Data Dictionary/XML Implementation، Security Requirements |
+| [Shopify POS help](https://help.shopify.com/en/manual/sell-in-person/pos-app/settings/offline-mode) | وثيقة مساعدة رسمية، رُوجعت 2026-11-23 | تطبيق iOS/Android، مزامنة الطلبات/المخزون عبر المواقع |
+| [ERPNext pricing](https://frappe.io/erpnext/pricing) · [Odoo licenses](https://www.odoo.com/documentation/18.0/legal/licenses.html) | رُوجعت 2026-11-21 | `GPL-3.0` / `LGPLv3` — منع نسخ الكود إلى MIT |
+
+> تنبيه منهجي أخير: الأسعار وتفاصيل الترخيص قد تتغير؛ كل رقم في هذا الملف مرتبط بتاريخ مراجعته، وكل ما لم يُوثَّق بدليل رسمي مُوسوم «غير مؤكد». لا يُترجم هذا الجدول إلى ادعاء امتثال أو تفوق عالمي.

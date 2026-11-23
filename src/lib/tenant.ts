@@ -1,6 +1,13 @@
 import { prisma } from "./prisma";
 
-export type OwnedModel = "branch" | "customer" | "product" | "category" | "account" | "quotation";
+export type OwnedModel =
+  | "branch"
+  | "customer"
+  | "product"
+  | "category"
+  | "account"
+  | "quotation"
+  | "user";
 
 /**
  * يتحقق أن كل معرّف أرسله العميل يعود فعليًا إلى مؤسسة المستخدم.
@@ -17,6 +24,7 @@ export async function assertOwned(
     category: (ids) => prisma.category.count({ where: { tenantId, id: { in: ids } } }),
     account: (ids) => prisma.account.count({ where: { tenantId, id: { in: ids } } }),
     quotation: (ids) => prisma.quotation.count({ where: { tenantId, id: { in: ids } } }),
+    user: (ids) => prisma.user.count({ where: { tenantId, id: { in: ids } } }),
   };
 
   for (const [model, values] of Object.entries(refs)) {
