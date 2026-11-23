@@ -13,6 +13,7 @@ import {
   voucherLines,
   voucherNumber,
 } from "../src/lib/accounting/voucher-math";
+import { formatCurrency } from "../src/lib/utils";
 
 function main() {
   assert.equal(voucherNumber("RECEIPT", 2026, 7), "RV-2026-00007");
@@ -107,6 +108,11 @@ function main() {
   assert.equal(parseCashDay("2026-11-23", true)?.toISOString(), "2026-11-23T23:59:59.999Z");
   assert.throws(() => parseCashDay("23-11-2026"), /CASH_STATEMENT_INVALID_DATE/);
   assert.throws(() => parseCashDay("2026-02-30"), /CASH_STATEMENT_INVALID_DATE/);
+
+  // العملة عربية لكن بأرقام لاتينية 0-9
+  const money = formatCurrency(1250.5);
+  assert.match(money, /1,250\.50/);
+  assert.doesNotMatch(money, /[٠-٩]/);
 
   console.log("✅ Voucher math/balancing/reversal/cash statement: OK");
 }

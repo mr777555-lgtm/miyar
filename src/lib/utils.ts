@@ -12,7 +12,8 @@ export function round2(value: number): number {
 
 export function formatCurrency(value: number | string, currency = "SAR"): string {
   const n = typeof value === "string" ? Number(value) : value;
-  return new Intl.NumberFormat("ar-SA", {
+  // لغة عربية مع أرقام لاتينية (0-9) ورمز ر.س. — لا أرقام هندية ١٢٣
+  return new Intl.NumberFormat("ar-SA-u-nu-latn", {
     style: "currency",
     currency,
     minimumFractionDigits: 2,
