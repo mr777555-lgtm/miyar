@@ -49,7 +49,7 @@
 | Full-Stack | Next.js 15 (App Router) + TypeScript |
 | التصميم | Tailwind CSS + RTL عربي كامل |
 | قاعدة البيانات | PostgreSQL محلي (Prisma ORM) — مجاني، وبدائل PostgreSQL المجانية اختيارية |
-| المصادقة | NextAuth + مصفوفة صلاحيات قابلة للتخصيص لكل شركة/دور يضبطها المتحكم |
+| المصادقة | NextAuth + 25 دوراً + مصفوفة صلاحيات قابلة للتخصيص لكل شركة/دور يضبطها المتحكم |
 | الفوترة | TLV → QR، UBL 2.1 XML، Hash Chain، ICV |
 | أداة التصميم | Streamlit + pandas + openpyxl + reportlab (مجانية) |
 | الخطوط | IBM Plex / Noto Kufi (ترخيص SIL OFL مجاني) |

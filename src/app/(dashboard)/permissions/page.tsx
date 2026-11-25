@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { roleLabel } from "@/lib/roles";
 
 type CapabilityDef = { key: string; label: string; group: string };
 type RoleMatrix = {
@@ -14,12 +15,6 @@ type MatrixData = {
   definitions: CapabilityDef[];
   roles: RoleMatrix[];
   note: string;
-};
-
-const roleLabel: Record<string, string> = {
-  ADMIN: "مدير الشركة",
-  ACCOUNTANT: "المحاسب",
-  CASHIER: "أمين الصندوق",
 };
 
 export default function PermissionsPage() {
@@ -166,7 +161,7 @@ export default function PermissionsPage() {
                 onClick={() => selectRole(role.role)}
                 className={activeRole === role.role ? "btn-primary" : "btn-soft"}
               >
-                {roleLabel[role.role] ?? role.role}
+                {roleLabel(role.role)}
                 {role.customized && <span className="ms-2 text-[10px]">• مخصّصة</span>}
               </button>
             ))}
@@ -175,7 +170,7 @@ export default function PermissionsPage() {
           <section className="card space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
               <div>
-                <h2 className="font-semibold">{roleLabel[activeRole] ?? activeRole}</h2>
+                <h2 className="font-semibold">{roleLabel(activeRole)}</h2>
                 <p className="mt-1 text-[11px] text-slate-500">
                   {current?.customized
                     ? `مخصّصة — آخر تعديل ${current.updatedAt ? new Date(current.updatedAt).toLocaleString("ar-SA") : "—"}`

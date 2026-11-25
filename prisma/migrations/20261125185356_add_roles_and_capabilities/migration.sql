@@ -1,0 +1,33 @@
+-- AlterEnum
+-- This migration adds more than one value to an enum.
+-- With PostgreSQL versions 11 and earlier, this is not possible
+-- in a single migration. This can be worked around by creating
+-- multiple migrations, each migration adding only one value to
+-- the enum.
+
+
+ALTER TYPE "UserRole" ADD VALUE 'EXECUTIVE_MANAGER';
+ALTER TYPE "UserRole" ADD VALUE 'BRANCH_MANAGER';
+ALTER TYPE "UserRole" ADD VALUE 'SALES_MANAGER';
+ALTER TYPE "UserRole" ADD VALUE 'SALES_SUPERVISOR';
+ALTER TYPE "UserRole" ADD VALUE 'FINANCE_MANAGER';
+ALTER TYPE "UserRole" ADD VALUE 'OPERATIONS_MANAGER';
+ALTER TYPE "UserRole" ADD VALUE 'PURCHASING_MANAGER';
+ALTER TYPE "UserRole" ADD VALUE 'WAREHOUSE_MANAGER';
+ALTER TYPE "UserRole" ADD VALUE 'QUALITY_MANAGER';
+ALTER TYPE "UserRole" ADD VALUE 'AUDITOR';
+ALTER TYPE "UserRole" ADD VALUE 'ENGINEER';
+ALTER TYPE "UserRole" ADD VALUE 'IT_ADMIN';
+ALTER TYPE "UserRole" ADD VALUE 'HR_MANAGER';
+ALTER TYPE "UserRole" ADD VALUE 'CONSULTANT';
+ALTER TYPE "UserRole" ADD VALUE 'SALES_REP';
+ALTER TYPE "UserRole" ADD VALUE 'SALESPERSON';
+ALTER TYPE "UserRole" ADD VALUE 'STORE_KEEPER';
+ALTER TYPE "UserRole" ADD VALUE 'CUSTOMER_SERVICE';
+ALTER TYPE "UserRole" ADD VALUE 'RECEPTIONIST';
+ALTER TYPE "UserRole" ADD VALUE 'DELIVERY_PERSON';
+ALTER TYPE "UserRole" ADD VALUE 'TECHNICIAN';
+ALTER TYPE "UserRole" ADD VALUE 'INTERN';
+
+-- DropIndex
+DROP INDEX "Voucher_branchId_idx";

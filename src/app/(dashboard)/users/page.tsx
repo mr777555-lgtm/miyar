@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ROLE_LABELS } from "@/lib/roles";
 
 type UserRow = {
   id: string;
@@ -11,12 +12,6 @@ type UserRow = {
   isPlatformAdmin: boolean;
   lastLoginAt: string | null;
   tenant: { id: string; nameAr: string | null; name: string; vatNumber: string };
-};
-
-const roleLabel: Record<string, string> = {
-  ADMIN: "مدير الشركة",
-  ACCOUNTANT: "محاسب",
-  CASHIER: "أمين صندوق",
 };
 
 const empty = { tenantId: "", name: "", email: "", role: "CASHIER", password: "" };
@@ -140,7 +135,7 @@ export default function UsersPage() {
                       disabled={busy}
                       onChange={(e) => void change(row, { role: e.target.value })}
                     >
-                      {Object.entries(roleLabel).map(([value, label]) => (
+                      {Object.entries(ROLE_LABELS).map(([value, label]) => (
                         <option key={value} value={value}>{label}</option>
                       ))}
                     </select>
@@ -189,7 +184,7 @@ export default function UsersPage() {
           <label className="space-y-1 text-xs font-bold">
             <span>الدور</span>
             <select className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-              {Object.entries(roleLabel).map(([value, label]) => (
+              {Object.entries(ROLE_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>{label}</option>
               ))}
             </select>

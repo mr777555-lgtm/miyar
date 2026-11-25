@@ -7,8 +7,9 @@ import { apiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePlatformAdmin } from "@/lib/rbac";
 import { logTxEvent } from "@/lib/security/audit";
+import { USER_ROLES } from "@/lib/roles";
 
-const roles = ["ADMIN", "ACCOUNTANT", "CASHIER"] as const;
+const roles = USER_ROLES;
 
 const createSchema = z.object({
   tenantId: z.string().uuid(),

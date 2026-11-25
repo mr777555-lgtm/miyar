@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import type { CapabilityKey, CapabilityMap } from "@/lib/capabilities";
+import { roleLabel } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 type NavLink = {
@@ -103,7 +104,7 @@ export function SidebarNav({
           <div className="flex items-center gap-2">
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-bold text-paper-50">{name}</p>
-              <p className="mt-0.5 text-[10px] font-bold tracking-wide text-brass-300">{role}</p>
+              <p className="mt-0.5 text-[10px] font-bold tracking-wide text-brass-300">{roleLabel(role)}</p>
             </div>
             <button
               type="button"

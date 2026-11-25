@@ -45,25 +45,94 @@ function fromKeys(keys: readonly CapabilityKey[]): CapabilityMap {
   return map;
 }
 
+const BUSINESS_KEYS = ALL_KEYS.filter(
+  (key) => key !== "settings.manage" && key !== "zatca.manage",
+);
+
 /** القيم الافتراضية قبل أن يضبط المتحكم المصفوفة بنفسه */
 export const DEFAULT_CAPABILITIES: Record<UserRole, CapabilityMap> = {
   ADMIN: fromKeys(ALL_KEYS),
-  ACCOUNTANT: fromKeys(
-    ALL_KEYS.filter(
-      (key) => key !== "settings.manage" && key !== "zatca.manage",
-    ),
-  ),
-  CASHIER: fromKeys([
-    "invoices.view",
-    "invoices.create",
-    "quotations.view",
-    "salesOrders.view",
-    "products.view",
-    "inventory.view",
-    "customers.view",
-    "customers.manage",
-    "pump.use",
+  EXECUTIVE_MANAGER: fromKeys(BUSINESS_KEYS),
+  BRANCH_MANAGER: fromKeys([
+    "invoices.view", "invoices.create", "quotations.view", "quotations.manage",
+    "salesOrders.view", "salesOrders.manage", "products.view", "products.manage",
+    "inventory.view", "inventory.manage", "customers.view", "customers.manage",
+    "accounting.view", "reports.view", "compliance.view", "pump.use",
   ]),
+  SALES_MANAGER: fromKeys([
+    "invoices.view", "invoices.create", "quotations.view", "quotations.manage",
+    "salesOrders.view", "salesOrders.manage", "products.view", "products.manage",
+    "inventory.view", "inventory.manage", "customers.view", "customers.manage",
+    "reports.view", "pump.use",
+  ]),
+  SALES_SUPERVISOR: fromKeys([
+    "invoices.view", "invoices.create", "quotations.view", "quotations.manage",
+    "salesOrders.view", "salesOrders.manage", "products.view", "inventory.view",
+    "customers.view", "customers.manage", "reports.view", "pump.use",
+  ]),
+  ACCOUNTANT: fromKeys(BUSINESS_KEYS),
+  FINANCE_MANAGER: fromKeys([
+    "invoices.view", "quotations.view", "salesOrders.view", "customers.view",
+    "accounting.view", "accounting.manage", "reports.view", "compliance.view",
+  ]),
+  OPERATIONS_MANAGER: fromKeys([
+    "invoices.view", "invoices.create", "quotations.view", "quotations.manage",
+    "salesOrders.view", "salesOrders.manage", "products.view", "products.manage",
+    "inventory.view", "inventory.manage", "customers.view", "customers.manage",
+    "accounting.view", "reports.view", "compliance.view", "pump.use",
+  ]),
+  PURCHASING_MANAGER: fromKeys([
+    "invoices.view", "salesOrders.view", "products.view", "products.manage",
+    "inventory.view", "inventory.manage", "reports.view", "pump.use",
+  ]),
+  WAREHOUSE_MANAGER: fromKeys([
+    "invoices.view", "salesOrders.view", "products.view", "products.manage",
+    "inventory.view", "inventory.manage", "reports.view", "pump.use",
+  ]),
+  QUALITY_MANAGER: fromKeys([
+    "salesOrders.view", "products.view", "inventory.view", "reports.view", "pump.use",
+  ]),
+  AUDITOR: fromKeys([
+    "invoices.view", "quotations.view", "salesOrders.view", "products.view",
+    "inventory.view", "customers.view", "accounting.view", "reports.view",
+    "compliance.view",
+  ]),
+  ENGINEER: fromKeys([
+    "quotations.view", "salesOrders.view", "products.view", "inventory.view",
+    "reports.view", "pump.use",
+  ]),
+  IT_ADMIN: fromKeys(["products.view", "reports.view", "compliance.view", "pump.use"]),
+  HR_MANAGER: fromKeys(["reports.view", "compliance.view"]),
+  CONSULTANT: fromKeys([
+    "quotations.view", "salesOrders.view", "products.view", "reports.view", "pump.use",
+  ]),
+  SALES_REP: fromKeys([
+    "invoices.view", "quotations.view", "quotations.manage",
+    "salesOrders.view", "salesOrders.manage", "products.view", "inventory.view",
+    "customers.view", "customers.manage", "pump.use",
+  ]),
+  SALESPERSON: fromKeys([
+    "invoices.view", "invoices.create", "quotations.view", "quotations.manage",
+    "salesOrders.view", "salesOrders.manage", "products.view", "inventory.view",
+    "customers.view", "customers.manage", "pump.use",
+  ]),
+  CASHIER: fromKeys([
+    "invoices.view", "invoices.create", "quotations.view", "salesOrders.view",
+    "products.view", "inventory.view", "customers.view", "customers.manage", "pump.use",
+  ]),
+  STORE_KEEPER: fromKeys([
+    "salesOrders.view", "products.view", "inventory.view", "inventory.manage",
+  ]),
+  CUSTOMER_SERVICE: fromKeys([
+    "invoices.view", "quotations.view", "salesOrders.view",
+    "customers.view", "customers.manage", "products.view",
+  ]),
+  RECEPTIONIST: fromKeys([
+    "quotations.view", "salesOrders.view", "customers.view", "customers.manage", "products.view",
+  ]),
+  DELIVERY_PERSON: fromKeys(["invoices.view", "salesOrders.view", "customers.view"]),
+  TECHNICIAN: fromKeys(["salesOrders.view", "products.view", "inventory.view", "pump.use"]),
+  INTERN: fromKeys(["customers.view", "products.view", "pump.use"]),
 };
 
 /** أي مفتاح غير معروف أو قيمة غير منطقية تُرفض —_fail closed_ */

@@ -63,6 +63,7 @@
 | 36 | واجهة إدارة الشركات وتبديل الشركة النشطة بعضوية مستخدم | الواجهة | ✅ | `/companies`، `UserTenant`، `activeTenantId` في JWT مع تحقق في `requireAuth()` |
 | 37 | توليد CSR من بيانات الشركة والفرع محلياً (بلا مكتبات/خدمات خارجية) | ZATCA | ✅/🔒 | `src/lib/zatca/csr.ts` + `tests/zatca-smoke.ts`؛ القيم الخاصة ZATCA 🔒 |
 | 38 | عرض بيانات الشركة في الإعدادات ورأس الفاتورة A4 و80mm والطابع | الواجهة | ✅ | `/settings`، `DocumentSheet` (VAT + CR) |
+| 51 | توسيع الأدوار من 3 إلى 25 دوراً (مندوب، بائع، مدير مبيعات، مشرف مبيعات، مدير تنفيذي، وغيرها) مع قيم افتراضية ومصفوفة قابلة للتخصيص | الأمان/الواجهة | ✅ | `src/lib/roles.ts` + `prisma/schema.prisma` + `capabilities.ts` + `/users` + `/permissions` + `tests/capabilities-smoke.ts` |
 
 ## إضافات المقارنة العالمية (23 نوفمبر 2026)
 

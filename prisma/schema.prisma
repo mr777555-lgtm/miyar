@@ -18,9 +18,31 @@ datasource db {
 // ============================================================
 
 enum UserRole {
-  ADMIN       // مدير: صلاحيات كاملة
-  ACCOUNTANT  // محاسب: قيود، تقارير، إقرارات
-  CASHIER     // كاشير: نقاط بيع فقط
+  ADMIN               // مدير الشركة: صلاحيات كاملة
+  EXECUTIVE_MANAGER   // مدير تنفيذي
+  BRANCH_MANAGER      // مدير فرع
+  SALES_MANAGER       // مدير مبيعات
+  SALES_SUPERVISOR    // مشرف مبيعات
+  ACCOUNTANT          // محاسب: قيود، تقارير، إقرارات
+  FINANCE_MANAGER     // مدير مالي
+  OPERATIONS_MANAGER  // مدير عمليات
+  PURCHASING_MANAGER  // مدير مشتريات
+  WAREHOUSE_MANAGER   // مدير مستودع
+  QUALITY_MANAGER     // مدير جودة
+  AUDITOR             // مراجع داخلي
+  ENGINEER            // مهندس
+  IT_ADMIN            // مسؤول تقنية معلومات
+  HR_MANAGER          // مدير موارد بشرية
+  CONSULTANT          // مستشار
+  SALES_REP           // مندوب مبيعات
+  SALESPERSON         // بائع
+  CASHIER             // كاشير: نقاط بيع فقط
+  STORE_KEEPER        // أمين مستودع
+  CUSTOMER_SERVICE    // خدمة عملاء
+  RECEPTIONIST        // موظف استقبال
+  DELIVERY_PERSON     // مندوب توصيل
+  TECHNICIAN          // فني
+  INTERN              // متدرب
 }
 
 enum TenantStatus {

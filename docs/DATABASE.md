@@ -11,7 +11,7 @@
 | --- | --- | --- |
 | `Tenant` | المؤسسة / المستأجر | `vatNumber` (15 رقمًا، فريد)، `crNumber`، `address`، `vatRate`، `zatcaEnvironment` |
 | `Branch` | الفروع / أجهزة POS | `code`، `deviceName`، `solutionName`، `serialNumber` (بيانات جهاز ZATCA) |
-| `User` | المستخدمون | `role` (ADMIN / ACCOUNTANT / CASHIER)، `branchId`، `passwordHash`، `isPlatformAdmin` (للمتحكم فقط) |
+| `User` | المستخدمون | `role` (25 دوراً معتمداً — القائمة في `src/lib/roles.ts`)، `branchId`، `passwordHash`، `isPlatformAdmin` (للمتحكم فقط) |
 | `RoleCapability` | مصفوفة صلاحيات قابلة للتخصيص لكل `(tenantId, role)` | `capabilities` (JSON)، `updatedById` |
 | `Subscription` | حالة تفعيل الشركة | `status`، `expiresAt`، `activatedAt`، `gateway` |
 | `PaymentOrder` | طلب دفع تفعيل الشركة | `reference`، `idempotencyKey`، `status`، `credentialsCipher` |

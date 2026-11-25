@@ -3,19 +3,14 @@ import { headers } from "next/headers";
 import { getServerSession } from "next-auth";
 import { authOptions } from "./auth";
 import { hasCapability, type CapabilityKey } from "./capabilities";
+import { ROLE_LEVEL } from "./roles";
 import { prisma } from "./prisma";
 import { logRequestEvent, requestContext } from "./security/audit";
 import { clientIp, ipAllowed } from "./security/edge";
 
-const LEVEL: Record<UserRole, number> = {
-  CASHIER: 1,
-  ACCOUNTANT: 2,
-  ADMIN: 3,
-};
-
 export function hasRole(current: UserRole, required: UserRole | UserRole[]): boolean {
   const roles = Array.isArray(required) ? required : [required];
-  return roles.some((role) => LEVEL[current] >= LEVEL[role]);
+  return roles.some((role) => ROLE_LEVEL[current] >= ROLE_LEVEL[role]);
 }
 
 export type SessionUser = {

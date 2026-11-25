@@ -58,6 +58,7 @@ zatca-pos/
 │   │   ├── auth.ts            ← إعداد NextAuth + الجلسات
 │   │   ├── rbac.ts            ← حماية المسارات + فرض المصفوفة (CAPABILITY_DENIED)
 │   │   ├── capabilities.ts    ← مفاتيح المصفوفة والافتراضات وتطبيع fail-closed
+│   │   ├── roles.ts           ← الأدوار الـ25 وأسماؤها العربية وتراتبيتها
 │   │   ├── subscriptions.ts   ← حالة تفعيل الشركة
 │   │   ├── tenants.ts         ← نطاق الشركة ووصول المتحكم
 │   │   ├── payments/          ← بوابة الدفع المحلية والتفعيل الذري
