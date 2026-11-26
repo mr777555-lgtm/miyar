@@ -45,6 +45,9 @@ export function clientIp(headers: HeaderBag): string {
     .split(",")
     .map((x) => x.trim())
     .filter(Boolean);
+  // في النشر المحلي (بلا بروكسي) يضيف Next.js عنوان المقبس إلى XFF قيمة واحدة.
+  // أي سلسلة متعددة مع قفزة واحدة موثوقة تعني أن العميل تلاعب بالترويسة → فشل مغلق.
+  if (TRUST_PROXY_HOPS === 1 && chain.length !== 1) return "unknown";
   const index = chain.length - TRUST_PROXY_HOPS;
   const ip = index >= 0 ? chain[index] : "";
   const normalized = ip.replace(/^::ffff:/, "");

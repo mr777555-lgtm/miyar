@@ -1,10 +1,11 @@
 import type { SalesOrderStatus } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
+import { HttpError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
 import { adjustReserved } from "@/lib/stock";
-import { documentStatusSchema } from "@/validators/document";
+import { canTransition, isManualOrderStatus, reservationDelta } from "@/lib/sales-orders";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -30,36 +31,52 @@ export async function GET(_request: Request, { params }: Params) {
   }
 }
 
-/** PATCH /api/sales-orders/[id] — تأكيد/إلغاء/تسليم مع إدارة الحجز */
+/** PATCH /api/sales-orders/[id] — تأكيد/إلغاء/تسليم مع حجز مخزون متسق */
 export async function PATCH(request: Request, { params }: Params) {
   try {
     const user = await requireAuth(undefined, { capability: "salesOrders.manage" });
     const { id } = await params;
-    const parsed = documentStatusSchema.safeParse(await request.json());
-    if (!parsed.success) return NextResponse.json({ error: "حالة غير صالحة" }, { status: 422 });
-
-    const next = parsed.data.status as SalesOrderStatus;
-    if (["PARTIALLY_INVOICED", "INVOICED"].includes(next)) {
-      return NextResponse.json({ error: "تُحدَّث هذه الحالات تلقائيًا عند إصدار الفاتورة" }, { status: 409 });
+    const body = await request.json().catch(() => ({}));
+    const requested = body?.status;
+    if (typeof requested !== "string" || !isManualOrderStatus(requested)) {
+      return NextResponse.json(
+        { error: "حالة أمر البيع غير صالحة — PARTIALLY_INVOICED وINVOICED تُحدَّثان عند الفوترة" },
+        { status: 422 },
+      );
     }
-
-    const order = await prisma.salesOrder.findFirst({
-      where: { id, tenantId: user.tenantId },
-      include: { lines: true },
-    });
-    if (!order) return NextResponse.json({ error: "غير موجود" }, { status: 404 });
+    const next: SalesOrderStatus = requested;
 
     await prisma.$transaction(async (tx) => {
-      const reserving = next === "CONFIRMED" && !order.stockReserved;
-      const releasing = next === "CANCELLED" && order.stockReserved;
+      // منع تأكيد/إلغاء الطلب مرتين بالتوازي مع حجز المخزون
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`order:${id}`})::bigint)`;
+      const order = await tx.salesOrder.findFirst({
+        where: { id, tenantId: user.tenantId },
+        include: { lines: true, invoices: { select: { id: true } } },
+      });
+      if (!order) throw new HttpError(404, "أمر البيع غير موجود");
 
-      if (reserving || releasing) {
+      if (!canTransition(order.status, next)) {
+        throw new HttpError(409, `لا يمكن تغيير حالة أمر البيع من ${order.status} إلى ${next}`);
+      }
+      // الإلغاء بعد إصدار فاتورة يترك قيدًا محاسبيًا بلا عكس — ممنوع صراحةً
+      if (next === "CANCELLED" && order.invoices.length > 0) {
+        throw new HttpError(409, "لا يمكن إلغاء أمر فوّتر جزئيًا أو كليًا");
+      }
+
+      const delta = reservationDelta(order.status, next);
+      if (delta !== 0 && order.stockReserved) {
         await adjustReserved(
           tx,
           order.tenantId,
           order.branchId,
-          order.lines.map((l) => ({ productId: l.productId, quantity: Number(l.quantity) })),
-          reserving ? 1 : -1,
+          order.lines.map((line) => ({
+            productId: line.productId,
+            // عند الإلغاء نحرّر المتبقي فقط الذي لم يُصدر له فاتورة بعد
+            quantity: delta === -1
+              ? Math.max(0, Number(line.quantity) - Number(line.invoicedQuantity))
+              : Number(line.quantity),
+          })),
+          delta,
         );
       }
 
@@ -67,7 +84,7 @@ export async function PATCH(request: Request, { params }: Params) {
         where: { id: order.id },
         data: {
           status: next,
-          stockReserved: reserving ? true : releasing ? false : order.stockReserved,
+          stockReserved: delta === 1 ? true : delta === -1 ? false : order.stockReserved,
         },
       });
     });

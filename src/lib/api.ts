@@ -1,8 +1,12 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
+import { HttpError } from "./errors";
 
 /** رسائل خطأ ثابتة فقط — لا يُعاد أي نص خام من الاستثناءات إلى المتصفح */
 export function apiError(error: unknown): NextResponse {
+  if (error instanceof HttpError) {
+    return NextResponse.json({ error: error.message, ...(error.code ? { code: error.code } : {}) }, { status: error.status });
+  }
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
     return NextResponse.json({ error: "الطلب مكرر أو قيمة مكررة" }, { status: 409 });
   }
@@ -17,6 +21,11 @@ export function apiError(error: unknown): NextResponse {
         return NextResponse.json({ error: "الوصول محظور من هذا العنوان" }, { status: 403 });
       case "INVALID_REFERENCE":
         return NextResponse.json({ error: "أحد المراجع لا يعود إلى هذه المؤسسة" }, { status: 422 });
+      case "INVALID_IDEMPOTENCY_KEY":
+        return NextResponse.json(
+          { error: "مفتاح منع التكرار يجب أن يكون بين 8 و120 حرفًا", code: "INVALID_IDEMPOTENCY_KEY" },
+          { status: 422 },
+        );
       case "NO_USABLE_ZATCA_CERTIFICATE":
       case "ZATCA_CERTIFICATE_EXPIRED":
         return NextResponse.json({ error: "لا توجد شهادة ZATCA صالحة لهذا الفرع" }, { status: 409 });

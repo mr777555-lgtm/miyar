@@ -1,9 +1,9 @@
-import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
+import { readIdempotencyKey, withIdempotency } from "@/lib/idempotency";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
-import { issueInvoice, type IssueInvoiceResult } from "@/lib/zatca";
+import { issueInvoice } from "@/lib/zatca";
 import { createInvoiceSchema } from "@/validators/invoice";
 
 /** GET /api/invoices — قائمة فواتير المؤسسة */
@@ -41,37 +41,19 @@ export async function POST(request: Request) {
     const branchId = user.branchId;
     if (!branchId) throw new Error("المستخدم غير مرتبط بفرع");
 
-    const idempotencyKey = parsed.data.idempotencyKey;
-    const result = await prisma.$transaction(async (tx) => {
-      if (idempotencyKey) {
-        const existing = await tx.idempotencyKey.findUnique({
-          where: { tenantId_key: { tenantId: user.tenantId, key: idempotencyKey } },
-          select: { result: true },
-        });
-        if (existing) return existing.result as unknown as IssueInvoiceResult;
-        // الحجز داخل نفس المعاملة يمنع إنشاء فاتورتين عند إعادة الإرسال المتزامنة
-        await tx.idempotencyKey.create({
-          data: { tenantId: user.tenantId, key: idempotencyKey, result: {} },
-        });
-      }
+    const idempotencyKey = readIdempotencyKey(parsed.data.idempotencyKey);
+    const { value: result, replayed } = await prisma.$transaction(async (tx) =>
+      withIdempotency(tx, user.tenantId, idempotencyKey, async () =>
+        issueInvoice({
+          tenantId: user.tenantId,
+          branchId,
+          cashierId: user.id,
+          ...parsed.data,
+        }, tx),
+      ),
+    );
 
-      const issued = await issueInvoice({
-        tenantId: user.tenantId,
-        branchId,
-        cashierId: user.id,
-        ...parsed.data,
-      }, tx);
-
-      if (idempotencyKey) {
-        await tx.idempotencyKey.update({
-          where: { tenantId_key: { tenantId: user.tenantId, key: idempotencyKey } },
-          data: { result: issued as unknown as Prisma.InputJsonValue },
-        });
-      }
-      return issued;
-    });
-
-    return NextResponse.json(result, { status: 201 });
+    return NextResponse.json({ ...result, replayed }, { status: replayed ? 200 : 201 });
   } catch (error) {
     return apiError(error);
   }

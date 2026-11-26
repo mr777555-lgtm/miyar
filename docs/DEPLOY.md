@@ -22,7 +22,9 @@ FIREWALL_INGEST_SECRET="...عشوائي..."
 ZATCA_SECRET_ENCRYPTION_KEY="...32 بايت عشوائي base64..."
 ZATCA_REQUIRE_ENCRYPTED_SECRETS="true"
 SEED_ADMIN_PASSWORD="...كلمة مرور قوية..."
-TRUST_PROXY_HOPS="0"
+SEED_ACCOUNTANT_PASSWORD="...كلمة مرور مستقلة..."
+SEED_CASHIER_PASSWORD="...كلمة مرور مستقلة..."
+TRUST_PROXY_HOPS="1"
 NEXT_PUBLIC_PUMP_SIZING_URL="/pump/"
 ```
 
@@ -32,8 +34,18 @@ NEXT_PUBLIC_PUMP_SIZING_URL="/pump/"
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
-`FIREWALL_INGEST_SECRET` إلزامي وبدون قيمة افتراضية. `TRUST_PROXY_HOPS=0` يعني اتصالًا مباشرًا؛
-لا ترفعه إلا خلف reverse proxy موثوق يضيف `X-Forwarded-For`.
+`FIREWALL_INGEST_SECRET` إلزامي وبدون قيمة افتراضية.
+
+في هذا النشر (سيرفر واحد، الأجهزة الأخرى متصفحات تتصل مباشرةً بالمنفذ 3000)
+نضبط `TRUST_PROXY_HOPS="1"` لأن Next.js يضع عنوان المقبس الحقيقي في ترويسة
+`X-Forwarded-For` عند غيابها. هذا يجعل قواعد IP وتحديد المعدل تعمل لكل جهاز
+على حدة. إذا ضُبطت القيمة `0` فكل الطلبات تظهر كـ `unknown` وتتشارك دالة
+معدل واحدة — لا تستخدمها مع أكثر من جهاز. خلف reverse proxy حقيقي اضبط
+القيمة على عدد البروكسيات الموثوقة، ولا تقبل `X-Forwarded-For` متعددة القفزات
+مع قيمة `1` (يُعاملها الكود كتلاعب ويُفشل مغلقًا).
+
+كلمات مرور الـ seed منفصلة لكل حساب؛ إذا تُرِكت كلمة غير ADMIN فارغة فلا يُنشأ
+حسابها، ولا توجد كلمة مرور افتراضية مشتركة بين الأدوار.
 
 ## الخيار 1 (الافتراضي، مجاني): PostgreSQL محلي
 
@@ -102,7 +114,7 @@ npm run dev
    FIREWALL_INGEST_SECRET="...(عشوائي)"
    ZATCA_SECRET_ENCRYPTION_KEY="...(عشوائي 32 بايت)"
    ZATCA_REQUIRE_ENCRYPTED_SECRETS="true"
-   TRUST_PROXY_HOPS="0"
+   TRUST_PROXY_HOPS="1"
    ```
 4. افتح المنفذ `3000` في **Windows Defender Firewall → inbound rules** فقط. لا تفتح `5432` ولا `8501`.
 5. على أجهزة الكاشير/المحاسب: افتح `http://192.168.1.10:3000` — لا يوجد تثبيت، والبيانات مركزية.

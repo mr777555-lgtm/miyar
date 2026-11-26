@@ -1,12 +1,9 @@
-import { Prisma, type VoucherStatus, type VoucherType } from "@prisma/client";
+import type { VoucherStatus, VoucherType } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/api";
-import {
-  createVoucherTx,
-  listVouchers,
-  type SerializedVoucher,
-} from "@/lib/accounting/vouchers";
+import { readIdempotencyKey, withIdempotency } from "@/lib/idempotency";
+import { createVoucherTx, listVouchers } from "@/lib/accounting/vouchers";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
 import { requestContext } from "@/lib/security/audit";
@@ -81,49 +78,32 @@ export async function POST(request: Request) {
     });
     const audit = await requestContext();
 
-    const voucher = await prisma.$transaction(async (tx) => {
-      if (body.idempotencyKey) {
-        const existing = await tx.idempotencyKey.findUnique({
-          where: { tenantId_key: { tenantId: user.tenantId, key: body.idempotencyKey } },
-          select: { result: true },
-        });
-        if (existing) return existing.result as unknown as SerializedVoucher;
-        await tx.idempotencyKey.create({
-          data: { tenantId: user.tenantId, key: body.idempotencyKey, result: {} },
-        });
-      }
+    const { value: voucher, replayed } = await prisma.$transaction(async (tx) =>
+      withIdempotency(tx, user.tenantId, readIdempotencyKey(body.idempotencyKey), async () =>
+        createVoucherTx(
+          tx,
+          {
+            tenantId: user.tenantId,
+            type: body.type,
+            accountKind: body.accountKind,
+            branchId,
+            date: body.date,
+            accountId: body.accountId,
+            counterAccountId: body.counterAccountId,
+            customerId: body.customerId,
+            partyName: body.partyName,
+            amount: body.amount,
+            method: body.method,
+            reference: body.reference,
+            description: body.description,
+            createdById: user.id,
+          },
+          audit,
+        ),
+      ),
+    );
 
-      const saved = await createVoucherTx(
-        tx,
-        {
-          tenantId: user.tenantId,
-          type: body.type,
-          accountKind: body.accountKind,
-          branchId,
-          date: body.date,
-          accountId: body.accountId,
-          counterAccountId: body.counterAccountId,
-          customerId: body.customerId,
-          partyName: body.partyName,
-          amount: body.amount,
-          method: body.method,
-          reference: body.reference,
-          description: body.description,
-          createdById: user.id,
-        },
-        audit,
-      );
-
-      if (body.idempotencyKey) {
-        await tx.idempotencyKey.update({
-          where: { tenantId_key: { tenantId: user.tenantId, key: body.idempotencyKey } },
-          data: { result: saved as unknown as Prisma.InputJsonValue },
-        });
-      }
-      return saved;
-    });
-
-    return NextResponse.json(voucher, { status: 201 });
+    return NextResponse.json(voucher, { status: replayed ? 200 : 201 });
   } catch (error) {
     return apiError(error);
   }
