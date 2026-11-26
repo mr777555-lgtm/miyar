@@ -26,6 +26,21 @@ export const DEFAULT_UI_THEME: UiTheme = {
 
 export const THEME_KEY = "ui.theme";
 
+/**
+ * دمج هوية قادمة من السيرفر مع حالة النموذج الحالية.
+ * إذا بدأ المستخدم التعديل قبل اكتمال التحميل، تبقى حقوله كما كتبها ولا تُستبدل
+ * ببيانات السيرفر؛ الحقول التي لم يمسّها تأخذ القيمة المحفوظة.
+ */
+export function mergeLoadedTheme(current: UiTheme, loaded: UiTheme | null, dirty: boolean): UiTheme {
+  if (!loaded) return current;
+  if (!dirty) return { ...DEFAULT_UI_THEME, ...loaded };
+  const merged = { ...DEFAULT_UI_THEME };
+  for (const key of Object.keys(DEFAULT_UI_THEME) as Array<keyof UiTheme>) {
+    merged[key] = current[key] === DEFAULT_UI_THEME[key] ? loaded[key] : current[key];
+  }
+  return merged;
+}
+
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
 function safeText(value: unknown, fallback: string, max: number): string {

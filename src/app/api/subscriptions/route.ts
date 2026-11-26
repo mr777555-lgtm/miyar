@@ -16,6 +16,17 @@ const createSchema = z.object({
   amountCents: z.coerce.number().int().min(0).max(100_000_000).optional(),
 });
 
+/** بيانات الاعتماد المخزَّنة قد تتلف؛ لا يُفشل عرض الحالة بسببها ولا يُعاد نصها الخام. */
+function safeCredentials(cipher: string | null | undefined): ProvisionedCredential[] {
+  if (!cipher) return [];
+  try {
+    const parsed: unknown = JSON.parse(openZatcaSecret(cipher) ?? "[]");
+    return Array.isArray(parsed) ? (parsed as ProvisionedCredential[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** حالة الاشتراك للشركة النشطة — أو لأي شركة عند مدير المنصة فقط */
 export async function GET(request: Request) {
   try {
@@ -53,10 +64,7 @@ export async function GET(request: Request) {
     if (!tenant) throw new Error("TENANT_NOT_FOUND");
 
     const paid = orders.find((order) => order.status === "PAID" && order.credentialsCipher);
-    const credentials =
-      user.isPlatformAdmin && paid
-        ? (JSON.parse(openZatcaSecret(paid.credentialsCipher) ?? "[]") as ProvisionedCredential[])
-        : [];
+    const credentials = user.isPlatformAdmin && paid ? safeCredentials(paid.credentialsCipher) : [];
 
     const gateway = getGateway();
     return NextResponse.json({

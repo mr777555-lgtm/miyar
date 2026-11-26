@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { roleLabel } from "@/lib/roles";
 
 type CapabilityDef = { key: string; label: string; group: string };
@@ -29,6 +29,7 @@ export default function PermissionsPage() {
   const [branchId, setBranchId] = useState("");
   const [data, setData] = useState<MatrixData | null>(null);
   const [activeRole, setActiveRole] = useState("ADMIN");
+  const activeRoleRef = useRef(activeRole);
   const [draft, setDraft] = useState<Record<string, boolean>>({});
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -49,6 +50,8 @@ export default function PermissionsPage() {
       .catch(() => setError("تعذّر تحميل الشركات"));
   }, []);
 
+  // تغيير الدور لا يُعيد جلب المصفوفة ولا يستبدل المربعات التي بدأ المستخدم بتعديلها؛
+  // البيانات الكاملة محفوظة في data، ويكفي تحديث draft من نسخة الدور محلياً.
   const load = useCallback(async (id: string, scopedBranchId: string) => {
     if (!id) return;
     const query = new URLSearchParams({ tenantId: id });
@@ -60,15 +63,16 @@ export default function PermissionsPage() {
       return;
     }
     setData(payload as MatrixData);
-    const role = (payload as MatrixData).roles.find((r) => r.role === activeRole);
+    const role = (payload as MatrixData).roles.find((r) => r.role === activeRoleRef.current);
     setDraft(role?.capabilities ?? {});
-  }, [activeRole]);
+  }, []);
 
   useEffect(() => {
     void load(tenantId, branchId);
   }, [tenantId, branchId, load]);
 
   function selectRole(role: string) {
+    activeRoleRef.current = role;
     setActiveRole(role);
     const found = data?.roles.find((item) => item.role === role);
     setDraft(found?.capabilities ?? {});

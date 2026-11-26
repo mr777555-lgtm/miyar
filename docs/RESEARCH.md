@@ -206,7 +206,7 @@ ds:Signature
 
 | المجال | الحالة الحالية | الفجوة | الأولوية |
 | --- | --- | --- | --- |
-| Idempotency | `@@unique([tenantId, key])` في `schema.prisma:783`، و`POST /api/invoices` يُرجع النتيجة المحفوظة (`route.ts:46-70`) | **لا فجوة P0** — مُطبّق بشكل صحيح | ✅ |
+| Idempotency | `@@unique([tenantId, key])` في نموذج `IdempotencyKey`، و`POST /api/invoices` يُرجع النتيجة المحفوظة عبر `withIdempotency` | **لا فجوة P0** — مُطبّق بشكل صحيح | ✅ |
 | منع تعديل الفاتورة | لا يوجد `PATCH/DELETE /api/invoices/[id]` (فقط `[id]/xml`) | لا حماية على مستوى قاعدة البيانات ضد التعديل المباشر؛ سجل تدقيق append-only غير موجود | P1 |
 | B2B offline | شاشة POS تفرض `type: "SIMPLIFIED"` (`pos/page.tsx:227`) | لا رسالة صريحة تمنع B2B ولا فحص عند أي مسار إصدار مستقبلي | P0 |
 | مؤشر الاتصال | شارة «متصل / بدون اتصال» موجودة (`pos/page.tsx:277-279`) | لا عدّاد للفواتير المستحقة خلال 24 ساعة ولا تنبيه قبلها | P0 |

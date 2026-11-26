@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { PageHeading } from "@/components/ui/Primitives";
 
 type Row = {
+  rowKey: string;
   sourceRow: number;
   name: string;
   nameAr: string;
@@ -30,7 +31,13 @@ type Report = { ok: boolean; created: number; updated: number; stockUpdated: num
 
 const UNITS = ["PIECE", "BOX", "KG", "LITER", "METER", "SERVICE", "OTHER"];
 
+// مفتاح ثابت لكل صف مستورد؛ لا يجوز استخدام فهرس المصفوفة لأن حذف صف من الوسط
+// يُزيح الفهارس فينقل React التركيز/الحقل إلى صف آخر أثناء التحرير.
+let rowSequence = 0;
+const nextRowKey = () => `row-${++rowSequence}`;
+
 const emptyRow = (): Row => ({
+  rowKey: nextRowKey(),
   sourceRow: 0,
   name: "", nameAr: "", sku: "", barcode: "",
   salePrice: 0, purchasePrice: null, vatRate: 0.15, unit: "PIECE",
@@ -66,7 +73,7 @@ export default function ProductImportPage() {
       const res = await fetch("/api/products/import/parse", { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "تعذّر قراءة الملف");
-      setRows(data.rows ?? []);
+      setRows((data.rows ?? []).map((row: Row) => ({ ...row, rowKey: nextRowKey() })));
       setWarnings(data.warnings ?? []);
       setBranches(data.branches ?? []);
       setBranchId(data.defaultBranchId ?? data.branches?.[0]?.id ?? "");
@@ -182,7 +189,7 @@ export default function ProductImportPage() {
                   </thead>
                   <tbody>
                     {rows.map((row, i) => (
-                      <tr key={i} className="border-b border-ink-900/10 last:border-0">
+                      <tr key={row.rowKey} className="border-b border-ink-900/10 last:border-0">
                         <td className="p-1 font-mono text-ink-400">{row.sourceRow || i + 1}</td>
                         <td className="p-1">
                           <span className={row.existing ? "bg-brass-100 px-1.5 py-0.5 font-bold text-brass-700" : "bg-ink-800 px-1.5 py-0.5 font-bold text-paper-50"}>

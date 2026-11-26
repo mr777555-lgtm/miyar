@@ -79,7 +79,7 @@ export async function POST(request: Request) {
     const audit = await requestContext();
 
     const { value: voucher, replayed } = await prisma.$transaction(async (tx) =>
-      withIdempotency(tx, user.tenantId, readIdempotencyKey(body.idempotencyKey), async () =>
+      withIdempotency(tx, user.tenantId, readIdempotencyKey(body.idempotencyKey), "voucher.create", async () =>
         createVoucherTx(
           tx,
           {

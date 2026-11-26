@@ -5,7 +5,7 @@ zatca-pos/
 ├── prisma/
 │   ├── schema.prisma          ← مخطط قاعدة البيانات (الجداول + حقول ZATCA)
 │   ├── seed.ts                ← بيانات تجريبية (مؤسسة، فروع، مستخدمون، حسابات)
-│   └── migrations/            ← هجرات SQL (تُنشأ لاحقًا)
+│   └── migrations/            ← 13 هجرة SQL مطبَّقة (`prisma migrate deploy`)
 │
 ├── src/
 │   ├── app/                   ← Next.js App Router (الصفحات + API)
@@ -32,7 +32,7 @@ zatca-pos/
 │   │   │   ├── inventory/
 │   │   │   ├── customers/
 │   │   │   ├── invoices/
-│   │   │   │   ├── route.ts       ← إنشاء فاتورة ( Recycling ICV + QR + Hash )
+│   │   │   │   ├── route.ts       ← إنشاء فاتورة (ICV تسلسلي ذري + QR + Hash)
 │   │   │   │   └── [id]/xml/      ← توليد UBL 2.1 XML
 │   │   │   ├── zatca/
 │   │   │   │   ├── onboarding/    ← طلب شهادة CSID
@@ -81,7 +81,7 @@ zatca-pos/
 │   │
 │   ├── hooks/                 ← React Hooks مخصصة
 │   ├── types/                 ← أنواع TypeScript
-│   ├── middleware.ts          ← حماية المسارات + RTl
+│   ├── middleware.ts          ← جدار الحماية التطبيقي (headers/CSRF/IP/rate limit)؛ RTL في التخطيط/Tailwind
 │   └── validators/            ← مخططات Zod للتحقق
 │
 ├── public/

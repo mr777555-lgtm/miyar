@@ -4,6 +4,8 @@ import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { openZatcaSecret, sealZatcaSecret } from "../src/lib/zatca/secrets";
 import { generateCompanyCsr } from "../src/lib/zatca/csr";
+import { publicZatcaResult } from "../src/lib/zatca/redact";
+import { scopedIdempotencyKey } from "../src/lib/idempotency";
 
 const root = path.resolve(__dirname, "..");
 const source = (relative: string) => readFile(path.join(root, relative), "utf8");
@@ -76,7 +78,45 @@ async function main() {
   const journalRoute = await source("src/app/api/accounting/journal/route.ts");
   assert.ok(!journalRoute.includes("String(count + 1)"));
 
-  console.log("✅ ZATCA secrets / CSR custody / CSRF / seed / atomic numbering: OK");
+  // 6) استجابة بوابة ZATCA تُطهَّر قبل التخزين والإرسال للمتصفح
+  const rawBody = JSON.stringify({
+    csid: "csid-secret-must-not-leak",
+    secret: "secret-must-not-leak",
+    code: "ACK-001",
+    message: "تم الاستلام",
+  });
+  const sanitized = publicZatcaResult({ ok: true, status: 200, body: rawBody, accepted: true });
+  const serialized = JSON.stringify(sanitized);
+  assert.ok(!serialized.includes("csid-secret-must-not-leak"));
+  assert.ok(!serialized.includes("secret-must-not-leak"));
+  assert.equal(sanitized.code, "ACK-001");
+  assert.equal(sanitized.message, "تم الاستلام");
+  assert.equal(sanitized.accepted, true);
+  const submitCode = await source("src/lib/zatca/submit.ts");
+  assert.ok(submitCode.includes("publicZatcaResult(result)"));
+  assert.ok(!submitCode.includes("responseBody: result.body"));
+  assert.ok(!submitCode.includes("result.body.slice"));
+
+  // 7) مفتاح منع التكرار مُقيَّد باسم العملية: نفس القيمة لا تُعيد نتيجة مسار آخر
+  assert.equal(
+    scopedIdempotencyKey("invoice.create", "same-key"),
+    "invoice.create:same-key",
+  );
+  assert.notEqual(
+    scopedIdempotencyKey("invoice.create", "same-key"),
+    scopedIdempotencyKey("voucher.create", "same-key"),
+  );
+  for (const [file, operation] of [
+    ["src/app/api/invoices/route.ts", "invoice.create"],
+    ["src/app/api/accounting/vouchers/route.ts", "voucher.create"],
+    ["src/app/api/quotations/[id]/convert/route.ts", "quotation.convert"],
+    ["src/app/api/sales-orders/[id]/invoice/route.ts", "order.invoice"],
+  ]) {
+    const code = await source(file);
+    assert.ok(code.includes(`"${operation}"`), `${file}: يجب تمرير اسم العملية`);
+  }
+
+  console.log("✅ ZATCA secrets / CSR custody / CSRF / seed / atomic numbering / redaction / idempotency scope: OK");
 }
 
 main().catch((error) => {

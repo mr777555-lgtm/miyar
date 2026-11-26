@@ -8,6 +8,7 @@ export const runtime = "nodejs";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_ROWS = 500;
+const ALLOWED_EXTENSIONS = new Set(["xlsx", "xlsm", "csv", "txt", "pdf"]);
 
 export async function POST(request: Request) {
   try {
@@ -24,6 +25,9 @@ export async function POST(request: Request) {
 
     const buffer = Buffer.from(await uploaded.arrayBuffer());
     const ext = uploaded.name.toLowerCase().split(".").pop();
+    if (!ext || !ALLOWED_EXTENSIONS.has(ext)) {
+      return NextResponse.json({ error: "صيغة الملف غير مدعومة" }, { status: 422 });
+    }
     const looksLikeZip = buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b &&
       (buffer[2] === 0x03 || buffer[2] === 0x05 || buffer[2] === 0x07);
     const looksLikePdf = buffer.subarray(0, 5).toString("latin1") === "%PDF-";

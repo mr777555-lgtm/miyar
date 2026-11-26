@@ -21,6 +21,7 @@ NEXTAUTH_SECRET="...32 بايت عشوائي base64..."
 FIREWALL_INGEST_SECRET="...عشوائي..."
 ZATCA_SECRET_ENCRYPTION_KEY="...32 بايت عشوائي base64..."
 ZATCA_REQUIRE_ENCRYPTED_SECRETS="true"
+POS_SESSION_HMAC_SECRET="...32 بايت عشوائي — بصمة إقرارات ختام الكاشير..."
 SEED_ADMIN_PASSWORD="...كلمة مرور قوية..."
 SEED_ACCOUNTANT_PASSWORD="...كلمة مرور مستقلة..."
 SEED_CASHIER_PASSWORD="...كلمة مرور مستقلة..."
@@ -92,13 +93,14 @@ DIRECT_URL="postgresql://zatca:كلمة-المرور@127.0.0.1:5432/zatca_pos?sc
 ```bash
 cp .env.example .env      # ثم عدّل القيم المطلوبة أعلاه
 npm install
-npx prisma migrate dev --name init
+npx prisma migrate deploy  # الهجرات الـ13 موجودة بالفعل في prisma/migrations
 npm run db:seed           # يستخدم SEED_ADMIN_PASSWORD من .env
 npm run dev
 ```
 
-> إذا كنت تستخدم Supabase/Neon ولا تملك صلاحية إنشاء قاعدة بيانات عبر Prisma،
-> استخدم `npx prisma db push` بدل `migrate dev` للمرة الأولى.
+> إذا كنت تستخدم Supabase/Neon ولا تملك صلاحية تنفيذ DDL عبر Prisma، فاتبع إرشادات
+> المزوّد لتطبيق ملفات `prisma/migrations/*/migration.sql` يدوياً بالترتيب؛ لا تستخدم
+> `db push` بعد بدء العمل لأنه يتجاوز سجل الهجرات.
 
 ## النشر المحلي على Windows لأجهزة متعددة
 

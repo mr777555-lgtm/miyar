@@ -1,33 +1,38 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-
-type Status = "checking" | "ready" | "down";
+import { useCallback, useEffect, useReducer } from "react";
+import {
+  INITIAL_PUMP_HEALTH,
+  isPumpEmbedVisible,
+  reducePumpHealth,
+} from "@/lib/pump/health";
 
 /**
  * يغلّف iframe أداة التصميم بفحص جاهزية حقيقي.
- * السبب: عندما تكون خدمة Streamlit متوقفة كان الإطار يظهر فارغاً أو برسالة تقنية
- * غير مفهومة داخل لوحة مِعْيار، من دون أي توضيح للمستخدم.
+ *
+ * الفحص الدوري صامت: لا يضع الحالة في "checking" ولا يفكّك الـ iframe، لأن أي
+ * إعادة تحميل للإطار أثناء الكتابة تُفرّغ مدخلات Streamlit. حالة "checking"
+ * تظهر فقط في التحميل الأول أو عند ضغط "إعادة المحاولة".
  */
 export function PumpEmbed({ src }: { src: string }) {
-  const [status, setStatus] = useState<Status>("checking");
-  const [attempt, setAttempt] = useState(0);
+  const [health, dispatch] = useReducer(reducePumpHealth, INITIAL_PUMP_HEALTH);
+  const embedVisible = isPumpEmbedVisible(health);
 
-  const check = useCallback(async () => {
-    setStatus("checking");
+  const check = useCallback(async (explicit = false) => {
+    if (explicit) dispatch("CHECK_STARTED");
     try {
       const response = await fetch("/api/pump/health", { cache: "no-store" });
-      setStatus(response.ok ? "ready" : "down");
+      dispatch(response.ok ? "CHECK_OK" : "CHECK_FAILED");
     } catch {
-      setStatus("down");
+      dispatch("CHECK_FAILED");
     }
   }, []);
 
   useEffect(() => {
-    void check();
-    const timer = setInterval(() => void check(), 20_000);
+    void check(true);
+    const timer = setInterval(() => void check(false), 20_000);
     return () => clearInterval(timer);
-  }, [check, attempt]);
+  }, [check]);
 
   return (
     <div className="card overflow-hidden p-0">
@@ -38,11 +43,15 @@ export function PumpEmbed({ src }: { src: string }) {
           <span dir="ltr" className="font-mono text-[10px] text-ink-400">{src}</span>
         </div>
         <span className="micro !text-ink-400">
-          {status === "ready" ? "STREAMLIT / LOCAL SERVICE" : status === "checking" ? "جارٍ فحص الخدمة…" : "الخدمة غير متاحة"}
+          {health.status === "ready"
+            ? "STREAMLIT / LOCAL SERVICE"
+            : health.status === "checking"
+              ? "جارٍ فحص الخدمة…"
+              : "الخدمة غير متاحة"}
         </span>
       </div>
 
-      {status === "ready" && (
+      {embedVisible && (
         <iframe
           key={src}
           src={src}
@@ -52,13 +61,13 @@ export function PumpEmbed({ src }: { src: string }) {
         />
       )}
 
-      {status === "checking" && (
+      {health.status === "checking" && (
         <div className="grid min-h-[620px] place-items-center bg-paper-50 p-8 text-center">
           <p className="text-sm text-ink-500">جارٍ التحقق من جاهزية مكتب التصميم…</p>
         </div>
       )}
 
-      {status === "down" && (
+      {health.status === "down" && (
         <div className="grid min-h-[620px] place-items-center bg-paper-50 p-8">
           <div className="max-w-xl space-y-4 text-center">
             <div className="mx-auto grid h-14 w-14 place-items-center border-2 border-brass-400 font-display text-2xl text-brass-600">!</div>
@@ -69,9 +78,9 @@ export function PumpEmbed({ src }: { src: string }) {
               الذي يشغّل قاعدة البيانات والتطبيق والأداة معاً، ثم أعد المحاولة.
             </p>
             <pre dir="ltr" className="overflow-x-auto border border-ink-900/10 bg-ink-950 px-4 py-3 text-left font-mono text-[11px] text-brass-300">
-{`scripts\\start-miyaar.cmd`}
+              {`scripts\\start-miyaar.cmd`}
             </pre>
-            <button className="btn-primary" onClick={() => setAttempt((value) => value + 1)}>
+            <button className="btn-primary" onClick={() => void check(true)}>
               إعادة المحاولة
             </button>
             <p className="micro">لا تفتح المنفذ 8501 في جدار الحماية — الوصول يكون عبر 3000 فقط.</p>

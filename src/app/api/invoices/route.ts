@@ -43,12 +43,13 @@ export async function POST(request: Request) {
 
     const idempotencyKey = readIdempotencyKey(parsed.data.idempotencyKey);
     const { value: result, replayed } = await prisma.$transaction(async (tx) =>
-      withIdempotency(tx, user.tenantId, idempotencyKey, async () =>
+      withIdempotency(tx, user.tenantId, idempotencyKey, "invoice.create", async () =>
         issueInvoice({
           tenantId: user.tenantId,
           branchId,
           cashierId: user.id,
           ...parsed.data,
+          respectReservation: true, // البيع المباشر لا يستهلك كمية محجوزة لأمر آخر
         }, tx),
       ),
     );

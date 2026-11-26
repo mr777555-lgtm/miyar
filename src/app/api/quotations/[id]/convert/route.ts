@@ -23,7 +23,7 @@ export async function POST(request: Request, { params }: Params) {
       // قفل على عرض السعر: طلبان متزامنان لا يجب أن ينشئا أمرَي بيع
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`quote:${id}`})::bigint)`;
 
-      return withIdempotency(tx, user.tenantId, idemKey, async () => {
+      return withIdempotency(tx, user.tenantId, idemKey, "quotation.convert", async () => {
         const quote = await tx.quotation.findFirst({
           where: { id, tenantId: user.tenantId },
           include: { lines: { orderBy: { lineNumber: "asc" } } },

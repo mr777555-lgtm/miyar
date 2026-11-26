@@ -81,23 +81,31 @@ export default function CashStatementPage() {
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
     void (async () => {
       setError("");
       const query = new URLSearchParams({ from, to, accountKind });
       if (branchId) query.set("branchId", branchId);
       if (userId) query.set("userId", userId);
       try {
-        const response = await fetch(`/api/accounting/cash-statement?${query.toString()}`);
+        const response = await fetch(`/api/accounting/cash-statement?${query.toString()}`, {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
         const data = await response.json();
+        if (controller.signal.aborted) return;
         if (!response.ok) {
           setError(data.error ?? "تعذّر تحميل الكشف");
           return;
         }
         setStatement(data as CashStatement);
       } catch {
+        // طلب أُلغي لأن المستخدم غيّر الفلتر — تجاهله حتى لا تظهر نتيجة قديمة.
+        if (controller.signal.aborted) return;
         setError("تعذّر الاتصال بالخادم");
       }
     })();
+    return () => controller.abort();
   }, [from, to, branchId, userId, accountKind]);
 
   const rows = useMemo(() => {

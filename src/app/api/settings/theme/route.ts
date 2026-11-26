@@ -41,8 +41,10 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: "بيانات الهوية غير صالحة" }, { status: 422 });
     }
     const theme = parsed.data;
-    await saveUiTheme(user.activeTenantId ?? user.tenantId, theme);
+    const tenantId = user.activeTenantId ?? user.tenantId;
+    await saveUiTheme(tenantId, theme);
     await logRequestEvent({
+      tenantId,
       type: "SETTINGS_UPDATE",
       severity: "info",
       detail: "تم تحديث هوية واجهة مِعْيار",

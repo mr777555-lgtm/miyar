@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
-import { DEFAULT_UI_THEME, themeVars, type UiTheme } from "@/lib/theme";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { DEFAULT_UI_THEME, mergeLoadedTheme, themeVars, type UiTheme } from "@/lib/theme";
 
 const PRESETS: Array<{ label: string; theme: Pick<UiTheme, "accent" | "ink" | "paper"> }> = [
   { label: "الدفتر الصناعي", theme: { accent: "#c89937", ink: "#0f1b26", paper: "#f8f4ea" } },
@@ -15,17 +15,19 @@ export function ThemeSettings() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const dirtyRef = useRef(false);
 
   useEffect(() => {
     fetch("/api/settings/theme")
       .then((response) => (response.ok ? response.json() : null))
       .then((data: UiTheme | null) => {
-        if (data) setTheme({ ...DEFAULT_UI_THEME, ...data });
+        setTheme((current) => mergeLoadedTheme(current, data, dirtyRef.current));
       })
       .catch(() => undefined);
   }, []);
 
   function patch(next: Partial<UiTheme>) {
+    dirtyRef.current = true;
     setMessage("");
     setError("");
     setTheme((current) => ({ ...current, ...next }));

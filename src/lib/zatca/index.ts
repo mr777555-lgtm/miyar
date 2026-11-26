@@ -1,6 +1,7 @@
 import type { PaymentMethod, Prisma } from "@prisma/client";
 import { createInvoiceJournalEntry } from "../accounting/journal";
 import { prisma } from "../prisma";
+import { loadStockForSale } from "../stock";
 import { requestContext, logTxEvent } from "../security/audit";
 import { round2 } from "../utils";
 import { calculateInvoiceLineAmounts } from "./amounts";
@@ -34,6 +35,8 @@ export interface IssueInvoiceInput {
   notes?: string;
   /** أسعار الأصناف شاملة الضريبة (مثل أسعار البيع بالمحل) — تُحوَّل إلى صافي ZATCA */
   pricesIncludeVat?: boolean;
+  /** البيع المباشر يحترم الكمية المحجوزة لأوامر البيع؛ فوترة الأمر نفسه تُمرّر false */
+  respectReservation?: boolean;
 }
 
 export interface IssueInvoiceResult {
@@ -114,6 +117,15 @@ async function issueInvoiceTx(
       ...amounts,
     };
   });
+
+  // فحص الرصيد داخل المعاملة وقبل أي خصم: لا فاتورة برصيد سالب ولا حركة مخزون وهمية.
+  const stockRows = await loadStockForSale(
+    tx,
+    tenant.id,
+    branch.id,
+    mappedLines.map((line) => ({ productId: line.productId, quantity: line.quantity })),
+    input.respectReservation === true,
+  );
 
   const subtotal = round2(mappedLines.reduce((s, l) => s + l.base, 0));
   const discountAmount = round2(mappedLines.reduce((s, l) => s + l.discountAmount, 0));
@@ -293,8 +305,10 @@ async function issueInvoiceTx(
 
   for (const line of mappedLines) {
     if (!line.productId) continue;
-    await tx.stock.updateMany({
-      where: { tenantId: tenant.id, branchId: branch.id, productId: line.productId },
+    const stock = stockRows.find((row) => row.productId === line.productId);
+    if (!stock) continue; // صنف غير متتبَّع مخزنياً: لا خصم ولا حركة وهمية
+    await tx.stock.update({
+      where: { id: stock.id },
       data: { quantity: { decrement: line.quantity } },
     });
     await tx.stockMovement.create({

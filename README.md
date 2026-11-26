@@ -29,7 +29,7 @@
 
 ## الحالة الحالية
 
-✅ **الخطوة 1 مكتملة:** هيكل المشروع + مخطط قاعدة البيانات الشامل (25 جدولاً).
+✅ **الخطوة 1 مكتملة:** هيكل المشروع + مخطط قاعدة البيانات الشامل (40 نموذجاً/جدولاً).
 ✅ **الخطوة 2 مكتملة:** محرك ZATCA (TLV/QR/XML/Hash/توقيع) + المصادقة والصلاحيات + واجهات API + واجهة RTL أساسية.
 ✅ **الخطوة 3 مكتملة:** وحدات المخزون والعملاء والمحاسبة (شجرة، قيود، ميزان، إقرار ضريبي)، التقارير، onboarding، وطباعة A4/حراري + دليل النشر.
 ✅ **الخطوة 4 مكتملة:** عروض الأسعار وأوامر البيع لحجز مخزون بيع غطاسات الآبار، مع فوترة جزئية وتحويل إلى فاتورة ZATCA، ونظام تصميم موحّد لكل المستندات.
@@ -39,7 +39,8 @@
 - `prisma validate` ✅
 - `prisma generate` ✅
 - `tsc --noEmit` ✅
-- `npm test` (اختبارات المحرك) ✅
+- `npm test` (اختبارات TypeScript smoke، منها اختبارات ZATCA والمحاسبة والحماية وحالة الواجهة) ✅
+- `pump-sizing\.venv\Scripts\python.exe pump-sizing\test_engine.py` (اختبار انحدار المعادلات الهندسية — سكربت مستقل؛ على Windows اضبط `PYTHONIOENCODING=utf-8`) ✅
 - `npm run build` ✅
 
 ## التقنيات
@@ -74,7 +75,7 @@
 ```bash
 cp .env.example .env
 npm install
-npx prisma migrate dev --name init
+npx prisma migrate deploy      # الهجرات موجودة بالفعل في prisma/migrations
 npm run db:seed
 npm run dev
 ```

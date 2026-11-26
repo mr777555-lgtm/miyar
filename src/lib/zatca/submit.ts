@@ -1,11 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/rbac";
 import { logTxEvent, requestContext } from "@/lib/security/audit";
-import { clearInvoice, reportInvoice, type SubmitResult } from "@/lib/zatca/client";
+import { clearInvoice, reportInvoice } from "@/lib/zatca/client";
+import { publicZatcaResult, type PublicZatcaResult } from "@/lib/zatca/redact";
 import { openZatcaSecret } from "@/lib/zatca/secrets";
 
 export type InvoiceSubmissionOutcome =
-  | { ok: true; result: SubmitResult }
+  | { ok: true; result: PublicZatcaResult }
   | { ok: false; status: number; error: string };
 
 /**
@@ -64,6 +65,8 @@ export async function submitInvoiceToZatca(
         invoiceXml: xml,
       });
 
+  // نص استجابة البوابة قد يحمل CSID/Secret؛ لا يُخزَّن ولا يُعاد كما هو.
+  const publicResult = publicZatcaResult(result);
   const stage = useClearance ? "CLEARANCE" : "REPORTING";
   const auditCtx = await requestContext();
   await prisma.$transaction(async (tx) => {
@@ -72,16 +75,16 @@ export async function submitInvoiceToZatca(
         invoiceId: invoice.id,
         certificateId: certificate.id,
         stage,
-        status: result.accepted ? "ACCEPTED" : "REJECTED",
+        status: publicResult.accepted ? "ACCEPTED" : "REJECTED",
         requestXml: xml,
-        responseBody: result.body,
-        responseCode: String(result.status),
-        message: result.accepted ? undefined : result.body.slice(0, 1000),
+        responseBody: JSON.stringify(publicResult),
+        responseCode: String(publicResult.status),
+        message: publicResult.accepted ? undefined : publicResult.message,
         submittedAt: new Date(),
       },
     });
 
-    if (result.accepted) {
+    if (publicResult.accepted) {
       await tx.invoice.update({
         where: { id: invoice.id },
         data: { status: useClearance ? "CLEARED" : "REPORTED" },
@@ -91,12 +94,12 @@ export async function submitInvoiceToZatca(
     await logTxEvent(tx, {
       ...auditCtx,
       type: "ZATCA_SUBMISSION",
-      severity: result.accepted ? "info" : "warning",
+      severity: publicResult.accepted ? "info" : "warning",
       tenantId: user.tenantId,
-      detail: `${invoice.invoiceNumber} | ${stage} | HTTP ${result.status} | ${result.accepted ? "accepted" : "rejected"}`,
+      detail: `${invoice.invoiceNumber} | ${stage} | HTTP ${publicResult.status} | ${publicResult.accepted ? "accepted" : "rejected"}`,
       source: "zatca",
     });
   });
 
-  return { ok: true, result };
+  return { ok: true, result: publicResult };
 }

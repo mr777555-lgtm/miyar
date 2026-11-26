@@ -11,7 +11,7 @@
 ## مصفوفة الصلاحيات القابلة للتخصيص
 
 - تُخزَّن المصفوفة في جدول `RoleCapability` لكل زوج `(tenantId, role)`، ويديرها **المتحكم وحده** من `/permissions` عبر `GET/PUT/DELETE /api/permissions`.
-- عدد المفاتيح 20 صلاحية، معرَّفة في `src/lib/capabilities.ts`: الفوترة، التخليص، عروض الأسعار، أوامر البيع، المنتجات، المخزون، العملاء، المحاسبة، التقارير، الامتثال، إعدادات الشركة، ومكتب التصميم.
+- عدد المفاتيح 21 صلاحية، معرَّفة في `src/lib/capabilities.ts`: الفوترة، التخليص، عروض الأسعار، أوامر البيع، المنتجات، المخزون، العملاء، المحاسبة، التقارير، الامتثال، إعدادات الشركة، ومكتب التصميم.
 - القيم الافتراضية قبل أول ضبط: `ADMIN` كل المفاتيح؛ `EXECUTIVE_MANAGER` و`ACCOUNTANT` كلها عدا `settings.manage` و`zatca.manage`؛ `CASHIER` المبيعات ونقاط البيع والمنتجات والمخزون والعملاء ومكتب التصميم فقط.
 - الأسماء المعتمدة 25 دوراً مصدرها `src/lib/roles.ts` (عربي في الواجهة، إنجليزي في DB): `ADMIN`, `EXECUTIVE_MANAGER`, `BRANCH_MANAGER`, `SALES_MANAGER`, `SALES_SUPERVISOR`, `ACCOUNTANT`, `FINANCE_MANAGER`, `OPERATIONS_MANAGER`, `PURCHASING_MANAGER`, `WAREHOUSE_MANAGER`, `QUALITY_MANAGER`, `AUDITOR`, `ENGINEER`, `IT_ADMIN`, `HR_MANAGER`, `CONSULTANT`, `SALES_REP`, `SALESPERSON`, `CASHIER`, `STORE_KEEPER`, `CUSTOMER_SERVICE`, `RECEPTIONIST`, `DELIVERY_PERSON`, `TECHNICIAN`, `INTERN`.
 - الأدوار الجديدة تُطبَّق بالقيم الافتراضية مباشرة؛ لا تُنشأ حسابات تجريبية لها تلقائياً. المتحكم ينشئ المستخدمين من `/users` ويضبط المصفوفة لكل دور من `/permissions`. لا دور جديد يملك `zatca.manage` أو `settings.manage` أو `invoices.clearance` افتراضياً عدا `ADMIN`/`ACCOUNTANT` حسب القائمة أعلاه.

@@ -39,7 +39,7 @@ export async function POST(request: Request, { params }: Params) {
       // قفل استشارة على الطلب + إعادة قراءة الحالة داخل المعاملة.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`order:${id}`})::bigint)`;
 
-      return withIdempotency(tx, user.tenantId, idemKey, async () => {
+      return withIdempotency(tx, user.tenantId, idemKey, "order.invoice", async () => {
         const order = await tx.salesOrder.findUniqueOrThrow({
           where: { id },
           include: { customer: true, lines: { orderBy: { lineNumber: "asc" } } },
@@ -89,6 +89,7 @@ export async function POST(request: Request, { params }: Params) {
           type: order.customer?.vatNumber ? "STANDARD" : "SIMPLIFIED",
           paymentMethod,
           pricesIncludeVat: false, // أسعار أوامر البيع صافية قبل الضريبة
+          respectReservation: false, // الكمية محجوزة لهذا الأمر وتُستهلك هنا
           notes: order.notes ?? undefined,
           lines: planned.map(({ line, quantity }) => ({
             productId: line.productId,
