@@ -58,7 +58,25 @@ async function main() {
   assert.ok(!/const passwordHash = await bcrypt\.hash\(seedPassword/.test(seed));
   assert.ok(seed.includes("SEED_PASSWORDS_NOT_DISTINCT"));
 
-  console.log("✅ ZATCA secret encryption / CSR key custody / CSRF / seed isolation: OK");
+  // 5) ترقيم المستندات ذري وعلى مستوى الشركة (لا يتصادم بين الفروع)
+  const sequence = await source("src/lib/sequence.ts");
+  assert.ok(sequence.includes("pg_advisory_xact_lock"));
+  for (const file of [
+    "src/app/api/quotations/route.ts",
+    "src/app/api/sales-orders/route.ts",
+    "src/app/api/quotations/[id]/convert/route.ts",
+  ]) {
+    const code = await source(file);
+    assert.ok(!code.includes("count + 1"), `${file}: لا يُسمح بالترقيم عبر count + 1`);
+    assert.ok(code.includes("documentNumber(tx"), `${file}: يجب توليد الرقم داخل المعاملة`);
+  }
+  const invoiceCode = await source("src/lib/zatca/index.ts");
+  assert.ok(!invoiceCode.includes("INV-${now.date.slice(0, 4)}-${String(icv)"));
+  assert.ok(!invoiceCode.includes("JE-${now.date.slice(0, 4)}-${String(icv)"));
+  const journalRoute = await source("src/app/api/accounting/journal/route.ts");
+  assert.ok(!journalRoute.includes("String(count + 1)"));
+
+  console.log("✅ ZATCA secrets / CSR custody / CSRF / seed / atomic numbering: OK");
 }
 
 main().catch((error) => {

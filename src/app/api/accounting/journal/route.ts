@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
 import { logTxEvent, requestContext } from "@/lib/security/audit";
 import { assertOwned } from "@/lib/tenant";
+import { documentNumber } from "@/lib/sequence";
 
 const schema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -49,12 +50,12 @@ export async function POST(request: Request) {
 
     const auditCtx = await requestContext();
     const entry = await prisma.$transaction(async (tx) => {
-      const count = await tx.journalEntry.count({ where: { tenantId: user.tenantId } });
       const year = date.slice(0, 4);
+      const entryNumber = await documentNumber(tx, user.tenantId, "journal", year);
       const saved = await tx.journalEntry.create({
         data: {
           tenantId: user.tenantId,
-          entryNumber: `JE-${year}-${String(count + 1).padStart(5, "0")}`,
+          entryNumber,
           date: new Date(`${date}T00:00:00Z`),
           description: parsed.data.description,
           createdById: user.id,

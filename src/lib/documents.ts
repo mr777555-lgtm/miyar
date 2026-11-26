@@ -72,8 +72,3 @@ export function calculateDocument(lines: DocLineInput[], defaultVatRate: number)
     total: round2(totalExcludingVat + vatAmount),
   };
 }
-
-/** رقم مستند متسلسل سنويًا: QUO-2026-00001 / SO-2026-00001 */
-export function documentNumber(prefix: "QUO" | "SO", year: number, sequence: number) {
-  return `${prefix}-${year}-${String(sequence).padStart(5, "0")}`;
-}

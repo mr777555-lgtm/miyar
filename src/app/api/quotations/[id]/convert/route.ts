@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
-import { documentNumber } from "@/lib/documents";
+import { documentNumber } from "@/lib/sequence";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
 
@@ -22,16 +22,14 @@ export async function POST(_request: Request, { params }: Params) {
 
     const order = await prisma.$transaction(async (tx) => {
       const year = new Date().getFullYear();
-      const count = await tx.salesOrder.count({
-        where: { tenantId: user.tenantId, number: { startsWith: `SO-${year}-` } },
-      });
+      const number = await documentNumber(tx, user.tenantId, "salesOrder", year);
       const created = await tx.salesOrder.create({
         data: {
           tenantId: quote.tenantId,
           branchId: quote.branchId,
           customerId: quote.customerId,
           quotationId: quote.id,
-          number: documentNumber("SO", year, count + 1),
+          number,
           orderDate: new Date(),
           deliveryDate: null,
           status: "DRAFT",

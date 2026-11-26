@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
-import { calculateDocument, documentNumber } from "@/lib/documents";
+import { calculateDocument } from "@/lib/documents";
+import { documentNumber } from "@/lib/sequence";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
 import { assertOwned } from "@/lib/tenant";
@@ -35,8 +36,6 @@ export async function POST(request: Request) {
       const message = parsed.error.issues.map((i) => i.message).filter((m, i, a) => a.indexOf(m) === i).join("، ");
       return NextResponse.json({ error: message || "بيانات غير صالحة", details: parsed.error.flatten() }, { status: 422 });
     }
-    if (!user.branchId) throw new Error("المستخدم غير مرتبط بفرع");
-
     const body = parsed.data;
     await assertOwned(user.tenantId, {
       customer: [body.customerId],
@@ -47,17 +46,18 @@ export async function POST(request: Request) {
     const vatRate = body.vatRate ?? Number(tenant.vatRate);
     const calc = calculateDocument(body.lines, vatRate);
     const year = new Date(body.orderDate).getFullYear();
-    const count = await prisma.salesOrder.count({
-      where: { tenantId: user.tenantId, number: { startsWith: `SO-${year}-` } },
-    });
+    if (!user.branchId) return NextResponse.json({ error: "لا يوجد فرع نشط للمستخدم" }, { status: 422 });
+    const branchId = user.branchId;
 
-    const order = await prisma.salesOrder.create({
+    const order = await prisma.$transaction(async (tx) => {
+      const number = await documentNumber(tx, user.tenantId, "salesOrder", year);
+      return tx.salesOrder.create({
       data: {
         tenantId: user.tenantId,
-        branchId: user.branchId,
+        branchId,
         customerId: body.customerId,
         quotationId: body.quotationId ?? null,
-        number: documentNumber("SO", year, count + 1),
+        number,
         orderDate: new Date(body.orderDate),
         deliveryDate: body.deliveryDate ? new Date(body.deliveryDate) : null,
         status: "DRAFT",
@@ -85,6 +85,7 @@ export async function POST(request: Request) {
           })),
         },
       },
+      });
     });
 
     return NextResponse.json({ salesOrderId: order.id, number: order.number }, { status: 201 });

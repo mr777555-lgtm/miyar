@@ -6,6 +6,7 @@ import { round2 } from "../utils";
 import { calculateInvoiceLineAmounts } from "./amounts";
 import { computeInvoiceHash } from "./hash";
 import { lastInvoiceHash, nextICV } from "./icv";
+import { documentNumber } from "../sequence";
 import { openZatcaSecret } from "./secrets";
 import { signInvoiceXml } from "./sign";
 import { generateInvoiceQRBase64 } from "./tlv";
@@ -124,7 +125,8 @@ async function issueInvoiceTx(
   const icv = await nextICV(tx, tenant.id, branch.id);
   const previousHash = await lastInvoiceHash(tx, tenant.id, branch.id);
   const now = saudiNow();
-  const invoiceNumber = `INV-${now.date.slice(0, 4)}-${String(icv).padStart(5, "0")}`;
+  // رقم الفاتورة تسلسلي على مستوى الشركة، لا مشتق من ICV الخاص بالفرع
+  const invoiceNumber = await documentNumber(tx, tenant.id, "invoice", now.date.slice(0, 4));
   const uuid = crypto.randomUUID();
 
   const qrBase64 = generateInvoiceQRBase64({
@@ -272,7 +274,7 @@ async function issueInvoiceTx(
   const journal = await createInvoiceJournalEntry(tx, {
     tenantId: tenant.id,
     invoiceId: created.id,
-    entryNumber: `JE-${now.date.slice(0, 4)}-${String(icv).padStart(5, "0")}`,
+    entryNumber: await documentNumber(tx, tenant.id, "journal", now.date.slice(0, 4)),
     date: new Date(`${now.date}T00:00:00Z`),
     description: `قيد فاتورة ${invoiceNumber}`,
     paymentMethod: input.paymentMethod,

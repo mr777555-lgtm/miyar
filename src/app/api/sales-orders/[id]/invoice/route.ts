@@ -8,6 +8,12 @@ import { issueInvoice } from "@/lib/zatca";
 
 type Params = { params: Promise<{ id: string }> };
 
+class RouteError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
 /** POST /api/sales-orders/[id]/invoice — إصدار فاتورة ZATCA من أمر البيع */
 export async function POST(request: Request, { params }: Params) {
   try {
@@ -15,57 +21,61 @@ export async function POST(request: Request, { params }: Params) {
     const { id } = await params;
     const body = await request.json().catch(() => ({}));
     const paymentMethod = body.paymentMethod ?? "CASH";
-    // اختياري: كمية كل سطر المراد فوترتها (للفوترة الجزئية)
     const rawQuantities = body.quantities;
     const requestedQuantities: Record<string, number> =
       rawQuantities && typeof rawQuantities === "object" && !Array.isArray(rawQuantities) ? rawQuantities : {};
 
-    const order = await prisma.salesOrder.findFirst({
+    const exists = await prisma.salesOrder.findFirst({
       where: { id, tenantId: user.tenantId },
-      include: { customer: true, lines: { orderBy: { lineNumber: "asc" } } },
+      select: { id: true },
     });
-    if (!order) return NextResponse.json({ error: "أمر البيع غير موجود" }, { status: 404 });
-    if (!["CONFIRMED", "PARTIALLY_INVOICED"].includes(order.status)) {
-      return NextResponse.json({ error: "يجب تأكيد أمر البيع قبل إصدار الفاتورة" }, { status: 409 });
-    }
+    if (!exists) return NextResponse.json({ error: "أمر البيع غير موجود" }, { status: 404 });
 
-    // رفض القيم غير الصالحة صراحةً بدل تجاهلها بصمت
-    for (const line of order.lines) {
-      const raw = requestedQuantities[line.id];
-      if (raw === undefined) continue;
-      const n = Number(raw);
-      if (!Number.isFinite(n) || n < 0) {
-        return NextResponse.json({ error: `كمية غير صالحة لصنف «${line.itemName}»` }, { status: 422 });
-      }
-    }
-
-    const planned = order.lines
-      .map((line) => {
-        const remaining = Number(line.quantity) - Number(line.invoicedQuantity);
-        const raw = requestedQuantities[line.id];
-        const quantity = raw === undefined ? remaining : Number(raw);
-        return { line, remaining, quantity };
-      })
-      .filter((x) => x.remaining > 0.0001 && x.quantity > 0.0001);
-
-    if (planned.length === 0) {
-      return NextResponse.json({ error: "أمر البيع مفوّتر بالكامل" }, { status: 409 });
-    }
-    for (const item of planned) {
-      if (!Number.isFinite(item.quantity) || item.quantity > item.remaining + 0.0001) {
-        return NextResponse.json({
-          error: `الكمية المطلوبة للصنف «${item.line.itemName}» تتجاوز المتبقي (${item.remaining})`,
-        }, { status: 422 });
-      }
-    }
-
-    const allInvoiced = order.lines.every((line) => {
-      const picked = planned.find((p) => p.line.id === line.id)?.quantity ?? 0;
-      return Number(line.invoicedQuantity) + picked >= Number(line.quantity) - 0.0001;
-    });
-
-    // إصدار الفاتورة وتحديث حالة الطلب في معاملة واحدة — لا فاتورة بلا تحديث ولا العكس
     const result = await prisma.$transaction(async (tx) => {
+      // منع الفوترة المزدوجة عند إرسال الطلب مرتين في نفس اللحظة:
+      // قفل استشارة على الطلب + إعادة قراءة الحالة داخل المعاملة.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`order:${id}`})::bigint)`;
+      const order = await tx.salesOrder.findUniqueOrThrow({
+        where: { id },
+        include: { customer: true, lines: { orderBy: { lineNumber: "asc" } } },
+      });
+      if (!["CONFIRMED", "PARTIALLY_INVOICED"].includes(order.status)) {
+        throw new RouteError(409, "يجب تأكيد أمر البيع قبل إصدار الفاتورة");
+      }
+
+      for (const line of order.lines) {
+        const raw = requestedQuantities[line.id];
+        if (raw === undefined) continue;
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n < 0) {
+          throw new RouteError(422, `كمية غير صالحة لصنف «${line.itemName}»`);
+        }
+      }
+
+      const planned = order.lines
+        .map((line) => {
+          const remaining = Number(line.quantity) - Number(line.invoicedQuantity);
+          const raw = requestedQuantities[line.id];
+          const quantity = raw === undefined ? remaining : Number(raw);
+          return { line, remaining, quantity };
+        })
+        .filter((x) => x.remaining > 0.0001 && x.quantity > 0.0001);
+
+      if (planned.length === 0) throw new RouteError(409, "أمر البيع مفوّتر بالكامل");
+      for (const item of planned) {
+        if (!Number.isFinite(item.quantity) || item.quantity > item.remaining + 0.0001) {
+          throw new RouteError(
+            422,
+            `الكمية المطلوبة للصنف «${item.line.itemName}» تتجاوز المتبقي (${item.remaining})`,
+          );
+        }
+      }
+
+      const allInvoiced = order.lines.every((line) => {
+        const picked = planned.find((p) => p.line.id === line.id)?.quantity ?? 0;
+        return Number(line.invoicedQuantity) + picked >= Number(line.quantity) - 0.0001;
+      });
+
       const issued = await issueInvoice({
         tenantId: order.tenantId,
         branchId: order.branchId,
@@ -111,16 +121,19 @@ export async function POST(request: Request, { params }: Params) {
           -1,
         );
       }
-      return issued;
+      return { issued, allInvoiced, invoicedLines: planned.length };
     });
 
     return NextResponse.json({
-      ...result,
-      salesOrderId: order.id,
-      orderStatus: allInvoiced ? "INVOICED" : "PARTIALLY_INVOICED",
-      invoicedLines: planned.length,
+      ...result.issued,
+      salesOrderId: id,
+      orderStatus: result.allInvoiced ? "INVOICED" : "PARTIALLY_INVOICED",
+      invoicedLines: result.invoicedLines,
     }, { status: 201 });
   } catch (error) {
+    if (error instanceof RouteError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     return apiError(error);
   }
 }

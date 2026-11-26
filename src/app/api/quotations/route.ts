@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
-import { calculateDocument, documentNumber } from "@/lib/documents";
+import { calculateDocument } from "@/lib/documents";
+import { documentNumber } from "@/lib/sequence";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
 import { assertOwned } from "@/lib/tenant";
@@ -31,8 +32,6 @@ export async function POST(request: Request) {
       const message = parsed.error.issues.map((i) => i.message).filter((m, i, a) => a.indexOf(m) === i).join("، ");
       return NextResponse.json({ error: message || "بيانات غير صالحة", details: parsed.error.flatten() }, { status: 422 });
     }
-    if (!user.branchId) throw new Error("المستخدم غير مرتبط بفرع");
-
     const body = parsed.data;
     await assertOwned(user.tenantId, {
       customer: [body.customerId],
@@ -42,16 +41,17 @@ export async function POST(request: Request) {
     const vatRate = body.vatRate ?? Number(tenant.vatRate);
     const calc = calculateDocument(body.lines, vatRate);
     const year = new Date(body.issueDate).getFullYear();
-    const count = await prisma.quotation.count({
-      where: { tenantId: user.tenantId, number: { startsWith: `QUO-${year}-` } },
-    });
+    if (!user.branchId) return NextResponse.json({ error: "لا يوجد فرع نشط للمستخدم" }, { status: 422 });
+    const branchId = user.branchId;
 
-    const quotation = await prisma.quotation.create({
+    const quotation = await prisma.$transaction(async (tx) => {
+      const number = await documentNumber(tx, user.tenantId, "quotation", year);
+      return tx.quotation.create({
       data: {
         tenantId: user.tenantId,
-        branchId: user.branchId,
+        branchId,
         customerId: body.customerId,
-        number: documentNumber("QUO", year, count + 1),
+        number,
         issueDate: new Date(body.issueDate),
         validUntil: new Date(body.validUntil),
         reference: body.reference ?? null,
@@ -79,6 +79,7 @@ export async function POST(request: Request) {
           })),
         },
       },
+      });
     });
 
     return NextResponse.json({ quotationId: quotation.id, number: quotation.number }, { status: 201 });
