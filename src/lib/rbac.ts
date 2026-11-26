@@ -183,12 +183,13 @@ export async function requireAuth(
       current.tenantId,
       current.role,
       options.capability,
+      current.branchId,
     );
     if (!allowed) {
       await logRequestEvent({
         type: "CAPABILITY_DENIED",
         severity: "warning",
-        detail: `الصلاحية ${options.capability} ممنوعة للدور ${current.role} في الشركة ${current.tenantId}`,
+        detail: `الصلاحية ${options.capability} ممنوعة للدور ${current.role} في الشركة ${current.tenantId}${current.branchId ? `/الفرع ${current.branchId}` : ""}`,
         source: "api",
         tenantId: current.tenantId,
       });

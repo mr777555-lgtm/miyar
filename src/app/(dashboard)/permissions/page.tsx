@@ -7,11 +7,17 @@ type CapabilityDef = { key: string; label: string; group: string };
 type RoleMatrix = {
   role: string;
   capabilities: Record<string, boolean>;
+  baseCapabilities: Record<string, boolean>;
+  branchCapabilities: Record<string, boolean> | null;
   customized: boolean;
   updatedAt: string | null;
 };
+type Branch = { id: string; name: string; nameAr: string | null; code: string; deviceName: string | null };
 type MatrixData = {
   tenant: { id: string; nameAr: string | null; name: string; vatNumber: string };
+  scope: "tenant" | "branch";
+  branch: Branch | null;
+  branches: Branch[];
   definitions: CapabilityDef[];
   roles: RoleMatrix[];
   note: string;
@@ -20,6 +26,7 @@ type MatrixData = {
 export default function PermissionsPage() {
   const [tenants, setTenants] = useState<Array<{ id: string; nameAr: string | null; name: string }>>([]);
   const [tenantId, setTenantId] = useState("");
+  const [branchId, setBranchId] = useState("");
   const [data, setData] = useState<MatrixData | null>(null);
   const [activeRole, setActiveRole] = useState("ADMIN");
   const [draft, setDraft] = useState<Record<string, boolean>>({});
@@ -42,9 +49,11 @@ export default function PermissionsPage() {
       .catch(() => setError("تعذّر تحميل الشركات"));
   }, []);
 
-  const load = useCallback(async (id: string) => {
+  const load = useCallback(async (id: string, scopedBranchId: string) => {
     if (!id) return;
-    const res = await fetch(`/api/permissions?tenantId=${encodeURIComponent(id)}`);
+    const query = new URLSearchParams({ tenantId: id });
+    if (scopedBranchId) query.set("branchId", scopedBranchId);
+    const res = await fetch(`/api/permissions?${query.toString()}`);
     const payload = await res.json();
     if (!res.ok) {
       setError(payload.error ?? "تعذّر تحميل المصفوفة");
@@ -56,8 +65,8 @@ export default function PermissionsPage() {
   }, [activeRole]);
 
   useEffect(() => {
-    void load(tenantId);
-  }, [tenantId, load]);
+    void load(tenantId, branchId);
+  }, [tenantId, branchId, load]);
 
   function selectRole(role: string) {
     setActiveRole(role);
@@ -75,12 +84,12 @@ export default function PermissionsPage() {
       const res = await fetch("/api/permissions", {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ tenantId, role: activeRole, capabilities: draft }),
+        body: JSON.stringify({ tenantId, role: activeRole, capabilities: draft, branchId: branchId || undefined }),
       });
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.error ?? "تعذّر الحفظ");
-      setMessage("تم حفظ المصفوفة — التغيير سارٍ الآن على واجهات API ✅");
-      await load(tenantId);
+      setMessage(branchId ? "تم حفظ قيود الفرع — التغيير سارٍ الآن ✅" : "تم حفظ المصفوفة — التغيير سارٍ الآن على واجهات API ✅");
+      await load(tenantId, branchId);
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذّر الحفظ");
     } finally {
@@ -96,13 +105,13 @@ export default function PermissionsPage() {
       const res = await fetch("/api/permissions", {
         method: "DELETE",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ tenantId, role: activeRole }),
+        body: JSON.stringify({ tenantId, role: activeRole, branchId: branchId || undefined }),
       });
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.error ?? "تعذّر الإعادة");
       setDraft(payload.capabilities ?? {});
-      setMessage("تمت إعادة الدور إلى القيم الافتراضية");
-      await load(tenantId);
+      setMessage(branchId ? "تمت إعادة قيود الفرع لمصفوفة الشركة" : "تمت إعادة الدور إلى القيم الافتراضية");
+      await load(tenantId, branchId);
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذّر الإعادة");
     } finally {
@@ -118,8 +127,9 @@ export default function PermissionsPage() {
       <div>
         <h1 className="text-2xl font-bold">مصفوفة الصلاحيات</h1>
         <p className="mt-1 text-sm leading-relaxed text-slate-500">
-          أنت المتحكم الوحيد: تحدِّد هنا بالضبط ما يستطيع كل دور فعله داخل كل شركة.
-          التغيير يُطبَّق فوراً على واجهات API، وليس مجرد إخفاء أزرار. أنت وحدك معفى من المصفوفة.
+          أنت المتحكم الوحيد: تحدِّد هنا ما يستطيع كل دور فعله داخل كل شركة، ويمكنك تضييقه أكثر
+          على مستوى فرع/جهاز EGS. قيود الفرع تتقاطع مع مصفوفة الشركة ولا تمنح صلاحية جديدة.
+          التغيير يُطبَّق فوراً على واجهات API، وأنت وحدك معفى منه.
         </p>
       </div>
 
@@ -131,12 +141,33 @@ export default function PermissionsPage() {
             value={tenantId}
             onChange={(e) => {
               setTenantId(e.target.value);
+              setBranchId("");
               setMessage("");
             }}
           >
             {tenants.map((tenant) => (
               <option key={tenant.id} value={tenant.id}>
                 {tenant.nameAr ?? tenant.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="min-w-64 space-y-1 text-xs font-bold">
+          <span>النطاق</span>
+          <select
+            className="input"
+            value={branchId}
+            onChange={(e) => {
+              setBranchId(e.target.value);
+              setMessage("");
+              setError("");
+            }}
+          >
+            <option value="">كل الفروع — مصفوفة الشركة</option>
+            {(data?.branches ?? []).map((branch) => (
+              <option key={branch.id} value={branch.id}>
+                {branch.nameAr ?? branch.name} · {branch.code}
+                {branch.deviceName ? ` (${branch.deviceName})` : ""}
               </option>
             ))}
           </select>
@@ -174,12 +205,12 @@ export default function PermissionsPage() {
                 <p className="mt-1 text-[11px] text-slate-500">
                   {current?.customized
                     ? `مخصّصة — آخر تعديل ${current.updatedAt ? new Date(current.updatedAt).toLocaleString("ar-SA") : "—"}`
-                    : "القيم الافتراضية (لم تضبطها بعد)"}
+                    : branchId ? "لا قيود فرعية — تُستخدم مصفوفة الشركة" : "القيم الافتراضية (لم تضبطها بعد)"}
                 </p>
               </div>
               <div className="flex gap-2">
                 <button type="button" className="btn-soft !py-1.5 !text-[11px]" onClick={() => void reset()} disabled={busy}>
-                  إعادة للافتراضي
+                  {branchId ? "إلغاء قيود الفرع" : "إعادة للافتراضي"}
                 </button>
                 <button type="button" className="btn-primary !py-1.5 !text-[11px]" onClick={() => void save()} disabled={busy}>
                   {busy ? "جارٍ الحفظ…" : "حفظ المصفوفة"}
@@ -203,6 +234,10 @@ export default function PermissionsPage() {
                           type="checkbox"
                           className="h-4 w-4 accent-brand-600"
                           checked={draft[item.key] === true}
+                          disabled={data.scope === "branch" && current?.baseCapabilities?.[item.key] !== true}
+                          title={data.scope === "branch" && current?.baseCapabilities?.[item.key] !== true
+                            ? "ممنوعة في مصفوفة الشركة — لا يمكن للفرع منحها"
+                            : undefined}
                           onChange={(e) => setDraft({ ...draft, [item.key]: e.target.checked })}
                         />
                       </label>

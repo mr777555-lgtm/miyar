@@ -261,6 +261,7 @@ model Tenant {
   subscription    Subscription?
   paymentOrders   PaymentOrder[]
   capabilities    RoleCapability[]
+  branchCapabilities BranchCapability[]
   vouchers        Voucher[]
   documentCounters DocumentCounter[]
 }
@@ -285,6 +286,8 @@ model Branch {
 
   tenant         Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   users          User[]
+  /// قيود صلاحيات أدق لكل (فرع/جهاز EGS، دور) فوق مصفوفة الشركة
+  capabilitySets BranchCapability[]
   stocks         Stock[]
   stockMovements StockMovement[]
   invoices       Invoice[]
@@ -324,6 +327,7 @@ model User {
   tenants        UserTenant[]
   paymentOrders  PaymentOrder[]
   capabilityEdits RoleCapability[]
+  branchCapabilityEdits BranchCapability[]
   vouchers       Voucher[]
 
   @@index([tenantId, role])
@@ -408,6 +412,26 @@ model RoleCapability {
 
   @@unique([tenantId, role])
   @@index([tenantId])
+}
+
+/// قيود إضافية لكل فرع/جهاز EGS ودور — لا تمنح صلاحية تتجاوز مصفوفة الشركة.
+/// الغياب يعني «لا قيود فرعية»؛ وجود السجل يعني تقاطعاً صارماً مع مصفوفة الشركة.
+model BranchCapability {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @db.Uuid
+  branchId     String   @db.Uuid
+  role         UserRole
+  /// خريطة JSON: مفتاح الصلاحية -> مسموح داخل هذا الفرع فقط
+  capabilities Json
+  updatedAt    DateTime @updatedAt
+  updatedById  String?  @db.Uuid
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch    Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  updatedBy User?  @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, branchId, role])
+  @@index([tenantId, branchId])
 }
 
 // جداول NextAuth (Auth Adapter)

@@ -148,25 +148,48 @@ export function normalizeCapabilities(input: unknown): CapabilityMap {
   return map;
 }
 
+/**
+ * تقاطع صارم: قيود الفرع لا يمكنها منح صلاحية لم تمنحها مصفوفة الشركة.
+ * أي مفتاح غير معروف أو قيمة غير منطقية تُرفض (fail closed).
+ */
+export function applyBranchCapabilities(
+  base: CapabilityMap,
+  branchInput: unknown,
+): CapabilityMap {
+  const branch = normalizeCapabilities(branchInput);
+  const effective = {} as CapabilityMap;
+  for (const key of ALL_KEYS) effective[key] = base[key] === true && branch[key] === true;
+  return effective;
+}
+
 /** المصفوفة المخصصة إن وُجدت، وإلا الافتراض — لا يُنشأ سجل تلقائياً */
 export async function resolveCapabilities(
   tenantId: string,
   role: UserRole,
+  branchId?: string | null,
 ): Promise<CapabilityMap> {
   const row = await prisma.roleCapability.findUnique({
     where: { tenantId_role: { tenantId, role } },
     select: { capabilities: true },
   });
-  return row
+  const base = row
     ? normalizeCapabilities(row.capabilities)
     : { ...DEFAULT_CAPABILITIES[role] };
+  if (!branchId) return base;
+
+  const scoped = await prisma.branchCapability.findUnique({
+    where: { tenantId_branchId_role: { tenantId, branchId, role } },
+    select: { capabilities: true },
+  });
+  return scoped ? applyBranchCapabilities(base, scoped.capabilities) : base;
 }
 
 export async function hasCapability(
   tenantId: string,
   role: UserRole,
   key: CapabilityKey,
+  branchId?: string | null,
 ): Promise<boolean> {
-  const map = await resolveCapabilities(tenantId, role);
+  const map = await resolveCapabilities(tenantId, role, branchId);
   return map[key] === true;
 }
