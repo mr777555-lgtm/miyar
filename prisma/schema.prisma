@@ -45,6 +45,11 @@ enum UserRole {
   INTERN              // متدرب
 }
 
+enum PosSessionStatus {
+  OPEN
+  CLOSED
+}
+
 enum TenantStatus {
   TRIAL
   ACTIVE
@@ -262,6 +267,7 @@ model Tenant {
   paymentOrders   PaymentOrder[]
   capabilities    RoleCapability[]
   branchCapabilities BranchCapability[]
+  posSessions     PosSession[]
   vouchers        Voucher[]
   documentCounters DocumentCounter[]
 }
@@ -288,6 +294,7 @@ model Branch {
   users          User[]
   /// قيود صلاحيات أدق لكل (فرع/جهاز EGS، دور) فوق مصفوفة الشركة
   capabilitySets BranchCapability[]
+  posSessions    PosSession[]
   stocks         Stock[]
   stockMovements StockMovement[]
   invoices       Invoice[]
@@ -328,6 +335,8 @@ model User {
   paymentOrders  PaymentOrder[]
   capabilityEdits RoleCapability[]
   branchCapabilityEdits BranchCapability[]
+  posSessions    PosSession[]        @relation("PosSessionCashier")
+  posSessionsClosed PosSession[]     @relation("PosSessionCloser")
   vouchers       Voucher[]
 
   @@index([tenantId, role])
@@ -432,6 +441,45 @@ model BranchCapability {
 
   @@unique([tenantId, branchId, role])
   @@index([tenantId, branchId])
+}
+
+/// جلسة كاشير يومية تُختم بكلمة المرور وتُطابق كشف الصندوق للفرع/المستخدم.
+/// بصمة HMAC تثبت محتوى الإقرار دون تخزين كلمة المرور أو إعادة إرسالها.
+model PosSession {
+  id              String          @id @default(uuid()) @db.Uuid
+  tenantId        String          @db.Uuid
+  branchId        String          @db.Uuid
+  userId          String          @db.Uuid
+  number          String
+  businessDate    String          @db.VarChar(10)
+  status          PosSessionStatus @default(OPEN)
+  openedAt        DateTime        @default(now())
+  closedAt        DateTime?
+  closedById      String?         @db.Uuid
+  /// قيم كشف الصندوق المحسوبة خادمياً لحظة الختام (نقد فقط)
+  expectedOpening Decimal?        @db.Decimal(14, 2)
+  expectedInflow  Decimal?        @db.Decimal(14, 2)
+  expectedOutflow Decimal?        @db.Decimal(14, 2)
+  expectedClosing Decimal?        @db.Decimal(14, 2)
+  /// العدّ الفعلي الذي أقرّ به الكاشير والفرق عن الكشف
+  declaredCash    Decimal?        @db.Decimal(14, 2)
+  difference      Decimal?        @db.Decimal(14, 2)
+  differenceReason String?        @db.VarChar(300)
+  /// HMAC-SHA256 over canonical close payload — لا يُخزَّن السر في قاعدة البيانات
+  fingerprint     String?         @db.Char(64)
+  statementEntries Int?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch    Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  user      User   @relation("PosSessionCashier", fields: [userId], references: [id])
+  closedBy  User?  @relation("PosSessionCloser", fields: [closedById], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, branchId, userId, businessDate])
+  @@unique([tenantId, number])
+  @@index([tenantId, branchId, businessDate])
+  @@index([tenantId, userId, status])
 }
 
 // جداول NextAuth (Auth Adapter)

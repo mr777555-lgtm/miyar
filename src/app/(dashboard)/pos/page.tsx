@@ -63,6 +63,12 @@ export default function POSPage() {
         warn: d.checks.filter((c: { status: string }) => c.status === "warn").length,
       }))
       .catch(() => {});
+    // فتح جلسة اليوم بطريقة idempotent؛ لا تعطّل البيع إن فشل أو لم تكن الصلاحية ممنوحة.
+    fetch("/api/pos/sessions", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+    }).catch(() => {});
 
     // المزامنة نفسها تتم في وحدة مشتركة تخدم صفحة POS والعامل الخدمي معاً.
     function onSyncStarted() { setFlushing(true); }
@@ -205,8 +211,11 @@ export default function POSPage() {
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-bold">شاشة نقاط البيع</h1>
-          <div className={`rounded-full px-3 py-1 text-xs font-bold ${online ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
-            {online ? "● متصل" : "● بدون اتصال — وضع الطابور"}
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/pos/close" className="btn-soft !py-1.5 !text-[11px]">ختام الجلسة</Link>
+            <div className={`rounded-full px-3 py-1 text-xs font-bold ${online ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+              {online ? "● متصل" : "● بدون اتصال — وضع الطابور"}
+            </div>
           </div>
         </div>
 

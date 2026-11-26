@@ -10,6 +10,7 @@ export const CAPABILITIES = [
   { key: "invoices.view", label: "عرض الفواتير", group: "المبيعات والفوترة" },
   { key: "invoices.create", label: "إصدار الفواتير ونقاط البيع", group: "المبيعات والفوترة" },
   { key: "invoices.clearance", label: "تخليص فواتير B2B والإبلاغ عنها", group: "المبيعات والفوترة" },
+  { key: "pos.session.close", label: "إقرار وختام جلسة الكاشير", group: "المبيعات والفوترة" },
   { key: "quotations.view", label: "عرض عروض الأسعار", group: "المبيعات والفوترة" },
   { key: "quotations.manage", label: "إنشاء وتعديل عروض الأسعار", group: "المبيعات والفوترة" },
   { key: "salesOrders.view", label: "عرض أوامر البيع", group: "المبيعات والفوترة" },
@@ -54,19 +55,19 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, CapabilityMap> = {
   ADMIN: fromKeys(ALL_KEYS),
   EXECUTIVE_MANAGER: fromKeys(BUSINESS_KEYS),
   BRANCH_MANAGER: fromKeys([
-    "invoices.view", "invoices.create", "quotations.view", "quotations.manage",
+    "invoices.view", "invoices.create", "pos.session.close", "quotations.view", "quotations.manage",
     "salesOrders.view", "salesOrders.manage", "products.view", "products.manage",
     "inventory.view", "inventory.manage", "customers.view", "customers.manage",
     "accounting.view", "reports.view", "compliance.view", "pump.use",
   ]),
   SALES_MANAGER: fromKeys([
-    "invoices.view", "invoices.create", "quotations.view", "quotations.manage",
+    "invoices.view", "invoices.create", "pos.session.close", "quotations.view", "quotations.manage",
     "salesOrders.view", "salesOrders.manage", "products.view", "products.manage",
     "inventory.view", "inventory.manage", "customers.view", "customers.manage",
     "reports.view", "pump.use",
   ]),
   SALES_SUPERVISOR: fromKeys([
-    "invoices.view", "invoices.create", "quotations.view", "quotations.manage",
+    "invoices.view", "invoices.create", "pos.session.close", "quotations.view", "quotations.manage",
     "salesOrders.view", "salesOrders.manage", "products.view", "inventory.view",
     "customers.view", "customers.manage", "reports.view", "pump.use",
   ]),
@@ -76,7 +77,7 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, CapabilityMap> = {
     "accounting.view", "accounting.manage", "reports.view", "compliance.view",
   ]),
   OPERATIONS_MANAGER: fromKeys([
-    "invoices.view", "invoices.create", "quotations.view", "quotations.manage",
+    "invoices.view", "invoices.create", "pos.session.close", "quotations.view", "quotations.manage",
     "salesOrders.view", "salesOrders.manage", "products.view", "products.manage",
     "inventory.view", "inventory.manage", "customers.view", "customers.manage",
     "accounting.view", "reports.view", "compliance.view", "pump.use",
@@ -112,12 +113,12 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, CapabilityMap> = {
     "customers.view", "customers.manage", "pump.use",
   ]),
   SALESPERSON: fromKeys([
-    "invoices.view", "invoices.create", "quotations.view", "quotations.manage",
+    "invoices.view", "invoices.create", "pos.session.close", "quotations.view", "quotations.manage",
     "salesOrders.view", "salesOrders.manage", "products.view", "inventory.view",
     "customers.view", "customers.manage", "pump.use",
   ]),
   CASHIER: fromKeys([
-    "invoices.view", "invoices.create", "quotations.view", "salesOrders.view",
+    "invoices.view", "invoices.create", "pos.session.close", "quotations.view", "salesOrders.view",
     "products.view", "inventory.view", "customers.view", "customers.manage", "pump.use",
   ]),
   STORE_KEEPER: fromKeys([

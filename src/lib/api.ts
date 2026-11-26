@@ -106,6 +106,18 @@ export function apiError(error: unknown): NextResponse {
         return NextResponse.json({ error: "القيد المحاسبي للسند غير موجود", code: "VOUCHER_JOURNAL_MISSING" }, { status: 409 });
       case "CASH_STATEMENT_INVALID_DATE":
         return NextResponse.json({ error: "نطاق تاريخ الكشف غير صالح", code: "CASH_STATEMENT_INVALID_DATE" }, { status: 422 });
+      case "POS_BRANCH_REQUIRED":
+        return NextResponse.json({ error: "المستخدم غير مرتبط بفرع — لا يمكن فتح جلسة كاشير", code: "POS_BRANCH_REQUIRED" }, { status: 422 });
+      case "POS_SESSION_SECRET_MISSING":
+        return NextResponse.json({ error: "سر بصمة جلسات الكاشير غير مضبوط على الخادم", code: "POS_SESSION_SECRET_MISSING" }, { status: 503 });
+      case "POS_SESSION_PASSWORD_INVALID":
+        return NextResponse.json({ error: "كلمة المرور غير صحيحة — لم تُختَم الجلسة", code: "POS_SESSION_PASSWORD_INVALID" }, { status: 403 });
+      case "POS_SESSION_ALREADY_CLOSED":
+        return NextResponse.json({ error: "هذه الجلسة مُختَمة بالفعل", code: "POS_SESSION_ALREADY_CLOSED" }, { status: 409 });
+      case "POS_SESSION_NOT_FOUND":
+        return NextResponse.json({ error: "جلسة الكاشير غير موجودة", code: "POS_SESSION_NOT_FOUND" }, { status: 404 });
+      case "POS_SESSION_FORBIDDEN":
+        return NextResponse.json({ error: "هذه الجلسة تعود لمستخدم أو فرع آخر", code: "POS_SESSION_FORBIDDEN" }, { status: 403 });
       case "المستخدم غير مرتبط بفرع":
         return NextResponse.json({ error: "المستخدم غير مرتبط بفرع" }, { status: 422 });
       case "لا توجد فترة مالية تغطي هذا النطاق":
