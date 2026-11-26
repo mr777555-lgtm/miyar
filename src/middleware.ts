@@ -11,7 +11,9 @@ import {
 } from "@/lib/security/edge";
 
 /* صفحات تتطلب جلسة (نفس سلوك next-auth/middleware السابق + مركز الأمان) */
-const PROTECTED = [/^\/(dashboard|pos|products|inventory|customers|invoices|accounting|reports|settings|security|pump-sizing|compliance|quotations|sales-orders)(\/|$)/];
+const PROTECTED = [/^\/(dashboard|pos|products|inventory|customers|invoices|accounting|reports|settings|security|pump-sizing|compliance|quotations|sales-orders)(\/|$)/,
+  // الأداة المدمجة محمية بنفس جلسة مِعْيار — لا تُكشف عبر المنفذ 3000 دون تسجيل دخول
+  /^\/(pump|static|_stcore)(\/|$)/];
 const INGEST_PATH = "/api/security/ingest";
 
 type FirewallEvent = {

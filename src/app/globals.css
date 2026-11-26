@@ -20,11 +20,11 @@ html {
 body {
   font-family: "IBM Plex Sans Arabic", Cairo, system-ui, sans-serif;
   @apply text-ink-900 antialiased;
-  background-color: #f3efe5;
+  background-color: rgb(var(--c-paper-100, 248 244 234));
   background-image:
-    linear-gradient(to right, rgba(15, 27, 38, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(15, 27, 38, 0.035) 1px, transparent 1px),
-    radial-gradient(ellipse at 85% -10%, rgba(200, 153, 55, 0.10), transparent 45%);
+    linear-gradient(to right, rgb(var(--c-ink-900, 15 27 38) / 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--c-ink-900, 15 27 38) / 0.035) 1px, transparent 1px),
+    radial-gradient(ellipse at 85% -10%, rgb(var(--c-brass-400, 200 153 55) / 0.10), transparent 45%);
   background-size: 26px 26px, 26px 26px, 100% 100%;
 }
 
@@ -37,7 +37,7 @@ body {
   height: 9px;
 }
 ::-webkit-scrollbar-track {
-  background: #e9e3d5;
+  background: rgb(var(--c-paper-200, 241 233 215));
 }
 ::-webkit-scrollbar-thumb {
   @apply rounded-full bg-ink-300;
@@ -58,7 +58,7 @@ body {
     right: -1px;
     width: 30px;
     height: 2px;
-    background: #c89937;
+    background: rgb(var(--c-brass-400, 200 153 55));
   }
 
   .btn {
@@ -87,7 +87,7 @@ body {
     right: 0;
     width: 64px;
     height: 2px;
-    background: #c89937;
+    background: rgb(var(--c-brass-400, 200 153 55));
   }
 
   /* تسميات تقنية صغيرة */

@@ -78,11 +78,13 @@ export function SidebarNav({
   role,
   isPlatformAdmin = false,
   capabilities,
+  brand,
 }: {
   name: string;
   role: string;
   isPlatformAdmin?: boolean;
   capabilities?: CapabilityMap;
+  brand?: { appName: string; tagline: string; logoText: string; logoUrl: string };
 }) {
   const pathname = usePathname();
 
@@ -90,14 +92,21 @@ export function SidebarNav({
     <aside className="no-print flex w-64 shrink-0 flex-col border-l border-ink-900/20 bg-ink-950 text-paper-100">
       <div className="px-5 pb-5 pt-5">
         <div className="mb-4 flex items-center justify-between border-b border-ink-800 pb-3">
-          <span className="font-mono text-[9px] tracking-widest text-ink-400">SYS / MI'YAR</span>
+          <span className="font-mono text-[9px] tracking-widest text-ink-400">SYS / CONTROL</span>
           <span className="h-1.5 w-1.5 bg-brass-400 shadow-[0_0_8px_#c89937]" />
         </div>
         <div className="flex items-center gap-3">
-          <div className="grid h-11 w-11 shrink-0 place-items-center border border-brass-400 font-display text-lg font-extrabold text-brass-300">م</div>
-          <div>
-            <h2 className="font-display text-xl font-extrabold tracking-tight text-paper-50">مِعْيار</h2>
-            <p className="micro !text-ink-400">المعيار السعودي للفوترة</p>
+          {brand?.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={brand.logoUrl} alt="" className="h-11 w-11 shrink-0 border border-brass-400 object-contain" />
+          ) : (
+            <div className="grid h-11 w-11 shrink-0 place-items-center border border-brass-400 font-display text-lg font-extrabold text-brass-300">
+              {brand?.logoText ?? "م"}
+            </div>
+          )}
+          <div className="min-w-0">
+            <h2 className="truncate font-display text-xl font-extrabold tracking-tight text-paper-50">{brand?.appName ?? "مِعْيار"}</h2>
+            <p className="micro !text-ink-400">{brand?.tagline ?? "المعيار السعودي للفوترة"}</p>
           </div>
         </div>
         <div className="mt-4 border border-ink-800 bg-ink-900/70 p-3">
@@ -173,7 +182,7 @@ export function SidebarNav({
       <div className="border-t border-ink-800 px-5 py-4 text-center font-mono text-[9px] leading-relaxed text-ink-500">
         MIT · OPEN SOURCE
         <br />
-        ZATCA READY · v1.0
+        جاهزية للاختبار — غير معتمد رسمياً
       </div>
     </aside>
   );

@@ -16,4 +16,5 @@ prisma/*.db
 runtime/
 pump-sizing/.venv/
 pump-sizing/__pycache__/
+pump-sizing/.runtime/
 *.pyc

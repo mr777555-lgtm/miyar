@@ -12,6 +12,9 @@
 from __future__ import annotations
 
 import io
+import json
+import os
+from datetime import datetime, timezone
 from typing import Any
 
 import pandas as pd
@@ -206,7 +209,36 @@ DESIGN_ASSUMPTION_NOTICES: list[str] = [
 ]
 
 
+_RUNS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".runtime", "runs.jsonl")
+
+
+def record_run(result: SizingResult) -> None:
+    """سجّل كل تقرير مُنشأ ليظهر في لوحة مِعْيار الموحّدة (محلياً، بلا خدمة خارجية)."""
+    try:
+        quote_no = str(getattr(result, "quote_no", "") or "")
+        if st.session_state.get("_last_recorded_quote") == quote_no:
+            return  # إعادة تشغيل Streamlit لا تُعدّ حساباً جديداً
+        st.session_state["_last_recorded_quote"] = quote_no
+        row = {
+            "section": str(getattr(result, "kind", "") or ""),
+            "quoteNo": quote_no,
+            "tenantId": str(st.query_params.get("tenant", "") or "")[:80],
+            "client": str(st.session_state.get("client", "") or "")[:120],
+            "kpis": [
+                {"label": str(label)[:80], "value": str(value)[:80]}
+                for label, value in (getattr(result, "kpis", None) or [])[:5]
+            ],
+            "at": datetime.now(timezone.utc).isoformat(),
+        }
+        os.makedirs(os.path.dirname(_RUNS_FILE), exist_ok=True)
+        with open(_RUNS_FILE, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except Exception:  # noqa: BLE001 — التسجيل لا يجب أن يكسر الحساب
+        pass
+
+
 def show_report(result: SizingResult, svg: str = "") -> None:
+    record_run(result)
     st.success("✅ تم تحليل المنظومة وإنشاء التقرير الفني.")
     if result.kpis:
         cols = st.columns(min(len(result.kpis), 5))

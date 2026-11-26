@@ -76,7 +76,7 @@ export default function CompliancePage() {
               <div className="flex gap-2 text-xs">
                 {failed > 0 && <span className="rounded-full bg-red-50 px-2 py-1 text-red-700">{failed} مشكلة</span>}
                 {warned > 0 && <span className="rounded-full bg-amber-50 px-2 py-1 text-amber-700">{warned} تنبيه</span>}
-                {failed === 0 && warned === 0 && <span className="rounded-full bg-emerald-50 px-2 py-1 text-emerald-700">كل شيء جاهز</span>}
+                {failed === 0 && warned === 0 && <span className="rounded-full bg-emerald-50 px-2 py-1 text-emerald-700">الاختبارات المحلية نجحت — جاهزية للاختبار فقط</span>}
               </div>
             </div>
             <div className="mt-4 grid gap-3 md:grid-cols-2">

@@ -8,7 +8,7 @@ export default async function PumpSizingPage({
 }: {
   searchParams: Promise<{ section?: string }>;
 }) {
-  await requireAuth();
+  const user = await requireAuth(undefined, { capability: "pump.use" });
   const { section } = await searchParams;
-  return <PumpSizingPanel section={section} />;
+  return <PumpSizingPanel section={section} tenantId={user.activeTenantId ?? user.tenantId} />;
 }

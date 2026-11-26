@@ -318,7 +318,7 @@ function A4Sheet({ data }: { data: DocumentSheetData }) {
             <span className="grid h-8 w-8 place-items-center border border-brass-400 font-display text-sm font-extrabold text-brass-300">م</span>
             <div>
               <p className="font-display text-sm font-extrabold tracking-wide">مِعْيار</p>
-              <p className="micro !text-ink-400">ZATCA · COMPLIANT DOCUMENT</p>
+              <p className="micro !text-ink-400">ZATCA · جاهزية للاختبار — غير معتمد رسمياً</p>
             </div>
           </div>
           <div className="text-left">
@@ -432,7 +432,7 @@ function ThermalSheet({ data }: { data: DocumentSheetData }) {
       <div className="my-2 border-t border-dashed border-black" />
       <div className="flex flex-col items-center gap-1">
         {data.qrDataUrl && <img src={data.qrDataUrl} alt="QR Code" className="h-24 w-24" />}
-        <p className="text-center text-[8px] font-bold">{data.qrDataUrl ? "فاتورة إلكترونية متوافقة مع ZATCA" : data.kindLabel}</p>
+        <p className="text-center text-[8px] font-bold">{data.qrDataUrl ? "فاتورة إلكترونية — جاهزية للاختبار" : data.kindLabel}</p>
         {data.signatureLabels && (
           <div className="mt-2 grid w-full grid-cols-2 gap-4 text-center text-[8px]">
             <span>{data.signatureLabels[0]}</span><span>{data.signatureLabels[1]}</span>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ThemeSettings } from "@/components/settings/ThemeSettings";
 
 type Branch = { id: string; name: string; code: string; deviceName: string | null };
 type Company = {
@@ -64,6 +65,8 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">الإعدادات و ZATCA</h1>
+
+      <ThemeSettings />
 
       <section className="card">
         <div className="flex items-center justify-between gap-3">

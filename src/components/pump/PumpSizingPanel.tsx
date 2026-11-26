@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PumpEmbed } from "@/components/pump/PumpEmbed";
 import { PageHeading } from "@/components/ui/Primitives";
 import { cn } from "@/lib/utils";
 
@@ -25,12 +26,12 @@ const SECTIONS = [
 
 type SectionKind = (typeof SECTIONS)[number]["kind"];
 
-export function PumpSizingPanel({ section }: { section?: string }) {
+export function PumpSizingPanel({ section, tenantId }: { section?: string; tenantId?: string }) {
   const url = process.env.NEXT_PUBLIC_PUMP_SIZING_URL ?? DEFAULT_URL;
   const validKinds = new Set<string>(SECTIONS.map((item) => item.kind));
   const activeKind: SectionKind =
     section && validKinds.has(section) ? (section as SectionKind) : "submersible";
-  const iframeSrc = `${url}${url.includes("?") ? "&" : "?"}section=${activeKind}`;
+  const iframeSrc = `${url}${url.includes("?") ? "&" : "?"}section=${activeKind}${tenantId ? `&tenant=${encodeURIComponent(tenantId)}` : ""}`;
 
   return (
     <div className="space-y-6">
@@ -69,23 +70,7 @@ export function PumpSizingPanel({ section }: { section?: string }) {
         </div>
       </nav>
 
-      <div className="card overflow-hidden p-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-900/10 bg-ink-950 px-5 py-3 text-paper-50">
-          <div className="flex items-center gap-3">
-            <span className="h-2 w-2 bg-brass-400 shadow-[0_0_8px_#c89937]" />
-            <span className="font-mono text-[10px] tracking-widest text-brass-300">ENGINEERING DESK</span>
-            <span className="font-mono text-[10px] text-ink-400">{iframeSrc}</span>
-          </div>
-          <span className="micro !text-ink-400">STREAMLIT / LOCAL SERVICE</span>
-        </div>
-
-        <iframe
-          src={iframeSrc}
-          title="أداة مكتب التصميم الهندسي"
-          className="h-[calc(100vh-320px)] min-h-[620px] w-full border-0 bg-paper-50"
-          loading="eager"
-        />
-      </div>
+      <PumpEmbed src={iframeSrc} />
 
       <div className="border border-ink-900/10 bg-paper-50 p-4 text-xs leading-relaxed text-ink-500">
         <p className="eyebrow mb-2">تشغيل الخدمة</p>
