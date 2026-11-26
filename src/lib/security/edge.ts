@@ -200,6 +200,8 @@ export function applySecurityHeaders(
       "font-src 'self' data: https://fonts.gstatic.com",
       "img-src 'self' data: blob: https:",
       "connect-src 'self'",
+      "worker-src 'self'",
+      "manifest-src 'self'",
       // أداة المقاسات تُعرض من نفس الأصل عبر /pump/ (بروكسي محلي)
       "frame-src 'self'",
       allowFraming ? "frame-ancestors 'self'" : "frame-ancestors 'none'",

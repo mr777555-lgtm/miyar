@@ -3,6 +3,23 @@
 import Link from "next/link";
 import QRCode from "qrcode";
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  enqueueSale,
+  InvoicePostError,
+  listQueue,
+  newQueuedSale,
+  postInvoice,
+  remainingLabel,
+  retryFailedSales,
+  syncOfflineQueue,
+  QUEUE_CHANGED_EVENT,
+  QUEUE_SYNC_STARTED_EVENT,
+  QUEUE_SYNCED_EVENT,
+  type InvoicePayload,
+  type InvoiceResult,
+  type QueuedSale,
+  type QueueSyncResult,
+} from "@/lib/pos/offline-queue";
 import { formatCurrency } from "@/lib/utils";
 
 type Product = {
@@ -14,141 +31,6 @@ type Product = {
 };
 
 type CartItem = { product: Product; quantity: number };
-type InvoicePayload = {
-  type: "SIMPLIFIED";
-  paymentMethod: string;
-  pricesIncludeVat: boolean;
-  lines: Array<{
-    productId: string;
-    name: string;
-    code: string | null;
-    quantity: number;
-    unitPrice: number;
-    taxRate: number;
-  }>;
-};
-type InvoiceResult = {
-  invoiceId: string;
-  invoiceNumber: string;
-  qrBase64: string;
-  invoiceHash: string;
-  totalIncludingVat?: number;
-};
-type QueueStatus = "pending" | "syncing" | "failed";
-type QueuedSale = {
-  key: string;
-  payload: InvoicePayload;
-  createdAt: string;
-  label: string;
-  total: number;
-  status: QueueStatus;
-  attempts: number;
-  lastError?: string;
-  /** حد الإبلاغ خلال 24 ساعة للفواتير المبسطة (ZATCA Detailed Guideline) */
-  dueAt: string;
-};
-
-const DB_NAME = "miyar-pos";
-const STORE = "offline-sales";
-const REPORT_WINDOW_MS = 24 * 60 * 60 * 1000;
-
-/** خطأ من الخادم (4xx/5xx) — يُختلف عن انقطاع الشبكة: لا يُخزَّن كبيع غير متصل. */
-class InvoicePostError extends Error {
-  constructor(message: string, readonly httpStatus?: number) {
-    super(message);
-  }
-}
-
-function newQueuedSale(key: string, payload: InvoicePayload, label: string, total: number): QueuedSale {
-  const createdAt = new Date().toISOString();
-  return {
-    key, payload, label, total, createdAt,
-    status: "pending",
-    attempts: 0,
-    dueAt: new Date(Date.now() + REPORT_WINDOW_MS).toISOString(),
-  };
-}
-
-function remainingLabel(dueAt: string): string {
-  const ms = new Date(dueAt).getTime() - Date.now();
-  if (ms <= 0) return "تجاوز مهلة 24 ساعة — أرسل الآن";
-  const hours = Math.floor(ms / 3_600_000);
-  const minutes = Math.floor((ms % 3_600_000) / 60_000);
-  return hours > 0 ? `متبقٍ ${hours} س ${minutes} د` : `متبقٍ ${minutes} د`;
-}
-
-// ---------- طابور محلي (IndexedDB) ----------
-function openDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 2);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(STORE)) {
-        db.createObjectStore(STORE, { keyPath: "key" });
-      }
-      // ترقية سجلات الإصدار 1: حالة/محاولات/موعد 24 ساعة للقديمة
-      const upgradeTx = req.transaction;
-      if (upgradeTx) {
-        const store = upgradeTx.objectStore(STORE);
-        const old = store.getAll();
-        old.onsuccess = () => {
-          for (const row of (old.result ?? []) as Array<Partial<QueuedSale> & { key: string; createdAt: string }>) {
-            if (row.status) continue;
-            store.put({
-              ...row,
-              status: "pending",
-              attempts: 0,
-              dueAt: new Date(new Date(row.createdAt).getTime() + REPORT_WINDOW_MS).toISOString(),
-            } as QueuedSale);
-          }
-        };
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function dbAll(): Promise<QueuedSale[]> {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const req = db.transaction(STORE, "readonly").objectStore(STORE).getAll();
-    req.onsuccess = () => resolve((req.result ?? []) as QueuedSale[]);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function dbPut(sale: QueuedSale): Promise<void> {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const req = db.transaction(STORE, "readwrite").objectStore(STORE).put(sale);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function dbDelete(key: string): Promise<void> {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const req = db.transaction(STORE, "readwrite").objectStore(STORE).delete(key);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function postInvoice(payload: InvoicePayload, key: string): Promise<InvoiceResult> {
-  const res = await fetch("/api/invoices", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ...payload, idempotencyKey: key }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new InvoicePostError(data.error ?? `طلب غير ناجح (${res.status})`, res.status);
-  }
-  return data as InvoiceResult;
-}
-
 export default function POSPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [query, setQuery] = useState("");
@@ -164,14 +46,12 @@ export default function POSPage() {
   const [flushing, setFlushing] = useState(false);
   const [readiness, setReadiness] = useState<{ fail: number; warn: number } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const flushingRef = useRef(false);
-  const queueRef = useRef<QueuedSale[]>([]);
 
-  useEffect(() => { queueRef.current = queue; }, [queue]);
+  function refreshQueue() { listQueue().then(setQueue).catch(() => {}); }
 
   useEffect(() => {
     setOnline(navigator.onLine);
-    dbAll().then(setQueue).catch(() => {});
+    refreshQueue();
     fetch("/api/products")
       .then((r) => r.json())
       .then((d) => setProducts(d.products ?? []))
@@ -184,47 +64,23 @@ export default function POSPage() {
       }))
       .catch(() => {});
 
-    async function sync() {
-      if (flushingRef.current || !navigator.onLine) return;
-      // الفواتير المرفوضة من الخادم لا تُعاد محاولتها تلقائياً؛ يحتاج المحاسب مراجعتها
-      const items = [...queueRef.current]
-        .filter((item) => item.status !== "failed" && item.status !== "syncing")
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-      if (!items.length) return;
-      flushingRef.current = true;
-      setFlushing(true);
-      let synced = 0;
-      let last: InvoiceResult | null = null;
-      for (const item of items) {
-        const inFlight: QueuedSale = { ...item, status: "syncing", attempts: item.attempts + 1 };
-        await dbPut(inFlight);
-        setQueue(await dbAll());
-        try {
-          last = await postInvoice(item.payload, item.key);
-          await dbDelete(item.key);
-          synced += 1;
-        } catch (e) {
-          // فشل الشبكة يبقى pending لإعادة المحاولة؛ رفض HTTP يُوسَم failed للمراجعة
-          const failed: QueuedSale = {
-            ...inFlight,
-            status: e instanceof InvoicePostError ? "failed" : "pending",
-            lastError: e instanceof Error ? e.message : String(e),
-          };
-          await dbPut(failed);
-          setQueue(await dbAll());
-          break; // الحفاظ على الترتيب: لا نتخطى فاتورة فاشلة
-        }
-      }
-      setQueue(await dbAll());
-      if (synced > 0) {
-        setNotice(`تمت مزامنة ${synced} فاتورة بنجاح ✅`);
-        if (last) await showResult(last);
-      }
-      flushingRef.current = false;
+    // المزامنة نفسها تتم في وحدة مشتركة تخدم صفحة POS والعامل الخدمي معاً.
+    function onSyncStarted() { setFlushing(true); }
+    function onQueueChanged() { refreshQueue(); }
+    function onSynced(e: Event) {
       setFlushing(false);
+      refreshQueue();
+      const detail = (e as CustomEvent<QueueSyncResult>).detail;
+      if (detail?.synced > 0) {
+        setNotice(`تمت مزامنة ${detail.synced} فاتورة بنجاح ✅`);
+        if (detail.last) void showResult(detail.last);
+      }
     }
+    window.addEventListener(QUEUE_SYNC_STARTED_EVENT, onSyncStarted);
+    window.addEventListener(QUEUE_CHANGED_EVENT, onQueueChanged);
+    window.addEventListener(QUEUE_SYNCED_EVENT, onSynced);
 
-    function onOnline() { setOnline(true); void sync(); }
+    function onOnline() { setOnline(true); }
     function onOffline() { setOnline(false); }
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
@@ -238,6 +94,9 @@ export default function POSPage() {
     window.addEventListener("keydown", onKey);
 
     return () => {
+      window.removeEventListener(QUEUE_SYNC_STARTED_EVENT, onSyncStarted);
+      window.removeEventListener(QUEUE_CHANGED_EVENT, onQueueChanged);
+      window.removeEventListener(QUEUE_SYNCED_EVENT, onSynced);
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
       window.removeEventListener("keydown", onKey);
@@ -322,8 +181,8 @@ export default function POSPage() {
         return;
       }
       try {
-        await dbPut(newQueuedSale(key, payload, `${cart.length} أصناف · ${formatCurrency(total)}`, total));
-        setQueue(await dbAll());
+        await enqueueSale(newQueuedSale(key, payload, `${cart.length} أصناف · ${formatCurrency(total)}`, total));
+        refreshQueue();
         setNotice("انقطع الاتصال — حُفظت العملية في الطابور وستُرسل تلقائيًا عند عودة الشبكة");
         setCart([]);
       } catch {
@@ -334,19 +193,11 @@ export default function POSPage() {
     }
   }
 
-  async function syncNow() {
-    window.dispatchEvent(new Event("online"));
-  }
+  function syncNow() { void syncOfflineQueue(); }
 
   async function retryFailed() {
-    const retried = await Promise.all(queueRef.current.map(async (sale) => {
-      if (sale.status !== "failed") return sale;
-      const next: QueuedSale = { ...sale, status: "pending", lastError: undefined };
-      await dbPut(next);
-      return next;
-    }));
-    setQueue(retried);
-    window.dispatchEvent(new Event("online"));
+    setQueue(await retryFailedSales());
+    void syncOfflineQueue();
   }
 
   return (
