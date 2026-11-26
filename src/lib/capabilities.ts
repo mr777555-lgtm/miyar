@@ -28,6 +28,8 @@ export const CAPABILITIES = [
   { key: "zatca.manage", label: "تسجيل ZATCA وتوليد CSR", group: "الامتثال والنظام" },
   { key: "settings.manage", label: "إعدادات الشركة والفروع", group: "الامتثال والنظام" },
   { key: "pump.use", label: "مكتب التصميم (تنقل فقط)", group: "الامتثال والنظام" },
+  { key: "hr.view", label: "عرض الموارد البشرية", group: "الموارد البشرية" },
+  { key: "hr.manage", label: "إدارة الموظفين والحضور ومسير الرواتب", group: "الموارد البشرية" },
 ] as const;
 
 export type CapabilityKey = (typeof CAPABILITIES)[number]["key"];
@@ -47,13 +49,13 @@ function fromKeys(keys: readonly CapabilityKey[]): CapabilityMap {
 }
 
 const BUSINESS_KEYS = ALL_KEYS.filter(
-  (key) => key !== "settings.manage" && key !== "zatca.manage",
+  (key) => key !== "settings.manage" && key !== "zatca.manage" && key !== "hr.view" && key !== "hr.manage",
 );
 
 /** القيم الافتراضية قبل أن يضبط المتحكم المصفوفة بنفسه */
 export const DEFAULT_CAPABILITIES: Record<UserRole, CapabilityMap> = {
   ADMIN: fromKeys(ALL_KEYS),
-  EXECUTIVE_MANAGER: fromKeys(BUSINESS_KEYS),
+  EXECUTIVE_MANAGER: fromKeys([...BUSINESS_KEYS, "hr.view", "hr.manage"]),
   BRANCH_MANAGER: fromKeys([
     "invoices.view", "invoices.create", "pos.session.close", "quotations.view", "quotations.manage",
     "salesOrders.view", "salesOrders.manage", "products.view", "products.manage",
@@ -71,7 +73,7 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, CapabilityMap> = {
     "salesOrders.view", "salesOrders.manage", "products.view", "inventory.view",
     "customers.view", "customers.manage", "reports.view", "pump.use",
   ]),
-  ACCOUNTANT: fromKeys(BUSINESS_KEYS),
+  ACCOUNTANT: fromKeys([...BUSINESS_KEYS, "hr.view"]),
   FINANCE_MANAGER: fromKeys([
     "invoices.view", "quotations.view", "salesOrders.view", "customers.view",
     "accounting.view", "accounting.manage", "reports.view", "compliance.view",
@@ -103,7 +105,7 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, CapabilityMap> = {
     "reports.view", "pump.use",
   ]),
   IT_ADMIN: fromKeys(["products.view", "reports.view", "compliance.view", "pump.use"]),
-  HR_MANAGER: fromKeys(["reports.view", "compliance.view"]),
+  HR_MANAGER: fromKeys(["reports.view", "compliance.view", "hr.view", "hr.manage"]),
   CONSULTANT: fromKeys([
     "quotations.view", "salesOrders.view", "products.view", "reports.view", "pump.use",
   ]),

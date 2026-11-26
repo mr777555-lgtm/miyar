@@ -50,6 +50,52 @@ enum PosSessionStatus {
   CLOSED
 }
 
+// ============================================================
+//  الموارد البشرية
+// ============================================================
+
+enum EmployeeStatus {
+  ACTIVE      // على رأس العمل
+  INACTIVE    // موقوف مؤقتاً
+  TERMINATED  // انتهت خدمته
+}
+
+enum ContractType {
+  INDEFINITE  // عقد غير محدد المدة
+  FIXED_TERM  // عقد محدد المدة
+}
+
+enum ContractStatus {
+  ACTIVE
+  EXPIRED
+  TERMINATED
+}
+
+enum LeaveType {
+  ANNUAL  // إجازة سنوية
+  SICK    // إجازة مرضية
+  UNPAID  // إجازة بدون راتب
+  OTHER
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  LEAVE
+}
+
+enum PayrollRunStatus {
+  DRAFT     // مسير محسوب ولم يُصدَّر
+  EXPORTED  // صُدِّر كملف CSV فقط — لا ينشئ قيداً محاسبياً
+}
+
 enum TenantStatus {
   TRIAL
   ACTIVE
@@ -270,6 +316,12 @@ model Tenant {
   posSessions     PosSession[]
   vouchers        Voucher[]
   documentCounters DocumentCounter[]
+  employees       Employee[]
+  contracts       EmploymentContract[]
+  leaves          LeaveRequest[]
+  attendance      AttendanceRecord[]
+  payrollRuns     PayrollRun[]
+  payrollLines    PayrollLine[]
 }
 
 model Branch {
@@ -303,6 +355,7 @@ model Branch {
   quotations     Quotation[]
   salesOrders    SalesOrder[]
   vouchers       Voucher[]            @relation("VoucherBranch")
+  employees      Employee[]
 
   @@unique([tenantId, code])
 }
@@ -338,6 +391,7 @@ model User {
   posSessions    PosSession[]        @relation("PosSessionCashier")
   posSessionsClosed PosSession[]     @relation("PosSessionCloser")
   vouchers       Voucher[]
+  payrollRuns    PayrollRun[]
 
   @@index([tenantId, role])
 }
@@ -641,6 +695,141 @@ model Customer {
 
   @@unique([tenantId, vatNumber])
   @@index([tenantId, phone])
+}
+
+// ============================================================
+//  الموارد البشرية — سجل الموظفين والعقود والإجازات والحضور والمسير
+//  المبالغ كلها بالهللات (cents)؛ التصدير فقط بلا قيد محاسبي تلقائي.
+// ============================================================
+
+model Employee {
+  id             String        @id @default(uuid()) @db.Uuid
+  tenantId       String        @db.Uuid
+  branchId       String?       @db.Uuid
+  employeeNumber String        @db.VarChar(40)
+  nameAr         String        @db.VarChar(160)
+  name           String?       @db.VarChar(160)
+  nationalId     String?       @db.VarChar(20)
+  jobTitle       String        @db.VarChar(120)
+  department     String?       @db.VarChar(120)
+  phone          String?       @db.VarChar(40)
+  email          String?       @db.VarChar(160)
+  hireDate       DateTime      @db.Date
+  status         EmployeeStatus @default(ACTIVE)
+  salaryCents    Int
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  tenant         Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch         Branch?       @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  contracts      EmploymentContract[]
+  leaves         LeaveRequest[]
+  attendance     AttendanceRecord[]
+  payrollLines   PayrollLine[]
+
+  @@unique([tenantId, employeeNumber])
+  @@index([tenantId, status])
+  @@index([tenantId, branchId])
+}
+
+model EmploymentContract {
+  id           String         @id @default(uuid()) @db.Uuid
+  tenantId     String         @db.Uuid
+  employeeId   String         @db.Uuid
+  contractType ContractType   @default(INDEFINITE)
+  position     String         @db.VarChar(120)
+  startDate    DateTime       @db.Date
+  endDate      DateTime?      @db.Date
+  salaryCents  Int
+  status       ContractStatus @default(ACTIVE)
+  notes        String?        @db.Text
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee     Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, employeeId])
+  @@index([tenantId, status])
+}
+
+model LeaveRequest {
+  id        String      @id @default(uuid()) @db.Uuid
+  tenantId  String      @db.Uuid
+  employeeId String     @db.Uuid
+  type      LeaveType   @default(ANNUAL)
+  startDate DateTime    @db.Date
+  endDate   DateTime    @db.Date
+  days      Int
+  reason    String?     @db.Text
+  status    LeaveStatus @default(PENDING)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  tenant    Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee  Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status])
+  @@index([tenantId, employeeId, startDate])
+}
+
+model AttendanceRecord {
+  id         String           @id @default(uuid()) @db.Uuid
+  tenantId   String           @db.Uuid
+  employeeId String           @db.Uuid
+  date       DateTime         @db.Date
+  status     AttendanceStatus @default(PRESENT)
+  minutes    Int              @default(0)
+  notes      String?          @db.Text
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  tenant     Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee   Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, employeeId, date])
+  @@index([tenantId, date])
+}
+
+model PayrollRun {
+  id          String           @id @default(uuid()) @db.Uuid
+  tenantId    String           @db.Uuid
+  month       String           @db.VarChar(7)   // YYYY-MM
+  status      PayrollRunStatus @default(DRAFT)
+  exportedAt  DateTime?
+  createdById String?          @db.Uuid
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdBy   User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  lines       PayrollLine[]
+
+  @@unique([tenantId, month])
+}
+
+model PayrollLine {
+  id              String @id @default(uuid()) @db.Uuid
+  tenantId        String @db.Uuid
+  runId           String @db.Uuid
+  employeeId      String @db.Uuid
+  baseCents       Int
+  allowancesCents Int    @default(0)
+  deductionsCents Int    @default(0)
+  netCents        Int
+  presentDays     Int    @default(0)
+  absentDays      Int    @default(0)
+  leaveDays       Int    @default(0)
+  note            String? @db.Text
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run             PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  employee        Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, employeeId])
+  @@index([tenantId, runId])
 }
 
 // ============================================================

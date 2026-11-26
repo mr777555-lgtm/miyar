@@ -55,6 +55,16 @@ const groups: Array<{ label: string; links: NavLink[] }> = [
     ],
   },
   {
+    label: "الموارد البشرية",
+    links: [
+      { href: "/hr", label: "الموظفون", icon: "M16 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M9.5 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM17 11l2 2 3-3", capability: "hr.view" },
+      { href: "/hr/contracts", label: "العقود", icon: "M7 3h10v18l-5-3-5 3zM10 8h4M10 12h4", capability: "hr.view" },
+      { href: "/hr/leaves", label: "الإجازات", icon: "M5 4h14v16H5zM9 4v16M13 9h3M13 13h3", capability: "hr.view" },
+      { href: "/hr/attendance", label: "الحضور والانصراف", icon: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2", capability: "hr.view" },
+      { href: "/hr/payroll", label: "مسير الرواتب", icon: "M4 5h16v14H4zM8 9h8M8 13h5M8 16h3", capability: "hr.view" },
+    ],
+  },
+  {
     label: "النظام",
     links: [
       { href: "/companies", label: "الشركات والتسجيل", icon: "M4 21V7l8-4 8 4v14M9 21v-6h6v6M8 10h2M14 10h2M8 13h2M14 13h2", ownerOnly: true },

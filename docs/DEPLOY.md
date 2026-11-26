@@ -93,7 +93,7 @@ DIRECT_URL="postgresql://zatca:كلمة-المرور@127.0.0.1:5432/zatca_pos?sc
 ```bash
 cp .env.example .env      # ثم عدّل القيم المطلوبة أعلاه
 npm install
-npx prisma migrate deploy  # الهجرات الـ14 موجودة بالفعل في prisma/migrations
+npx prisma migrate deploy  # الهجرات الـ15 موجودة بالفعل في prisma/migrations
 npm run db:seed           # يستخدم SEED_ADMIN_PASSWORD من .env
 npm run dev
 ```

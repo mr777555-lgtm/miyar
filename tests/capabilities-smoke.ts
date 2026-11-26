@@ -53,6 +53,15 @@ async function main() {
   assert.equal(DEFAULT_CAPABILITIES.AUDITOR["accounting.view"], true);
   assert.equal(DEFAULT_CAPABILITIES.AUDITOR["accounting.manage"], false);
   assert.equal(DEFAULT_CAPABILITIES.ENGINEER["pump.use"], true);
+
+  // الموارد البشرية: مديرها وحده يملك الإدارة، والمحاسب يرى المسير دون تعديله
+  assert.equal(DEFAULT_CAPABILITIES.HR_MANAGER["hr.view"], true);
+  assert.equal(DEFAULT_CAPABILITIES.HR_MANAGER["hr.manage"], true);
+  assert.equal(DEFAULT_CAPABILITIES.EXECUTIVE_MANAGER["hr.manage"], true);
+  assert.equal(DEFAULT_CAPABILITIES.ACCOUNTANT["hr.view"], true);
+  assert.equal(DEFAULT_CAPABILITIES.ACCOUNTANT["hr.manage"], false);
+  assert.equal(DEFAULT_CAPABILITIES.CASHIER["hr.view"], false);
+  assert.equal(DEFAULT_CAPABILITIES.AUDITOR["hr.manage"], false);
   assert.ok(ROLE_LEVEL.ADMIN > ROLE_LEVEL.EXECUTIVE_MANAGER);
   assert.ok(ROLE_LEVEL.EXECUTIVE_MANAGER > ROLE_LEVEL.SALESPERSON);
 

@@ -11,8 +11,8 @@
 ## مصفوفة الصلاحيات القابلة للتخصيص
 
 - تُخزَّن المصفوفة في جدول `RoleCapability` لكل زوج `(tenantId, role)`، ويديرها **المتحكم وحده** من `/permissions` عبر `GET/PUT/DELETE /api/permissions`.
-- عدد المفاتيح 21 صلاحية، معرَّفة في `src/lib/capabilities.ts`: الفوترة، التخليص، عروض الأسعار، أوامر البيع، المنتجات، المخزون، العملاء، المحاسبة، التقارير، الامتثال، إعدادات الشركة، ومكتب التصميم.
-- القيم الافتراضية قبل أول ضبط: `ADMIN` كل المفاتيح؛ `EXECUTIVE_MANAGER` و`ACCOUNTANT` كلها عدا `settings.manage` و`zatca.manage`؛ `CASHIER` المبيعات ونقاط البيع والمنتجات والمخزون والعملاء ومكتب التصميم فقط.
+- عدد المفاتيح 23 صلاحية، معرَّفة في `src/lib/capabilities.ts`: الفوترة، التخليص، عروض الأسعار، أوامر البيع، المنتجات، المخزون، العملاء، المحاسبة، التقارير، الامتثال، إعدادات الشركة، مكتب التصميم، و`hr.view`/`hr.manage` للموارد البشرية.
+- القيم الافتراضية قبل أول ضبط: `ADMIN` كل المفاتيح؛ `EXECUTIVE_MANAGER` كلها عدا `settings.manage` و`zatca.manage`؛ `ACCOUNTANT` مثلها لكن بدون `hr.manage`؛ `HR_MANAGER` يملك `hr.view` و`hr.manage` مع التقارير والامتثال؛ `CASHIER` المبيعات ونقاط البيع والمنتجات والمخزون والعملاء ومكتب التصميم فقط.
 - الأسماء المعتمدة 25 دوراً مصدرها `src/lib/roles.ts` (عربي في الواجهة، إنجليزي في DB): `ADMIN`, `EXECUTIVE_MANAGER`, `BRANCH_MANAGER`, `SALES_MANAGER`, `SALES_SUPERVISOR`, `ACCOUNTANT`, `FINANCE_MANAGER`, `OPERATIONS_MANAGER`, `PURCHASING_MANAGER`, `WAREHOUSE_MANAGER`, `QUALITY_MANAGER`, `AUDITOR`, `ENGINEER`, `IT_ADMIN`, `HR_MANAGER`, `CONSULTANT`, `SALES_REP`, `SALESPERSON`, `CASHIER`, `STORE_KEEPER`, `CUSTOMER_SERVICE`, `RECEPTIONIST`, `DELIVERY_PERSON`, `TECHNICIAN`, `INTERN`.
 - الأدوار الجديدة تُطبَّق بالقيم الافتراضية مباشرة؛ لا تُنشأ حسابات تجريبية لها تلقائياً. المتحكم ينشئ المستخدمين من `/users` ويضبط المصفوفة لكل دور من `/permissions`. لا دور جديد يملك `zatca.manage` أو `settings.manage` أو `invoices.clearance` افتراضياً عدا `ADMIN`/`ACCOUNTANT` حسب القائمة أعلاه.
 - `requireAuth(..., { capability })` يفحص المصفوفة في **كل طلب API**. الرفض يُعيد `CAPABILITY_DENIED` مع HTTP 403 ويُسجَّل حدث أمني في سجل التدقيق. إخفاء روابط القائمة الجانبية مريح للاستخدام فقط، وليس وسيلة حماية.
@@ -21,6 +21,12 @@
 - `pump.use` تتحكم في ظهور رابط مكتب التصميم فقط؛ أداة Streamlit تطبيق منفصل، لذلك لا تُعدّ هذه الصلاحية رقابة مالية.
 - سندات القبض والصرف لا تضيف مفاتيح جديدة: العرض عبر `accounting.view`، والإنشاء والإلغاء عبر `accounting.manage`، وكلاهما يُفحص في API قبل أي تعديل.
 - كشف الصندوق/البنك وسياق الفروع والمستخدمين يعتمدان على `accounting.view` فقط؛ لا يمنحان قدرة على إنشاء السندات أو تعديلها.
+
+## وحدة الموارد البشرية
+- الصفحات تحت `/hr`: سجل الموظفين، العقود، الإجازات، الحضور والانصراف، ومسير الرواتب. العرض يحتاج `hr.view`، وكل تعديل أو حساب أو تصدير يحتاج `hr.manage`؛ كلا الفحصين في API قبل أي عملية.
+- جميع السجلات مقيدة بالشركة النشطة؛ الموظف لا يُحذف بل يُوقَف (`INACTIVE`) حتى تبقى بيانات الحضور والمسير.
+- يوم الإجازة يُحتسب بأيام العمل (الأحد–الخميس) في السيرفر؛ الإجازة المعتمدة فقط تدخل المسير. الراتب يُقسَّم على أيام عمل الشهر، والبدلات والخصومات تُضاف قبل التصدير.
+- تصدير المسير ملف CSV بترميز UTF-8/BOM **فقط**؛ لا يُنشئ قيداً محاسبياً تلقائياً، واعتماد الصرف يبقى بقرار المحاسب. المسير المُصدَّر لا يُعاد حسابه.
 
 ## الحالة الافتراضية (بلا مفاتيح)
 - `PAYMENT_GATEWAY="mock"`: بوابة محلية لاختبار دورة التفعيل بالكامل.
@@ -45,7 +51,7 @@
 - `prisma/schema.prisma` — `Subscription`, `PaymentOrder`, `RoleCapability`, `User.isPlatformAdmin`.
 - `prisma/migrations/20261122120000_add_role_capabilities/migration.sql` — جدول المصفوفة.
 - `src/lib/subscriptions.ts` — فحص صلاحية الاشتراك.
-- `src/lib/capabilities.ts` — المفاتيح العشرون، الافتراضات، والتطبيع مع سياسة fail-closed.
+- `src/lib/capabilities.ts` — المفاتيح الثلاثة والعشرون، الافتراضات، والتطبيع مع سياسة fail-closed.
 - `src/lib/rbac.ts` — منع الشركات غير المفعّلة + `requirePlatformAdmin` + فرض `CAPABILITY_DENIED`.
 - `src/lib/payments/` — البوابة، التوقيع، والتفعيل الذري.
 - `src/app/api/permissions`, `src/app/api/subscriptions`, `src/app/api/payments/*`, `src/app/api/users`.

@@ -15,7 +15,7 @@
     "db:seed": "tsx --env-file=.env prisma/seed.ts",
     "db:reset": "tsx --env-file=.env prisma/reset.ts",
     "db:studio": "prisma studio",
-    "test": "tsx tests/zatca-smoke.ts && tsx tests/amounts-smoke.ts && tsx tests/firewall-smoke.ts && tsx tests/payment-smoke.ts && tsx tests/capabilities-smoke.ts && tsx tests/vouchers-smoke.ts && tsx tests/theme-smoke.ts && tsx tests/security-smoke.ts && tsx tests/order-flow-smoke.ts && tsx tests/client-ip-smoke.ts && tsx tests/pwa-smoke.ts && tsx tests/branch-capabilities-smoke.ts && tsx tests/pos-session-smoke.ts && tsx tests/pump-health-smoke.ts && tsx tests/ui-state-smoke.ts && tsx tests/stock-smoke.ts",
+    "test": "tsx tests/zatca-smoke.ts && tsx tests/amounts-smoke.ts && tsx tests/firewall-smoke.ts && tsx tests/payment-smoke.ts && tsx tests/capabilities-smoke.ts && tsx tests/vouchers-smoke.ts && tsx tests/theme-smoke.ts && tsx tests/security-smoke.ts && tsx tests/order-flow-smoke.ts && tsx tests/client-ip-smoke.ts && tsx tests/pwa-smoke.ts && tsx tests/branch-capabilities-smoke.ts && tsx tests/pos-session-smoke.ts && tsx tests/pump-health-smoke.ts && tsx tests/ui-state-smoke.ts && tsx tests/stock-smoke.ts && tsx tests/hr-smoke.ts",
     "test:integration": "tsx --env-file=.env tests/integration.ts"
   },
   "dependencies": {
