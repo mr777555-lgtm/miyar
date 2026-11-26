@@ -1,25 +1,29 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { requireAuth } from "@/lib/rbac";
+import { submitInvoiceToZatca } from "@/lib/zatca/submit";
 
-/** POST /api/zatca/clearance — يُعاد توجيهه لنفس منطق الإرسال مع فرض التخليص */
+const schema = z.object({ invoiceId: z.string().uuid() });
+
+/**
+ * POST /api/zatca/clearance — نفس منطق الإرسال مع فرض التخليص.
+ * يستدعي المنطق المشترك مباشرةً بدل إعادة الطلب إلى /api/zatca/reporting داخلياً،
+ * لأن الطلب الداخلي كان يفتقد ترويسة Origin فيمنعه فحص CSRF في الوسيط.
+ */
 export async function POST(request: Request) {
   try {
-    await requireAuth(["ADMIN", "ACCOUNTANT"], { capability: "invoices.clearance" });
-    const body = await request.json();
-    const target = new URL("/api/zatca/reporting", request.url);
-    const response = await fetch(target, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        cookie: request.headers.get("cookie") ?? "",
-      },
-      body: JSON.stringify({ ...body, clearance: true }),
-    });
-    return new NextResponse(await response.text(), {
-      status: response.status,
-      headers: { "content-type": "application/json" },
-    });
+    const user = await requireAuth(["ADMIN", "ACCOUNTANT"], { capability: "invoices.clearance" });
+    const parsed = schema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 422 });
+    }
+
+    const outcome = await submitInvoiceToZatca(user, parsed.data.invoiceId, true);
+    if (!outcome.ok) {
+      return NextResponse.json({ error: outcome.error }, { status: outcome.status });
+    }
+    return NextResponse.json(outcome.result, { status: outcome.result.ok ? 200 : 502 });
   } catch (error) {
     return apiError(error);
   }

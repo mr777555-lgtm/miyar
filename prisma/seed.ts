@@ -47,19 +47,33 @@ async function main() {
   });
 
   // ---------- 3. المستخدمون ----------
-  // لا توجد كلمة مرور افتراضية في الإنتاج — يجب توفيرها صراحةً عبر البيئة.
-  const seedPassword = process.env.SEED_ADMIN_PASSWORD;
-  if (!seedPassword) throw new Error("SEED_ADMIN_PASSWORD is required to seed users");
-  const passwordHash = await bcrypt.hash(seedPassword, 12);
+  // كل حساب له كلمة مرور مستقلة من البيئة. لا تُشتق كلمة مرور أي دور من دور آخر،
+  // وإذا غابت كلمة مرور دور غير إداري فلا يُنشأ حسابه — لا كلمة مرور افتراضية مشتركة.
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+  if (!adminPassword) throw new Error("SEED_ADMIN_PASSWORD is required to seed users");
   const users = [
-    { email: "admin@zatca-pos.local", name: "المدير", role: UserRole.ADMIN },
-    { email: "accountant@zatca-pos.local", name: "المحاسب", role: UserRole.ACCOUNTANT },
-    { email: "cashier@zatca-pos.local", name: "الكاشير", role: UserRole.CASHIER },
+    { email: "admin@zatca-pos.local", name: "المدير", role: UserRole.ADMIN, password: adminPassword },
+    { email: "accountant@zatca-pos.local", name: "المحاسب", role: UserRole.ACCOUNTANT, password: process.env.SEED_ACCOUNTANT_PASSWORD },
+    { email: "cashier@zatca-pos.local", name: "الكاشير", role: UserRole.CASHIER, password: process.env.SEED_CASHIER_PASSWORD },
   ];
 
+  const seenPasswords = new Set<string>();
   for (const u of users) {
+    if (!u.password) {
+      console.log(`   ⚠ تم تخطي ${u.email}: لم تُوفَّر كلمة مرور مستقلة في البيئة`);
+      continue;
+    }
+    // bcrypt يستخدم ملحاً عشوائياً، لذا تُنشأ كلمة مرور مختلفة لكل حساب.
+    // نتحقق من النص الصريح قبل التجزئة حتى لا تتشارك أدوار مختلفة كلمة واحدة.
+    if (seenPasswords.has(u.password)) {
+      throw new Error("SEED_PASSWORDS_NOT_DISTINCT — يجب أن تكون كلمات مرور الحسابات مختلفة");
+    }
+    seenPasswords.add(u.password);
+    const passwordHash = await bcrypt.hash(u.password, 12);
+
     const seeded = await prisma.user.upsert({
       where: { email: u.email },
+      // لا تُحدَّث كلمة المرور هنا: إعادة تشغيل seed لا يجب أن تُعطّل كلمات مرور قائمة.
       update: {
         role: u.role,
         branchId: branch.id,
@@ -266,7 +280,7 @@ async function main() {
   console.log("✅ اكتمل Seed — بيانات بيع غطاسات الآبار جاهزة");
   console.log(`   المؤسسة: ${tenant.nameAr} (VAT: ${tenant.vatNumber})`);
   console.log(`   المنتجات: ${products.length} | العملاء: ${customers.length}`);
-  console.log("   كلمات المرور: استخدم SEED_ADMIN_PASSWORD من بيئة التنفيذ فقط");
+  console.log("   كلمات المرور: متغيرات منفصلة لكل حساب في البيئة فقط (SEED_ADMIN_PASSWORD / SEED_ACCOUNTANT_PASSWORD / SEED_CASHIER_PASSWORD)");
 }
 
 main()

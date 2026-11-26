@@ -28,8 +28,8 @@ type Branch = { id: string; name: string; code: string; deviceName: string | nul
 
 type CsrResult = {
   csrPem: string;
-  privateKeyPem: string;
   publicKeyPem: string;
+  keyStored?: boolean;
   subject: Record<string, string>;
   fields: Array<{ key: string; oid: string; value: string }>;
   curve: string;
@@ -428,10 +428,14 @@ export default function CompaniesPage() {
                 </div>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold">المفتاح الخاص (PEM) — احفظه مشفّراً</span>
-                    <button type="button" className="btn-soft !py-1 !text-[11px]" onClick={() => download("company.key", csr.privateKeyPem)}>تنزيل</button>
+                    <span className="text-xs font-bold">المفتاح العام (PEM)</span>
+                    <button type="button" className="btn-soft !py-1 !text-[11px]" onClick={() => download("company.pub", csr.publicKeyPem)}>تنزيل</button>
                   </div>
-                  <textarea className="input h-40 font-mono text-[10px]" dir="ltr" readOnly value={csr.privateKeyPem} />
+                  <textarea className="input h-40 font-mono text-[10px]" dir="ltr" readOnly value={csr.publicKeyPem} />
+                  <p className="rounded border border-emerald-300 bg-emerald-50 p-2 text-[11px] leading-relaxed text-emerald-900">
+                    المفتاح الخاص لا يظهر هنا ولا يُرسل إلى المتصفح: خزّنه الخادم مشفّراً (AES-256-GCM)،
+                    ويربطه بالفرع تلقائياً عند إكمال الـ onboarding، ثم يحذف النسخة المعلّقة.
+                  </p>
                 </div>
               </div>
               <ul className="list-inside list-disc space-y-1 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">

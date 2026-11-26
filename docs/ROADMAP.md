@@ -93,6 +93,10 @@
 | 54 | لوحة تحكم موحّدة تجمع المؤشرات المالية ونشاط مكتب التصميم في صفحة واحدة | الواجهة | ✅ | `/dashboard` + `src/app/api/pump/runs/route.ts` + `pump-sizing/app.py` (تسجيل محلي لكل تقرير) + `tests/theme-smoke.ts` |
 | 55 | حماية مسارات الأداة المدمجة `/pump/` و`/static/` و`/_stcore/` بنفس جلسة مِعْيار، وفرض `pump.use` على صفحة التصميم | الأمان | ✅ | `src/middleware.ts` + `pump-sizing/page.tsx`؛ الطلب غير المسجّل يُعاد إلى `/login` (307) |
 | 56 | تصحيح عبارات الامتثال في الواجهة والمستندات إلى «جاهزية للاختبار — غير معتمد رسمياً» | الأمان/الواجهة | ✅ | `layout.tsx` + `DocumentSheet.tsx` + `SidebarNav.tsx` + `compliance/page.tsx` |
+| 57 | إلغاء الطلب الذاتي في `/api/zatca/clearance` الذي كان يُرفض بفحص CSRF لغياب ترويسة Origin | الأمان/ZATCA | ✅ | `src/lib/zatca/submit.ts` منطق مشترك تستدعيه مسارات الإبلاغ والتخليص مباشرة؛ `tests/security-smoke.ts` |
+| 58 | كلمات مرور مستقلة لحسابات الـ seed — لا حساب افتراضي مشترك بين الأدوار | الأمان | ✅ | `prisma/seed.ts` + `.env.example`؛ غياب كلمة دور غير إداري يمنع إنشاء حسابه |
+| 59 | المفتاح الخاص لـ CSR يُحفظ مشفّراً في الخادم ولا يُعاد للمتصفح، ويُستهلك مرة واحدة في onboarding | الأمان/ZATCA | ✅ | `src/lib/zatca/pending-key.ts` + `/api/tenants/csr` + `/api/zatca/onboarding` + واجهة الشركات |
+| 60 | تصحيح ضريبة الخصم مع الأسعار الشاملة: الخصم يُطرح من المبلغ الشامل قبل اشتقاق الوعاء والضريبة | ZATCA/المحاسبة | ✅ | `src/lib/zatca/amounts.ts` + `tests/amounts-smoke.ts`؛ المثال 115−10 ⇒ صافي 91.30 وضريبة 13.70 بدل 90 و15 |
 
 ## قواعد الحكم
 

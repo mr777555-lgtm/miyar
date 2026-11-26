@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { requestComplianceCSID } from "@/lib/zatca/client";
 import { sealZatcaSecret } from "@/lib/zatca/secrets";
+import { takePendingPrivateKey } from "@/lib/zatca/pending-key";
 import { prisma } from "@/lib/prisma";
 import { logTxEvent, requestContext } from "@/lib/security/audit";
 import { requireAuth } from "@/lib/rbac";
@@ -45,6 +46,16 @@ export async function POST(request: Request) {
       responseData = {};
     }
 
+    // المفتاح الخاص الوحيد الصالح لهذا الفرع هو الذي أنشأه الخادم مع CSR؛
+    // لا يُقبل من المتصفح، ويُستهلك مرة واحدة فقط بعد قبول بوابة ZATCA.
+    const privateKey = await takePendingPrivateKey(user.tenantId, parsed.data.branchId);
+    if (!privateKey) {
+      return NextResponse.json(
+        { error: "لا يوجد مفتاح خاص جاهز لهذا الفرع — أنشئ CSR أولاً ثم أكمل الـ onboarding" },
+        { status: 422 },
+      );
+    }
+
     const csid = responseData.csid ?? parsed.data.csid;
     const secret = responseData.secret ?? parsed.data.secret;
     const storedToken = Buffer.from(`${csid}:${secret}`).toString("base64");
@@ -52,7 +63,7 @@ export async function POST(request: Request) {
       csid,
       secret: sealZatcaSecret(secret),
       token: sealZatcaSecret(storedToken),
-      privateKey: sealZatcaSecret(responseData.privateKey),
+      privateKey: sealZatcaSecret(privateKey),
       certificate: responseData.certificate ?? null,
       isActive: true,
     };

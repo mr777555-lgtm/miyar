@@ -6,6 +6,7 @@ import { requireAuth } from "@/lib/rbac";
 import { assertTenantAccess } from "@/lib/tenants";
 import { logSecurityEvent } from "@/lib/security/audit";
 import { generateCompanyCsr, type CsrCurve, type ZatcaEnvironment } from "@/lib/zatca/csr";
+import { storePendingPrivateKey } from "@/lib/zatca/pending-key";
 
 const schema = z.object({
   tenantId: z.string().uuid().optional(),
@@ -47,12 +48,12 @@ export async function POST(request: Request) {
     const branch = parsed.data.branchId
       ? await prisma.branch.findFirst({
           where: { id: parsed.data.branchId, tenantId },
-          select: { name: true, nameAr: true, deviceName: true, serialNumber: true },
+          select: { id: true, name: true, nameAr: true, deviceName: true, serialNumber: true },
         })
       : await prisma.branch.findFirst({
           where: { tenantId },
           orderBy: { code: "asc" },
-          select: { name: true, nameAr: true, deviceName: true, serialNumber: true },
+          select: { id: true, name: true, nameAr: true, deviceName: true, serialNumber: true },
         });
     if (!branch) throw new Error("NO_ACTIVE_BRANCH");
 
@@ -71,15 +72,19 @@ export async function POST(request: Request) {
       { environment, curve },
     );
 
+    // المفتاح الخاص لا يخرج من الخادم: يُحفظ مشفّراً لاستعماله في onboarding.
+    await storePendingPrivateKey(tenantId, branch.id, result.privateKeyPem);
+
     await logSecurityEvent({
       type: "CSR_GENERATED",
       severity: "warning",
-      detail: `CSR لشركة برقم ضريبي ${tenant.vatNumber} وفرع ${branch.name} (${environment})`,
+      detail: `CSR لشركة برقم ضريبي ${tenant.vatNumber} وفرع ${branch.name} (${environment}) — المفتاح الخاص محفوظ مشفّراً`,
       source: "api",
       tenantId,
     });
 
-    return NextResponse.json(result);
+    const { privateKeyPem: _privateKeyPem, ...publicResult } = result;
+    return NextResponse.json({ ...publicResult, keyStored: true });
   } catch (error) {
     return apiError(error);
   }

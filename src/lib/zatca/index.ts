@@ -3,6 +3,7 @@ import { createInvoiceJournalEntry } from "../accounting/journal";
 import { prisma } from "../prisma";
 import { requestContext, logTxEvent } from "../security/audit";
 import { round2 } from "../utils";
+import { calculateInvoiceLineAmounts } from "./amounts";
 import { computeInvoiceHash } from "./hash";
 import { lastInvoiceHash, nextICV } from "./icv";
 import { openZatcaSecret } from "./secrets";
@@ -96,38 +97,20 @@ async function issueInvoiceTx(
 
   // ---------- حساب المبالغ ----------
   const mappedLines = input.lines.map((line, index) => {
-    const quantity = Number(line.quantity);
-    const rawUnitPrice = Number(line.unitPrice);
-    const taxRate = Number(line.taxRate ?? tenant.vatRate);
-    const discount = Number(line.discountAmount ?? 0);
-    const grossInclusive = round2(quantity * rawUnitPrice);
-    const grossPayable = round2(grossInclusive - discount);
-
-    const base = input.pricesIncludeVat
-      ? round2(grossInclusive / (1 + taxRate))
-      : grossInclusive;
-    const net = round2(base - discount);
-    const tax = input.pricesIncludeVat
-      ? round2(grossPayable - net)
-      : round2(net * taxRate);
-    const unitPrice = input.pricesIncludeVat && quantity > 0
-      ? round2(base / quantity)
-      : rawUnitPrice;
-
+    const amounts = calculateInvoiceLineAmounts({
+      quantity: line.quantity,
+      unitPrice: line.unitPrice,
+      taxRate: Number(line.taxRate ?? tenant.vatRate),
+      discountAmount: line.discountAmount,
+      pricesIncludeVat: Boolean(input.pricesIncludeVat),
+    });
     return {
       lineNumber: index + 1,
       productId: line.productId ?? null,
       itemName: line.name,
       itemCode: line.code ?? null,
       barcode: line.barcode ?? null,
-      quantity,
-      unitPrice,
-      discountAmount: discount,
-      taxRate,
-      taxAmount: tax,
-      lineTotal: round2(net + tax),
-      net,
-      base,
+      ...amounts,
     };
   });
 
