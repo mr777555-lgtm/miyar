@@ -93,10 +93,16 @@ DIRECT_URL="postgresql://zatca:كلمة-المرور@127.0.0.1:5432/zatca_pos?sc
 ```bash
 cp .env.example .env      # ثم عدّل القيم المطلوبة أعلاه
 npm install
-npx prisma migrate deploy  # الهجرات الـ13 موجودة بالفعل في prisma/migrations
+npx prisma migrate deploy  # الهجرات الـ14 موجودة بالفعل في prisma/migrations
 npm run db:seed           # يستخدم SEED_ADMIN_PASSWORD من .env
 npm run dev
 ```
+
+> **بعد كل `npm run build` أعد تشغيل خادم `next start`** (أغلق نافذة `MIYAR / APP SERVER`
+> ثم شغّل `scripts\start-miyaar.cmd` أو `npm run start`). خادم الإنتاج يقرأ manifest
+> البناء عند بدئه فقط؛ إذا بقي قديماً بعد بناء جديد فإنه يُرسل HTML يشير إلى ملفات
+> chunk حُذفت من `.next`، فتظهر أخطاء `ChunkLoadError` عند فتح صفحات مثل
+> `/settings` و`/permissions` رغم أن الاستجابة `200`. تحديث المتصفح وحده لا يكفي.
 
 > إذا كنت تستخدم Supabase/Neon ولا تملك صلاحية تنفيذ DDL عبر Prisma، فاتبع إرشادات
 > المزوّد لتطبيق ملفات `prisma/migrations/*/migration.sql` يدوياً بالترتيب؛ لا تستخدم
