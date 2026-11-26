@@ -52,10 +52,6 @@ export default function POSPage() {
   useEffect(() => {
     setOnline(navigator.onLine);
     refreshQueue();
-    fetch("/api/products")
-      .then((r) => r.json())
-      .then((d) => setProducts(d.products ?? []))
-      .catch(() => setError("تعذّر تحميل المنتجات"));
     fetch("/api/compliance")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d && setReadiness({
@@ -108,6 +104,20 @@ export default function POSPage() {
       window.removeEventListener("keydown", onKey);
     };
   }, []);
+
+  // البحث عن الباركود يذهب للخادم: القائمة محدودة بـ200 صنف، فلا يُفقد صنف خارج الصفحة الأولى.
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      const q = query.trim();
+      const url = `/api/products?limit=200${q ? `&q=${encodeURIComponent(q)}` : ""}`;
+      fetch(url, { signal: controller.signal })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (d) setProducts(d.products ?? []); })
+        .catch((e) => { if (e?.name !== "AbortError") setError("تعذّر تحميل المنتجات"); });
+    }, 150);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [query]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

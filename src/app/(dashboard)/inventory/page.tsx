@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Pager } from "@/components/ui/Pager";
 import { formatCurrency } from "@/lib/utils";
 
 type Stock = {
@@ -11,14 +12,18 @@ type Stock = {
 
 export default function InventoryPage() {
   const [stocks, setStocks] = useState<Stock[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [form, setForm] = useState({ productId: "", branchId: "", quantity: "", note: "" });
   const [error, setError] = useState("");
 
-  async function load() {
-    const res = await fetch("/api/inventory");
-    setStocks((await res.json()).stocks ?? []);
+  async function load(target = page) {
+    const res = await fetch(`/api/inventory?page=${target}&limit=200`);
+    const data = await res.json();
+    setStocks(data.stocks ?? []);
+    setTotalPages(data.pagination?.totalPages ?? 1);
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => { void load(page); }, [page]);
 
   async function adjust(e: React.FormEvent) {
     e.preventDefault();
@@ -38,7 +43,8 @@ export default function InventoryPage() {
     }
     setError("");
     setForm({ productId: "", branchId: "", quantity: "", note: "" });
-    load();
+    if (page === 1) void load(1);
+    else setPage(1);
   }
 
   return (
@@ -73,6 +79,7 @@ export default function InventoryPage() {
             })}
           </tbody>
         </table>
+        <Pager page={page} totalPages={totalPages} onChange={setPage} />
       </div>
     </div>
   );

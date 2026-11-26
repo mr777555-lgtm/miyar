@@ -35,6 +35,11 @@ export function apiError(error: unknown): NextResponse {
         return NextResponse.json({ error: "الفاتورة تحتاج صنفًا واحدًا على الأقل" }, { status: 422 });
       case "AUDIT_LOG_FAILED":
         return NextResponse.json({ error: "تعذّر تسجيل الحدث الأمني" }, { status: 500 });
+      case "FEEDBACK_REPEATED":
+        return NextResponse.json(
+          { error: "تم تسجيل تقييمك خلال آخر 90 يوماً — لا حاجة لإرساله مجدداً", code: "FEEDBACK_REPEATED" },
+          { status: 409 },
+        );
       case "VAT_DUPLICATE":
         return NextResponse.json({ error: "هذا الرقم الضريبي مسجّل لشركة أخرى" }, { status: 409 });
       case "INVALID_VAT":

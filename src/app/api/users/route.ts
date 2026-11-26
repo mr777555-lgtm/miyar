@@ -6,7 +6,9 @@ import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePlatformAdmin } from "@/lib/rbac";
-import { logTxEvent } from "@/lib/security/audit";
+import { paginationMeta, parsePaging } from "@/lib/pagination";
+import { logTxAudit } from "@/lib/security/audit-log";
+import { logTxEvent, requestContext } from "@/lib/security/audit";
 import { USER_ROLES } from "@/lib/roles";
 
 const roles = USER_ROLES;
@@ -31,22 +33,33 @@ export async function GET(request: Request) {
   try {
     const user = await requireAuth(undefined, { allowInactive: true });
     requirePlatformAdmin(user);
-    const tenantId = new URL(request.url).searchParams.get("tenantId") ?? undefined;
-    const users = await prisma.user.findMany({
-      where: tenantId ? { tenantId } : {},
-      orderBy: [{ tenantId: "asc" }, { role: "asc" }, { email: "asc" }],
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        isActive: true,
-        isPlatformAdmin: true,
-        lastLoginAt: true,
-        tenant: { select: { id: true, nameAr: true, name: true, vatNumber: true } },
-      },
-    });
-    return NextResponse.json({ users });
+    const params = new URL(request.url).searchParams;
+    const paging = parsePaging(params, 200, 500);
+    const rawTenantId = params.get("tenantId");
+    if (rawTenantId && !z.string().uuid().safeParse(rawTenantId).success) {
+      return NextResponse.json({ error: "معرّف الشركة غير صالح" }, { status: 422 });
+    }
+    const where = rawTenantId ? { tenantId: rawTenantId } : {};
+    const [users, total] = await Promise.all([
+      prisma.user.findMany({
+        where,
+        orderBy: [{ tenantId: "asc" }, { role: "asc" }, { email: "asc" }],
+        take: paging.take,
+        skip: paging.skip,
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          isActive: true,
+          isPlatformAdmin: true,
+          lastLoginAt: true,
+          tenant: { select: { id: true, nameAr: true, name: true, vatNumber: true } },
+        },
+      }),
+      prisma.user.count({ where }),
+    ]);
+    return NextResponse.json({ users, pagination: paginationMeta(total, paging) });
   } catch (error) {
     return apiError(error);
   }
@@ -76,6 +89,7 @@ export async function POST(request: Request) {
     });
     const password = input.password ?? randomBytes(18).toString("base64url");
     const passwordHash = await bcrypt.hash(password, 12);
+    const auditCtx = await requestContext();
 
     const created = await prisma.$transaction(async (tx) => {
       const record = await tx.user.create({
@@ -101,6 +115,16 @@ export async function POST(request: Request) {
         detail: `مستخدم جديد ${record.email} بالدور ${record.role}`,
         source: "api",
         tenantId: tenant.id,
+      });
+      await logTxAudit(tx, {
+        tenantId: tenant.id,
+        userId: user.id,
+        action: "USER_CREATED",
+        entity: "User",
+        entityId: record.id,
+        changes: { email: record.email, role: record.role },
+        ip: auditCtx.ip,
+        userAgent: auditCtx.userAgent,
       });
       return record;
     });
@@ -130,6 +154,7 @@ export async function PATCH(request: Request) {
       throw new Error("TENANT_NOT_FOUND");
     }
 
+    const auditCtx = await requestContext();
     const updated = await prisma.$transaction(async (tx) => {
       const record = await tx.user.update({
         where: { id },
@@ -155,6 +180,16 @@ export async function PATCH(request: Request) {
         detail: `تغيير صلاحيات ${record.email}: ${role ?? "دون تغيير"}`,
         source: "api",
         tenantId: record.tenantId,
+      });
+      await logTxAudit(tx, {
+        tenantId: record.tenantId,
+        userId: user.id,
+        action: role ? "USER_ROLE_CHANGED" : "USER_STATUS_CHANGED",
+        entity: "User",
+        entityId: record.id,
+        changes: { role: record.role, isActive: record.isActive },
+        ip: auditCtx.ip,
+        userAgent: auditCtx.userAgent,
       });
       return record;
     });

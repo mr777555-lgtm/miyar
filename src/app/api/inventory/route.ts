@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
+import { paginationMeta, parsePaging } from "@/lib/pagination";
 import { assertOwned } from "@/lib/tenant";
 
 const adjustSchema = z.object({
@@ -17,16 +18,45 @@ export async function GET(request: Request) {
   try {
     const user = await requireAuth(undefined, { capability: "inventory.view" });
     const { searchParams } = new URL(request.url);
-    const branchId = searchParams.get("branchId") ?? user.branchId ?? undefined;
-    const stocks = await prisma.stock.findMany({
-      where: {
-        tenantId: user.tenantId,
-        ...(branchId ? { branchId } : {}),
-      },
-      include: { product: true, branch: { select: { name: true } } },
-      orderBy: { product: { name: "asc" } },
-    });
-    return NextResponse.json({ stocks });
+    const paging = parsePaging(searchParams, 200, 500);
+    const rawBranchId = searchParams.get("branchId");
+    if (rawBranchId && !z.string().uuid().safeParse(rawBranchId).success) {
+      return NextResponse.json({ error: "معرّف الفرع غير صالح" }, { status: 422 });
+    }
+    const branchId = rawBranchId ?? user.branchId ?? undefined;
+    const q = (searchParams.get("q") ?? "").trim().slice(0, 120);
+    const where = {
+      tenantId: user.tenantId,
+      ...(branchId ? { branchId } : {}),
+      ...(q
+        ? {
+            product: {
+              OR: [
+                { name: { contains: q, mode: "insensitive" as const } },
+                { nameAr: { contains: q, mode: "insensitive" as const } },
+                { sku: { contains: q, mode: "insensitive" as const } },
+              ],
+            },
+          }
+        : {}),
+    };
+    const select = {
+      id: true,
+      quantity: true,
+      product: { select: { name: true, nameAr: true, reorderLevel: true, purchasePrice: true } },
+      branch: { select: { name: true } },
+    } as const;
+    const [stocks, total] = await Promise.all([
+      prisma.stock.findMany({
+        where,
+        select,
+        orderBy: { product: { name: "asc" } },
+        take: paging.take,
+        skip: paging.skip,
+      }),
+      prisma.stock.count({ where }),
+    ]);
+    return NextResponse.json({ stocks, pagination: paginationMeta(total, paging) });
   } catch (error) {
     return apiError(error);
   }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Pager } from "@/components/ui/Pager";
 import { ROLE_LABELS } from "@/lib/roles";
 
 type UserRow = {
@@ -18,6 +19,8 @@ const empty = { tenantId: "", name: "", email: "", role: "CASHIER", password: ""
 
 export default function UsersPage() {
   const [users, setUsers] = useState<UserRow[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [tenants, setTenants] = useState<Array<{ id: string; nameAr: string | null; name: string }>>([]);
   const [form, setForm] = useState(empty);
   const [error, setError] = useState("");
@@ -25,8 +28,11 @@ export default function UsersPage() {
   const [newPassword, setNewPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    const [usersRes, tenantsRes] = await Promise.all([fetch("/api/users"), fetch("/api/tenants")]);
+  const load = useCallback(async (target = page) => {
+    const [usersRes, tenantsRes] = await Promise.all([
+      fetch(`/api/users?page=${target}&limit=200`),
+      fetch("/api/tenants"),
+    ]);
     const usersData = await usersRes.json();
     const tenantsData = await tenantsRes.json();
     if (!usersRes.ok) {
@@ -34,13 +40,14 @@ export default function UsersPage() {
       return;
     }
     setUsers(usersData.users ?? []);
+    setTotalPages(usersData.pagination?.totalPages ?? 1);
     setTenants(tenantsData.tenants ?? []);
     setForm((current) => ({ ...current, tenantId: current.tenantId || tenantsData.tenants?.[0]?.id || "" }));
-  }, []);
+  }, [page]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void load(page);
+  }, [load, page]);
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
@@ -159,6 +166,7 @@ export default function UsersPage() {
             ))}
           </tbody>
         </table>
+        <Pager page={page} totalPages={totalPages} onChange={setPage} />
       </section>
 
       <section className="card">

@@ -12,7 +12,8 @@ import {
 } from "@/lib/capabilities";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePlatformAdmin } from "@/lib/rbac";
-import { logTxEvent } from "@/lib/security/audit";
+import { logTxAudit } from "@/lib/security/audit-log";
+import { logTxEvent, requestContext } from "@/lib/security/audit";
 import { assertTenantAccess } from "@/lib/tenants";
 import { USER_ROLES } from "@/lib/roles";
 
@@ -130,6 +131,7 @@ export async function PUT(request: Request) {
     // كل مفتاح معروف يُقرأ صراحةً؛ المفاتيح غير المعروفة تُتجاهل ولا تمنح صلاحية
     const capabilities = normalizeCapabilities(parsed.data.capabilities);
     const effective = await resolveCapabilities(tenantId, role as UserRole);
+    const auditCtx = await requestContext();
 
     await prisma.$transaction(async (tx) => {
       if (branchId) {
@@ -154,6 +156,16 @@ export async function PUT(request: Request) {
         source: "api",
         tenantId,
       });
+      await logTxAudit(tx, {
+        tenantId,
+        userId: user.id,
+        action: branchId ? "BRANCH_CAPABILITIES_CHANGED" : "CAPABILITIES_CHANGED",
+        entity: branchId ? "BranchCapability" : "RoleCapability",
+        entityId: branchId ?? role,
+        changes: { role, branchId: branchId ?? null, capabilities: Object.entries(capabilities).filter(([, enabled]) => enabled).map(([key]) => key) },
+        ip: auditCtx.ip,
+        userAgent: auditCtx.userAgent,
+      });
     });
 
     return NextResponse.json({
@@ -177,6 +189,7 @@ export async function DELETE(request: Request) {
     const { tenantId, role, branchId } = parsed.data;
     await assertTenantAccess(user.id, tenantId, true);
     await assertBranch(tenantId, branchId);
+    const auditCtx = await requestContext();
 
     await prisma.$transaction(async (tx) => {
       if (branchId) {
@@ -192,6 +205,16 @@ export async function DELETE(request: Request) {
           : `إعادة صلاحيات ${role} للافتراض في الشركة ${tenantId}`,
         source: "api",
         tenantId,
+      });
+      await logTxAudit(tx, {
+        tenantId,
+        userId: user.id,
+        action: branchId ? "BRANCH_CAPABILITIES_RESET" : "CAPABILITIES_RESET",
+        entity: branchId ? "BranchCapability" : "RoleCapability",
+        entityId: branchId ?? role,
+        changes: { role, branchId: branchId ?? null },
+        ip: auditCtx.ip,
+        userAgent: auditCtx.userAgent,
       });
     });
     const fallback = branchId

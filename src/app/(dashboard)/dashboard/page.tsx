@@ -5,6 +5,7 @@ import { resolveCapabilities } from "@/lib/capabilities";
 import { formatCurrency } from "@/lib/utils";
 import { getPumpHealth, getPumpRuns } from "@/lib/pump-runs";
 import { PageHeading, StatTile } from "@/components/ui/Primitives";
+import { FeedbackCard } from "@/components/feedback/FeedbackCard";
 
 export const dynamic = "force-dynamic";
 
@@ -99,6 +100,8 @@ export default async function DashboardPage() {
           </div>
           <p className="mt-4 text-[11px] font-bold text-brass-700">جاهزية للاختبار — غير معتمد رسمياً من ZATCA</p>
         </section>
+
+        <FeedbackCard />
 
         {canUsePump && (
           <section className="card">

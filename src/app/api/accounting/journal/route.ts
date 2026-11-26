@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
+import { logTxAudit } from "@/lib/security/audit-log";
 import { logTxEvent, requestContext } from "@/lib/security/audit";
 import { assertOwned } from "@/lib/tenant";
 import { documentNumber } from "@/lib/sequence";
@@ -79,6 +80,16 @@ export async function POST(request: Request) {
         tenantId: user.tenantId,
         detail: `قيد يدوي ${saved.entryNumber} بواسطة ${user.id}`,
         source: "accounting",
+      });
+      await logTxAudit(tx, {
+        tenantId: user.tenantId,
+        userId: user.id,
+        action: "JOURNAL_POSTED",
+        entity: "JournalEntry",
+        entityId: saved.id,
+        changes: { entryNumber: saved.entryNumber, debit, credit },
+        ip: auditCtx.ip,
+        userAgent: auditCtx.userAgent,
       });
       return saved;
     });

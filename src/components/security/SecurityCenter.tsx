@@ -61,6 +61,7 @@ export function SecurityCenter() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [form, setForm] = useState({ kind: "IP_BLOCK", value: "", reason: "" });
 
   const load = useCallback(async () => {
@@ -97,6 +98,36 @@ export function SecurityCenter() {
     }
   }
 
+  async function exportAudit() {
+    setExporting(true);
+    setError("");
+    try {
+      const end = new Date();
+      const start = new Date(end.getTime() - 90 * 86_400_000);
+      const day = (date: Date) => date.toISOString().slice(0, 10);
+      const from = day(start);
+      const to = day(end);
+      const res = await fetch(`/api/audit/export?from=${from}&to=${to}`, { cache: "no-store" });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error ?? "تعذّر تصدير سجل التدقيق");
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `miyar-audit-${from}-${to}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "خطأ غير متوقع");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   async function changeRule(id: string, action: "toggle" | "delete", enabled?: boolean) {
     setBusy(true);
     try {
@@ -123,9 +154,14 @@ export function SecurityCenter() {
         title="مركز الأمان"
         subtitle="جدار حماية التطبيق — العناوين، المعدلات، وسجل الأحداث"
         action={
-          <button type="button" className="btn-soft" onClick={() => void load()} disabled={busy}>
-            تحديث البيانات
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-soft" onClick={() => void load()} disabled={busy}>
+              تحديث البيانات
+            </button>
+            <button type="button" className="btn-soft" onClick={() => void exportAudit()} disabled={exporting}>
+              {exporting ? "جارٍ التصدير…" : "تصدير سجل التدقيق (90 يوماً)"}
+            </button>
+          </div>
         }
       />
 

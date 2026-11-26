@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Pager } from "@/components/ui/Pager";
 import { PageHeading } from "@/components/ui/Primitives";
 import { formatCurrency } from "@/lib/utils";
 
@@ -12,16 +13,19 @@ type Product = {
 
 export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [form, setForm] = useState({ name: "", nameAr: "", sku: "", barcode: "", salePrice: "" });
   const [error, setError] = useState("");
 
-  async function load() {
-    const res = await fetch("/api/products");
+  async function load(target = page) {
+    const res = await fetch(`/api/products?page=${target}&limit=200`);
     const data = await res.json();
     setProducts(data.products ?? []);
+    setTotalPages(data.pagination?.totalPages ?? 1);
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { void load(page); }, [page]);
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
@@ -37,7 +41,8 @@ export default function ProductsPage() {
       return;
     }
     setForm({ name: "", nameAr: "", sku: "", barcode: "", salePrice: "" });
-    load();
+    if (page === 1) void load(1);
+    else setPage(1);
   }
 
   return (
@@ -73,6 +78,7 @@ export default function ProductsPage() {
             ))}
           </tbody>
         </table>
+        <Pager page={page} totalPages={totalPages} onChange={setPage} />
       </div>
     </div>
   );

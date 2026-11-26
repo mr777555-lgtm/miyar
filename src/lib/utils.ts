@@ -21,7 +21,7 @@ export function formatCurrency(value: number | string, currency = "SAR"): string
 }
 
 export function formatDateAr(value: Date | string): string {
-  return new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {
+  return new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",

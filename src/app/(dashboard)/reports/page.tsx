@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
 import { formatCurrency, formatDateAr } from "@/lib/utils";
+import { AnalyticsPanel } from "@/components/reports/AnalyticsPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,8 @@ export default async function ReportsPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">التقارير</h1>
+
+      <AnalyticsPanel />
 
       <div className="card">
         <h2 className="mb-4 font-semibold">المبيعات اليومية</h2>

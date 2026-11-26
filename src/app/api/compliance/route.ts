@@ -10,7 +10,10 @@ import { prisma } from "@/lib/prisma";
 export async function GET() {
   try {
     const user = await requireAuth(undefined, { capability: "compliance.view" });
-    const [tenant, certificate, invoices, submissions, counter] = await Promise.all([
+    const invoiceWhere = user.branchId
+      ? { tenantId: user.tenantId, branchId: user.branchId }
+      : null;
+    const [tenant, certificate, invoices, invoiceCount, signedCount, clearedCount, submissions, counter] = await Promise.all([
       prisma.tenant.findUniqueOrThrow({ where: { id: user.tenantId } }),
       user.branchId
         ? prisma.zATCACertificate.findFirst({
@@ -18,14 +21,22 @@ export async function GET() {
             orderBy: { createdAt: "desc" },
           })
         : Promise.resolve(null),
-      user.branchId
+      // لا تُحمَّل نصوص XML الموقّعة هنا؛ يكفي عددها من قاعدة البيانات.
+      invoiceWhere
         ? prisma.invoice.findMany({
-            where: { tenantId: user.tenantId, branchId: user.branchId },
+            where: invoiceWhere,
             orderBy: { icv: "desc" },
             take: 1000,
-            select: { icv: true, invoiceHash: true, previousHash: true, status: true, signedXml: true },
+            select: { icv: true, invoiceHash: true, previousHash: true },
           })
-        : Promise.resolve([]),
+        : Promise.resolve([] as Array<{ icv: number; invoiceHash: string | null; previousHash: string | null }>),
+      invoiceWhere ? prisma.invoice.count({ where: invoiceWhere }) : Promise.resolve(0),
+      invoiceWhere
+        ? prisma.invoice.count({ where: { ...invoiceWhere, signedXml: { not: null } } })
+        : Promise.resolve(0),
+      invoiceWhere
+        ? prisma.invoice.count({ where: { ...invoiceWhere, status: "CLEARED" } })
+        : Promise.resolve(0),
       prisma.invoiceSubmission.count({ where: { invoice: { tenantId: user.tenantId } } }),
       user.branchId
         ? prisma.iCVCounter.findUnique({
@@ -56,10 +67,11 @@ export async function GET() {
       summary: {
         environment: tenant.zatcaEnvironment,
         icv: counter?.lastValue ?? 0,
-        invoiceCount: invoices.length,
-        signedCount: orderedInvoices.filter((i) => i.signedXml).length,
+        invoiceCount,
+        chainWindow: orderedInvoices.length, // آخر 1000 فاتورة فقط تُفحص سلسلتها محلياً
+        signedCount,
         submittedCount: submissions,
-        clearedCount: invoices.filter((i) => i.status === "CLEARED").length,
+        clearedCount,
         lastHash: last?.invoiceHash ?? FIRST_INVOICE_HASH,
         chainValid: checks.every((c) => c.id !== "chain" || c.status === "pass"),
       },
