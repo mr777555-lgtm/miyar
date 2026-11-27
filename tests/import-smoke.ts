@@ -11,6 +11,7 @@ import {
 import { findExistingProducts } from "../src/lib/import-index";
 import {
   guessProductMatrixFromLines,
+  isScannedPdfText,
   parseImportError,
   parseProductFile,
 } from "../src/lib/import-products";
@@ -109,6 +110,15 @@ async function main() {
   assert.deepEqual(guessed[4], ["SKU-12", "صمام", "0", "150"]);
   assert.equal(guessed.length, 5);
   assert.ok(guessedWarnings.some((w) => w.includes("برقم واحد فقط")));
+
+  // PDF مصوّر: أرقام صفوف كثيرة بلا نص حقيقي يُشخَص بدقة بدل رسالة تحليل عامة.
+  assert.equal(isScannedPdfText([
+    "-- 1 of 70 --", "Page 1 of 68", "-- 2 of 70 --", "Page 2 of 68",
+    "-- 3 of 70 --", "Page 3 of 68",
+  ]), true);
+  assert.equal(isScannedPdfText(["sku,name", "SKU-1,Item,10"]), false);
+  const scanned = parseImportError(new Error("ملف PDF مصوّر ولا يحتوي نصاً قابلاً للقراءة. استخدم Excel أو CSV، أو حوّل الملف بـOCR قبل الاستيراد."));
+  assert.ok(scanned.message.includes("بـOCR"));
   assert.throws(
     () => guessProductMatrixFromLines(["لا توجد أرقام هنا", "صفحة 1"], []),
     /تعذّر تحليل جدول المنتجات من ملف PDF/,

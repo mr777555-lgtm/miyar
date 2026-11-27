@@ -269,6 +269,19 @@ function pdfWorkerUrl(): string {
   return pathToFileURL(found).href;
 }
 
+/**
+ * يميّز PDF المصوّر: أرقام الصفوف كثيرة لكن لا يوجد نصّ حقيقي مقابلها.
+ * ملفات الموردين المصوّرة تُخرج عادةً «Page 1 of 68» لكل صفحة دون بيانات.
+ */
+export function isScannedPdfText(lines: readonly string[]): boolean {
+  const marker = /^(--\s*\d+\s*of\s*\d+\s*--|(page|صفحة)\s*\d+(\s*(of|من)\s*\d+)?)$/i;
+  const clean = lines.map((l) => l.trim());
+  const markers = clean.filter((l) => marker.test(l)).length;
+  if (markers < 3) return false;
+  const meaningful = clean.filter((l) => !marker.test(l) && l.replace(/\s/g, "").length >= 8).length;
+  return meaningful < markers / 2;
+}
+
 async function pdfToMatrix(buffer: Buffer, warnings: string[]): Promise<string[][]> {
   PDFParse.setWorker(pdfWorkerUrl());
   const parser = new PDFParse({ data: new Uint8Array(buffer) });
@@ -284,11 +297,15 @@ async function pdfToMatrix(buffer: Buffer, warnings: string[]): Promise<string[]
   }
   warnings.push("تم استخراج البيانات من نص PDF؛ راجع القيم قبل الحفظ.");
 
-  const lines = text.split(/\r?\n/)
+  const rawLines = text.split(/\r?\n/)
     .map((l) => normalizeText(l).replace(/\u0000/g, "").replace(/[\u202A-\u202E\u2066-\u2069]/g, "").trim())
-    .filter(Boolean)
+    .filter(Boolean);
+  const lines = rawLines
     .filter((l) => !/^[-–—\s]*\d+\s*(of|\/)\s*\d+\s*[-–—\s]*$/i.test(l)
       && !/^(page|صفحة)\s*\d+(\s*(of|من)\s*\d+)?\s*$/i.test(l));
+  if (isScannedPdfText(rawLines)) {
+    throw new Error("ملف PDF مصوّر ولا يحتوي نصاً قابلاً للقراءة. استخدم Excel أو CSV، أو حوّل الملف بـOCR قبل الاستيراد.");
+  }
   const matrix: string[][] = [];
   for (const line of lines) {
     const cells = line.split("\t").map((c) => c.trim());
@@ -350,6 +367,7 @@ const KNOWN_PARSE_ERRORS = new Set([
   "تعذّر العثور على عامل قراءة PDF",
   "لم يتم العثور على نص قابل للقراءة في ملف PDF (قد يكون ملفاً مصوّراً). استخدم Excel بدلاً منه.",
   "تعذّر تحليل جدول المنتجات من ملف PDF. استخدم ملف Excel أو القالب.",
+  "ملف PDF مصوّر ولا يحتوي نصاً قابلاً للقراءة. استخدم Excel أو CSV، أو حوّل الملف بـOCR قبل الاستيراد.",
   "صيغة الملف غير مدعومة. استخدم xlsx أو csv أو pdf (احفظ xls القديم بصيغة xlsx).",
 ]);
 
