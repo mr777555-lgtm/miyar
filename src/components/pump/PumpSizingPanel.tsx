@@ -39,9 +39,14 @@ export function PumpSizingPanel({ section, tenantId }: { section?: string; tenan
         title="مكتب التصميم"
         subtitle="قائمة التصميم داخل لوحة التحكم — اختر القسم فتظهر الأداة الهندسية هذا القسم مباشرة"
         action={
-          <a href={iframeSrc} target="_blank" rel="noopener noreferrer" className="btn-soft">
-            فتح الأداة في تبويب جديد ↗
-          </a>
+          <div className="flex flex-wrap gap-2">
+            <a href="/api/pump/sheet" className="btn-primary" download>
+              تنزيل شيت الأمبير والكيبل ↓
+            </a>
+            <a href={iframeSrc} target="_blank" rel="noopener noreferrer" className="btn-soft">
+              فتح الأداة في تبويب جديد ↗
+            </a>
+          </div>
         }
       />
 
@@ -81,6 +86,9 @@ streamlit run app.py`}
         </pre>
         <p className="mt-2">
           تعمل الأداة محلياً على المنفذ 8501؛ البيانات لا تُرسل إلى أي خدمة خارجية.
+        </p>
+        <p className="mt-2">
+          زر «تنزيل شيت الأمبير والكيبل» في أعلى الصفحة ينزّل ملف Excel بمعادلات مقطع الكيبل والأمبير وحسابات الخزان والضياعات؛ راجع المدخلات قبل استخدام النتائج.
         </p>
       </div>
     </div>

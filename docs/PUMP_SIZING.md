@@ -12,7 +12,9 @@
 | `pump-sizing/.streamlit/config.toml` | إعدادات المنفذ والثيم وسماح iframe محلياً. |
 | `pump-sizing/README.md` | دليل التشغيل وربط Excel. |
 | `src/app/(dashboard)/pump-sizing/page.tsx` | صفحة داخل مِعْيار. |
-| `src/components/pump/PumpSizingPanel.tsx` | لوحة تعرض أداة Streamlit داخل iframe. |
+| `src/components/pump/PumpSizingPanel.tsx` | لوحة تعرض أداة Streamlit داخل iframe، مع زر تنزيل شيت الحسابات. |
+| `assets/design-office/amper-cable.xlsx` | شيت Excel مرفق بمعادلات مقطع الكيبل والأمبير والخزان والضياعات. |
+| `src/app/api/pump/sheet/route.ts` | تنزيل الشيت محمياً بصلاحية `pump.use`. |
 
 ## التشغيل
 
@@ -24,6 +26,8 @@ streamlit run app.py
 ```
 
 ثم من القائمة الجانبية في مِعْيار: **01 رئيسية ← مكتب التصميم**، وتظهر الأداة داخل `/pump-sizing` مع قائمة الأقسام أعلى الإطار. اختيار القسم يحدّث الرابط إلى `/pump-sizing?section=<kind>` ويمرّره للإداة عبر `/pump/?section=<kind>`.
+
+زر **«تنزيل شيت الأمبير والكيبل ↓»** أعلى الصفحة ينزّل `GET /api/pump/sheet`. الملف يُقدَّم كما هو بمعادلاته الأصلية، ولا تُعاد كتابته على الخادم. التنزيل محصور بصلاحية `pump.use` مثل بقية مكتب التصميم. المدخلات مثل المسافة وقدرة المحرك والجهد تُعدَّل داخل Excel، ويُطلب مراجعة النتائج قبل استخدامها.
 
 ## المنهجية الهندسية المطبّقة
 
