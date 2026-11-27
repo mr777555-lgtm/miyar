@@ -9,11 +9,46 @@ import {
   IMPORT_MAX_ROWS,
 } from "../src/lib/import-limits";
 import { findExistingProducts } from "../src/lib/import-index";
-import { parseImportError, parseProductFile } from "../src/lib/import-products";
+import {
+  guessProductMatrixFromLines,
+  parseImportError,
+  parseProductFile,
+} from "../src/lib/import-products";
 import { PDF_IMPORT_APOLOGY, splitImportRows } from "../src/lib/import-validation";
 
 const root = path.resolve(__dirname, "..");
 const source = (relative: string) => readFile(path.join(root, relative), "utf8");
+
+/** PDF بسيط بنص حقيقي (لا OCR) لمحاكاة قائمة مورد بلا صف عناوين. */
+function simplePdf(lines: string[]): Buffer {
+  const stream = `BT /F1 10 Tf 40 750 Td ${lines
+    .map((line, i) => `${i ? "0 -18 Td " : ""}(${line.replace(/[()\\]/g, "\\$&")}) Tj`)
+    .join(" ")} ET`;
+  const pdf = `%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Length ${Buffer.byteLength(stream, "latin1")} >>
+stream
+${stream}
+endstream
+endobj
+trailer
+<< /Root 1 0 R >>
+%%EOF
+`;
+  return Buffer.from(pdf, "latin1");
+}
 
 async function main() {
   // الحدود تتسع لعشرين ألف صنف وما فوق.
@@ -56,6 +91,39 @@ async function main() {
   const big = await parseProductFile(Buffer.from([header, ...lines].join("\n"), "utf8"), "big.csv");
   assert.equal(big.rows.length, 20_000);
   assert.equal(big.rows[19_999].sku, "BIG-20000");
+
+  // PDF بلا صف عناوين: عملة بعد الرقم، أرقام عربية، رقم داخل الاسم، وصف برقم واحد.
+  const guessedWarnings: string[] = [];
+  const guessed = guessProductMatrixFromLines([
+    "قائمة الأسعار 2026",
+    "SKU-9 مضخة غاطسة 12 150 ر.س",
+    "SKU-10 مضخة 5.5 حصان ١٢ ١٥٠",
+    "SKU-11 كابل 3 45 SAR",
+    "SKU-12 صمام 150",
+    "صفحة 1 من 1",
+  ], guessedWarnings);
+  assert.deepEqual(guessed[0], ["sku", "name", "quantity", "salePrice"]);
+  assert.deepEqual(guessed[1], ["SKU-9", "مضخة غاطسة", "12", "150"]);
+  assert.deepEqual(guessed[2], ["SKU-10", "مضخة 5.5 حصان", "12", "150"]);
+  assert.deepEqual(guessed[3], ["SKU-11", "كابل", "3", "45"]);
+  assert.deepEqual(guessed[4], ["SKU-12", "صمام", "0", "150"]);
+  assert.equal(guessed.length, 5);
+  assert.ok(guessedWarnings.some((w) => w.includes("برقم واحد فقط")));
+  assert.throws(
+    () => guessProductMatrixFromLines(["لا توجد أرقام هنا", "صفحة 1"], []),
+    /تعذّر تحليل جدول المنتجات من ملف PDF/,
+  );
+
+  // نفس الحالة من ملف PDF حقيقي: عملة بعد الرقم كانت تُسقط الصف نهائياً.
+  const pdfResult = await parseProductFile(
+    simplePdf(["Vendor list 2026", "IMPORT-PDF-1 Pump 12 150 SAR", "IMPORT-PDF-2 Valve 4 85 SAR"]),
+    "vendor.pdf",
+  );
+  assert.equal(pdfResult.rows.length, 2);
+  assert.deepEqual(
+    pdfResult.rows.map((r) => [r.sku, r.salePrice, r.quantity]),
+    [["IMPORT-PDF-1", 150, 12], ["IMPORT-PDF-2", 85, 4]],
+  );
 
   // البحث over الأصناف الموجودة على دفعات لا باستعلام OR ضخم.
   const sizes: number[] = [];

@@ -282,7 +282,7 @@ async function pdfToMatrix(buffer: Buffer, warnings: string[]): Promise<string[]
   if (text.replace(/\s/g, "").length < 20) {
     throw new Error("لم يتم العثور على نص قابل للقراءة في ملف PDF (قد يكون ملفاً مصوّراً). استخدم Excel بدلاً منه.");
   }
-  warnings.push("تم استخراج البيانات من نص PDF؛ راجع القيم في خطوة المعاينة وصحّحها قبل الحفظ.");
+  warnings.push("تم استخراج البيانات من نص PDF؛ راجع القيم قبل الحفظ.");
 
   const lines = text.split(/\r?\n/)
     .map((l) => normalizeText(l).replace(/\u0000/g, "").replace(/[\u202A-\u202E\u2066-\u2069]/g, "").trim())
@@ -295,32 +295,49 @@ async function pdfToMatrix(buffer: Buffer, warnings: string[]): Promise<string[]
     matrix.push(cells.length >= 2 ? cells : [line]);
   }
   // إن لم يوجد عنوان، حوّل الأسطر إلى أعمدة مُخمّنة
-  if (!findHeader(matrix)) {
-    const guessed: string[][] = [["sku", "name", "quantity", "salePrice"]];
-    for (const line of lines) {
-      if (/\b(page|صفحة|catalog|قائمة الأسعار|price list)\b/i.test(line)) continue;
-      const tokens = line.split(/\s+/).filter(Boolean);
-      // آخر رقمين في السطر: الكمية ثم سعر البيع. ما قبلهما جزء من اسم المنتج ولو كان رقماً (5.5 حصان).
-      const numeric = tokens
-        .map((t, i) => ({ i, value: toNumber(t) }))
-        .filter((x): x is { i: number; value: number } => x.value != null);
-      if (numeric.length < 2) continue;
-      const price = numeric[numeric.length - 1];
-      const qty = numeric[numeric.length - 2];
-      if (price.i !== tokens.length - 1 || qty.i !== price.i - 1) continue;
-      const codeIndex = tokens.findIndex((t) => /[A-Za-z]/.test(t) && /\d/.test(t) && toNumber(t) == null);
-      const code = codeIndex >= 0 ? tokens[codeIndex] : "";
-      const name = tokens
-        .filter((_, i) => i !== codeIndex && i !== qty.i && i !== price.i)
-        .join(" ");
-      if (!name && !code) continue;
-      guessed.push([code, name, String(qty.value), String(price.value)]);
-    }
-    if (guessed.length <= 1) throw new Error("تعذّر تحليل جدول المنتجات من ملف PDF. استخدم ملف Excel أو القالب.");
-    warnings.push("لم يُعثر على صف عناوين في PDF، لذا تم تخمين الأعمدة من الكميات والأسعار.");
-    return guessed;
-  }
+  if (!findHeader(matrix)) return guessProductMatrixFromLines(lines, warnings);
   return matrix;
+}
+
+/**
+ * تخمين أعمدة PDF الذي بلا صف عناوين.
+ * يُصدَّر للاختبار لأن أكثر ملفات الموردين تُخرج نصاً بلا عناوين ثابتة.
+ * آخر رقمين في السطر هما الكمية ثم سعر البيع. ما قبلهما جزء من اسم المنتج
+ * ولو كان رقماً (5.5 حصان). العملة أو الوحدة بعد الرقم لا تُبطل الصف.
+ */
+export function guessProductMatrixFromLines(lines: readonly string[], warnings: string[]): string[][] {
+  const guessed: string[][] = [["sku", "name", "quantity", "salePrice"]];
+  let singleNumberRows = 0;
+
+  for (const line of lines) {
+    // \b لا يعمل مع الحروف العربية، لذا نستخدم حدود مسافة/طرف السطر صراحةً.
+    if (/(^|\s)(page|صفحة|catalog|list|قائمة)(\s|$)/i.test(line)) continue;
+    const tokens = line.split(/\s+/).filter(Boolean);
+    const numeric = tokens
+      .map((t, i) => ({ i, value: toNumber(t) }))
+      .filter((x): x is { i: number; value: number } => x.value != null);
+    if (numeric.length === 0) continue;
+
+    const price = numeric[numeric.length - 1];
+    const qty = numeric.length >= 2 ? numeric[numeric.length - 2] : null;
+    if (!qty) singleNumberRows++;
+
+    const codeIndex = tokens.findIndex((t) => /[A-Za-z]/.test(t) && /\d/.test(t) && toNumber(t) == null);
+    const excluded = new Set([codeIndex, price.i, ...(qty ? [qty.i] : [])]);
+    const code = codeIndex >= 0 ? tokens[codeIndex] : "";
+    // العملة والوحدة تظهر بعد الرقم في كثير من ملفات الموردين، فلا تُضاف للاسم.
+    const lastNumericIndex = Math.max(price.i, qty?.i ?? price.i);
+    const name = tokens.slice(0, lastNumericIndex + 1).filter((_, i) => !excluded.has(i)).join(" ");
+    if (!name && !code) continue;
+    guessed.push([code, name, qty ? String(qty.value) : "0", String(price.value)]);
+  }
+
+  if (guessed.length <= 1) throw new Error("تعذّر تحليل جدول المنتجات من ملف PDF. استخدم ملف Excel أو القالب.");
+  if (singleNumberRows > 0) {
+    warnings.push(`${singleNumberRows} صفاً برقم واحد فقط: اعتُبر الرقم سعر بيع والكمية صفر. راجعها قبل الحفظ.`);
+  }
+  warnings.push("لم يُعثر على صف عناوين في PDF، لذا تم تخمين الأعمدة من الكميات والأسعار.");
+  return guessed;
 }
 
 export function templateHeaders(): string[] {
