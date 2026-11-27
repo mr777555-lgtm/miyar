@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/api";
+import { resolveBranchReadScope } from "@/lib/branch-scope";
+import { hasCapability } from "@/lib/capabilities";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
 import { paginationMeta, parsePaging } from "@/lib/pagination";
@@ -24,6 +26,16 @@ export async function GET(request: Request) {
     const params = new URL(request.url).searchParams;
     const paging = parsePaging(params, 200, 500);
     const q = (params.get("q") ?? "").trim().slice(0, 120);
+    const rawBranchId = params.get("branchId");
+    if (rawBranchId && !z.string().uuid().safeParse(rawBranchId).success) {
+      return NextResponse.json({ error: "معرّف الفرع غير صالح" }, { status: 422 });
+    }
+    const branchId = await resolveBranchReadScope(user, rawBranchId);
+    // سعر التكلفة معلومة تجارية: لا تُعرض لكل حامل صلاحية عرض المنتجات.
+    const maySeeCost =
+      user.isPlatformAdmin ||
+      (await hasCapability(user.tenantId, user.role, "products.manage", user.branchId)) ||
+      (await hasCapability(user.tenantId, user.role, "accounting.view", user.branchId));
     const where = {
       tenantId: user.tenantId,
       isActive: true,
@@ -41,14 +53,22 @@ export async function GET(request: Request) {
     const [products, total] = await Promise.all([
       prisma.product.findMany({
         where,
-        include: { stocks: { select: { branchId: true, quantity: true } } },
+        include: {
+          stocks: {
+            ...(branchId ? { where: { branchId } } : {}),
+            select: { branchId: true, quantity: true },
+          },
+        },
         orderBy: { name: "asc" },
         take: paging.take,
         skip: paging.skip,
       }),
       prisma.product.count({ where }),
     ]);
-    return NextResponse.json({ products, pagination: paginationMeta(total, paging) });
+    const visible = maySeeCost
+      ? products
+      : products.map(({ purchasePrice: _purchasePrice, ...product }) => product);
+    return NextResponse.json({ products: visible, pagination: paginationMeta(total, paging) });
   } catch (error) {
     return apiError(error);
   }

@@ -1,17 +1,24 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { apiError } from "@/lib/api";
+import { resolveBranchReadScope } from "@/lib/branch-scope";
 import { readIdempotencyKey, withIdempotency } from "@/lib/idempotency";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
 import { issueInvoice } from "@/lib/zatca";
 import { createInvoiceSchema } from "@/validators/invoice";
 
-/** GET /api/invoices — قائمة فواتير المؤسسة */
-export async function GET() {
+/** GET /api/invoices — قائمة فواتير الفرع المسموح، أو كل الفروع لمن يملك branches.viewAll */
+export async function GET(request: Request) {
   try {
     const user = await requireAuth(undefined, { capability: "invoices.view" });
+    const rawBranchId = new URL(request.url).searchParams.get("branchId");
+    if (rawBranchId && !z.string().uuid().safeParse(rawBranchId).success) {
+      return NextResponse.json({ error: "معرّف الفرع غير صالح" }, { status: 422 });
+    }
+    const branchId = await resolveBranchReadScope(user, rawBranchId);
     const invoices = await prisma.invoice.findMany({
-      where: { tenantId: user.tenantId },
+      where: { tenantId: user.tenantId, ...(branchId ? { branchId } : {}) },
       orderBy: { createdAt: "desc" },
       take: 50,
       select: {

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/api";
+import { resolveBranchReadScope } from "@/lib/branch-scope";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
 import { paginationMeta, parsePaging } from "@/lib/pagination";
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
     if (rawBranchId && !z.string().uuid().safeParse(rawBranchId).success) {
       return NextResponse.json({ error: "معرّف الفرع غير صالح" }, { status: 422 });
     }
-    const branchId = rawBranchId ?? user.branchId ?? undefined;
+    const branchId = await resolveBranchReadScope(user, rawBranchId);
     const q = (searchParams.get("q") ?? "").trim().slice(0, 120);
     const where = {
       tenantId: user.tenantId,

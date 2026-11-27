@@ -26,6 +26,9 @@ const DEFAULT_PATHS = {
   clearance: "/invoices/clearance/single",
 };
 
+/** مهلة صارحة لكل نداء خارجي؛ غيابها يربط طلبات الخادم إلى أجل غير مسمى. */
+export const ZATCA_HTTP_TIMEOUT_MS = 15_000;
+
 function authHeaders(token: string): Record<string, string> {
   return {
     "Content-Type": "application/json",
@@ -39,6 +42,7 @@ async function post(baseUrl: string, path: string, token: string, payload: unkno
     method: "POST",
     headers: authHeaders(token),
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(ZATCA_HTTP_TIMEOUT_MS),
   });
   const body = await res.text();
   return {

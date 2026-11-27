@@ -19,7 +19,7 @@
     "db:backup:list": "tsx scripts/backup.ts list",
     "db:backup:prune": "tsx scripts/backup.ts prune",
     "db:restore": "tsx scripts/backup.ts restore",
-    "test": "tsx tests/zatca-smoke.ts && tsx tests/amounts-smoke.ts && tsx tests/firewall-smoke.ts && tsx tests/payment-smoke.ts && tsx tests/capabilities-smoke.ts && tsx tests/vouchers-smoke.ts && tsx tests/theme-smoke.ts && tsx tests/security-smoke.ts && tsx tests/order-flow-smoke.ts && tsx tests/client-ip-smoke.ts && tsx tests/pwa-smoke.ts && tsx tests/branch-capabilities-smoke.ts && tsx tests/pos-session-smoke.ts && tsx tests/pump-health-smoke.ts && tsx tests/ui-state-smoke.ts && tsx tests/stock-smoke.ts && tsx tests/hr-smoke.ts && tsx tests/benchmark-smoke.ts && tsx tests/backup-smoke.ts && tsx tests/performance-smoke.ts && tsx tests/analytics-smoke.ts && tsx tests/feedback-smoke.ts && tsx tests/audit-smoke.ts",
+    "test": "tsx tests/zatca-smoke.ts && tsx tests/amounts-smoke.ts && tsx tests/firewall-smoke.ts && tsx tests/payment-smoke.ts && tsx tests/capabilities-smoke.ts && tsx tests/vouchers-smoke.ts && tsx tests/theme-smoke.ts && tsx tests/security-smoke.ts && tsx tests/order-flow-smoke.ts && tsx tests/client-ip-smoke.ts && tsx tests/pwa-smoke.ts && tsx tests/branch-capabilities-smoke.ts && tsx tests/pos-session-smoke.ts && tsx tests/pump-health-smoke.ts && tsx tests/ui-state-smoke.ts && tsx tests/stock-smoke.ts && tsx tests/hr-smoke.ts && tsx tests/benchmark-smoke.ts && tsx tests/backup-smoke.ts && tsx tests/performance-smoke.ts && tsx tests/analytics-smoke.ts && tsx tests/feedback-smoke.ts && tsx tests/audit-smoke.ts && tsx tests/security-findings-smoke.ts",
     "test:integration": "tsx --env-file=.env tests/integration.ts"
   },
   "dependencies": {

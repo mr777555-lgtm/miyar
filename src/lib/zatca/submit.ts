@@ -4,6 +4,7 @@ import { logTxEvent, requestContext } from "@/lib/security/audit";
 import { clearInvoice, reportInvoice } from "@/lib/zatca/client";
 import { publicZatcaResult, type PublicZatcaResult } from "@/lib/zatca/redact";
 import { openZatcaSecret } from "@/lib/zatca/secrets";
+import { submissionDecision, submissionOutcomeStatus } from "@/lib/zatca/submission-guard";
 
 export type InvoiceSubmissionOutcome =
   | { ok: true; result: PublicZatcaResult }
@@ -13,6 +14,9 @@ export type InvoiceSubmissionOutcome =
  * المنطق المشترك للإبلاغ والتخليص.
  * يُستدعى مباشرةً من Route Handlers — لا عبر fetch داخلي — لأن الطلب الداخلي
  * يفتقد ترويسة Origin فيُرفض من فحص CSRF في الوسيط (middleware).
+ *
+ * مرحلتان: حجز سجل PENDING تحت قفل معاملة قبل النداء الخارجي، ثم تحديثه بالنتيجة.
+ * أي انقطاع بين المرحلتين يترك السجل PENDING فيمنع الإرسال مجدداً حتى يُراجع يدوياً.
  */
 export async function submitInvoiceToZatca(
   user: SessionUser,
@@ -21,7 +25,10 @@ export async function submitInvoiceToZatca(
 ): Promise<InvoiceSubmissionOutcome> {
   const invoice = await prisma.invoice.findFirst({
     where: { id: invoiceId, tenantId: user.tenantId },
-    include: { submissions: true },
+    select: {
+      id: true, uuid: true, invoiceNumber: true, branchId: true, type: true,
+      signedXml: true, invoiceHash: true, previousHash: true, xmlContent: true,
+    },
   });
   if (!invoice) return { ok: false, status: 404, error: "الفاتورة غير موجودة" };
   // لا تُرسل فاتورة غير موقّعة إلى ZATCA تحت أي ظرف
@@ -46,45 +53,78 @@ export async function submitInvoiceToZatca(
   }
 
   const useClearance = clearanceOverride ?? invoice.type.startsWith("STANDARD");
+  const stage = useClearance ? "CLEARANCE" : "REPORTING";
   const xml = invoice.signedXml ?? invoice.xmlContent;
   const config = {
     baseUrl: tenant.zatcaApiBase ?? process.env.ZATCA_API_BASE ?? "",
     token,
   };
-
-  const result = useClearance
-    ? await clearInvoice(config, {
-        invoiceHash: invoice.invoiceHash,
-        uuid: invoice.uuid,
-        invoiceXml: xml,
-        previousInvoiceHash: invoice.previousHash ?? "",
-      })
-    : await reportInvoice(config, {
-        invoiceHash: invoice.invoiceHash,
-        uuid: invoice.uuid,
-        invoiceXml: xml,
-      });
-
-  // نص استجابة البوابة قد يحمل CSID/Secret؛ لا يُخزَّن ولا يُعاد كما هو.
-  const publicResult = publicZatcaResult(result);
-  const stage = useClearance ? "CLEARANCE" : "REPORTING";
   const auditCtx = await requestContext();
-  await prisma.$transaction(async (tx) => {
-    await tx.invoiceSubmission.create({
+
+  // المرحلة 1: قفل ذري + فحص السوابق + إنشاء سجل PENDING قبل أي اتصال خارجي
+  const pending = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`zatca-submit:${invoice.id}:${stage}`})::bigint)`;
+    const prior = await tx.invoiceSubmission.findMany({
+      where: { invoiceId: invoice.id, stage, status: { not: "REJECTED" } },
+      select: { status: true },
+    });
+    const decision = submissionDecision(prior);
+    if (decision === "ALREADY") throw new Error("ZATCA_ALREADY_SUBMITTED");
+    if (decision === "IN_DOUBT") throw new Error("ZATCA_SUBMISSION_IN_DOUBT");
+
+    return tx.invoiceSubmission.create({
       data: {
         invoiceId: invoice.id,
         certificateId: certificate.id,
         stage,
-        status: publicResult.accepted ? "ACCEPTED" : "REJECTED",
+        status: "PENDING",
         requestXml: xml,
+      },
+      select: { id: true },
+    });
+  });
+
+  // المرحلة 2: النداء الخارجي بمهلة محددة (انظر lib/zatca/client.ts)
+  let result;
+  try {
+    result = useClearance
+      ? await clearInvoice(config, {
+          invoiceHash: invoice.invoiceHash,
+          uuid: invoice.uuid,
+          invoiceXml: xml,
+          previousInvoiceHash: invoice.previousHash ?? "",
+        })
+      : await reportInvoice(config, {
+          invoiceHash: invoice.invoiceHash,
+          uuid: invoice.uuid,
+          invoiceXml: xml,
+        });
+  } catch {
+    // فشل الاتصال لا يعني بالضرورة أن البوابة لم تستلم الطلب — نُبقي الحالة مجهولة.
+    await prisma.invoiceSubmission.update({
+      where: { id: pending.id },
+      data: { status: "ERROR", message: "تعذّر الاتصال ببوابة ZATCA — النتيجة غير مؤكدة" },
+    });
+    throw new Error("ZATCA_GATEWAY_UNAVAILABLE");
+  }
+
+  // المرحلة 3: إغلاق السجل وتحديث حالة الفاتورة داخل معاملة واحدة
+  // نص استجابة البوابة قد يحمل CSID/Secret؛ لا يُخزَّن ولا يُعاد كما هو.
+  const publicResult = publicZatcaResult(result);
+  const outcome = submissionOutcomeStatus(publicResult);
+  await prisma.$transaction(async (tx) => {
+    await tx.invoiceSubmission.update({
+      where: { id: pending.id },
+      data: {
+        status: outcome,
         responseBody: JSON.stringify(publicResult),
         responseCode: String(publicResult.status),
-        message: publicResult.accepted ? undefined : publicResult.message,
+        message: outcome === "ACCEPTED" ? null : publicResult.message,
         submittedAt: new Date(),
       },
     });
 
-    if (publicResult.accepted) {
+    if (outcome === "ACCEPTED") {
       await tx.invoice.update({
         where: { id: invoice.id },
         data: { status: useClearance ? "CLEARED" : "REPORTED" },
@@ -94,9 +134,9 @@ export async function submitInvoiceToZatca(
     await logTxEvent(tx, {
       ...auditCtx,
       type: "ZATCA_SUBMISSION",
-      severity: publicResult.accepted ? "info" : "warning",
+      severity: outcome === "ACCEPTED" ? "info" : "warning",
       tenantId: user.tenantId,
-      detail: `${invoice.invoiceNumber} | ${stage} | HTTP ${publicResult.status} | ${publicResult.accepted ? "accepted" : "rejected"}`,
+      detail: `${invoice.invoiceNumber} | ${stage} | HTTP ${publicResult.status} | ${outcome.toLowerCase()}`,
       source: "zatca",
     });
   });

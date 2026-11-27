@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PageHeading, StatTile, StatusPill, EmptyState } from "@/components/ui/Primitives";
+import { resolveBranchReadScope } from "@/lib/branch-scope";
 import { invoiceStatusLabel, statusToneOf } from "@/lib/document-view";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
@@ -9,8 +10,9 @@ export const dynamic = "force-dynamic";
 
 export default async function InvoicesPage() {
   const user = await requireAuth();
+  const branchId = await resolveBranchReadScope(user);
   const invoices = await prisma.invoice.findMany({
-    where: { tenantId: user.tenantId },
+    where: { tenantId: user.tenantId, ...(branchId ? { branchId } : {}) },
     orderBy: { createdAt: "desc" },
     take: 100,
     select: {

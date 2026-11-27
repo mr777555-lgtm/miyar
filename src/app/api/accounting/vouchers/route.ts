@@ -2,6 +2,7 @@ import type { VoucherStatus, VoucherType } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/api";
+import { resolveBranchReadScope } from "@/lib/branch-scope";
 import { readIdempotencyKey, withIdempotency } from "@/lib/idempotency";
 import { createVoucherTx, listVouchers } from "@/lib/accounting/vouchers";
 import { prisma } from "@/lib/prisma";
@@ -38,14 +39,21 @@ export async function GET(request: Request) {
     const status = voucherStatuses.find((item) => item === rawStatus);
     const rawKind = params.get("accountKind");
     const accountKind = rawKind === "CASH" || rawKind === "BANK" ? rawKind : undefined;
-    const branchId = params.get("branchId") || undefined;
-    const userId = params.get("userId") || undefined;
+    const rawBranchId = params.get("branchId") || undefined;
+    const rawUserId = params.get("userId") || undefined;
+    for (const value of [rawBranchId, rawUserId]) {
+      if (value && !z.string().uuid().safeParse(value).success) {
+        return NextResponse.json({ error: "معرّف الفرع أو المستخدم غير صالح" }, { status: 422 });
+      }
+    }
+    const branchId = await resolveBranchReadScope(user, rawBranchId);
+    await assertOwned(user.tenantId, { branch: [rawBranchId], user: [rawUserId] });
     const vouchers = await listVouchers(user.tenantId, {
       type,
       status,
       accountKind,
       branchId,
-      userId,
+      userId: rawUserId,
     });
     return NextResponse.json({ vouchers });
   } catch (error) {

@@ -2,6 +2,16 @@ import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { HttpError } from "./errors";
 
+/** لا تُكتب نصوص الاستثناءات الخام إلى السجلات: قد تحمل أسراراً أو استعلامات Prisma. */
+function errorLog(error: unknown): { type: string; code?: string } {
+  if (!(error instanceof Error)) return { type: "unknown" };
+  const code = (error as { code?: unknown }).code;
+  return {
+    type: error.name,
+    ...(typeof code === "string" && code.length <= 64 ? { code } : {}),
+  };
+}
+
 /** رسائل خطأ ثابتة فقط — لا يُعاد أي نص خام من الاستثناءات إلى المتصفح */
 export function apiError(error: unknown): NextResponse {
   if (error instanceof HttpError) {
@@ -35,6 +45,29 @@ export function apiError(error: unknown): NextResponse {
         return NextResponse.json({ error: "الفاتورة تحتاج صنفًا واحدًا على الأقل" }, { status: 422 });
       case "AUDIT_LOG_FAILED":
         return NextResponse.json({ error: "تعذّر تسجيل الحدث الأمني" }, { status: 500 });
+      case "ZATCA_ALREADY_SUBMITTED":
+        return NextResponse.json(
+          { error: "هذه الفاتورة أُرسلت مسبقاً إلى ZATCA لهذه المرحلة", code: "ZATCA_ALREADY_SUBMITTED" },
+          { status: 409 },
+        );
+      case "ZATCA_SUBMISSION_IN_DOUBT":
+        return NextResponse.json(
+          {
+            error: "إرسال سابق لهذه الفاتورة نتيجته غير مؤكدة — راجع سجل الإرسال قبل أي محاولة جديدة",
+            code: "ZATCA_SUBMISSION_IN_DOUBT",
+          },
+          { status: 409 },
+        );
+      case "ZATCA_GATEWAY_UNAVAILABLE":
+        return NextResponse.json(
+          { error: "تعذّر الاتصال ببوابة ZATCA", code: "ZATCA_GATEWAY_UNAVAILABLE" },
+          { status: 502 },
+        );
+      case "BRANCH_SCOPE_DENIED":
+        return NextResponse.json(
+          { error: "هذا الفرع خارج نطاق صلاحيتك", code: "BRANCH_SCOPE_DENIED" },
+          { status: 403 },
+        );
       case "FEEDBACK_REPEATED":
         return NextResponse.json(
           { error: "تم تسجيل تقييمك خلال آخر 90 يوماً — لا حاجة لإرساله مجدداً", code: "FEEDBACK_REPEATED" },
@@ -128,11 +161,11 @@ export function apiError(error: unknown): NextResponse {
       case "لا توجد فترة مالية تغطي هذا النطاق":
         return NextResponse.json({ error: "لا توجد فترة مالية تغطي هذا النطاق" }, { status: 422 });
       default:
-        console.error("api_error", error);
+        console.error("api_error", errorLog(error));
         return NextResponse.json({ error: "خطأ داخلي", code: "INTERNAL_ERROR" }, { status: 500 });
     }
   }
 
-  console.error("api_error", error);
+  console.error("api_error", errorLog(error));
   return NextResponse.json({ error: "خطأ داخلي", code: "INTERNAL_ERROR" }, { status: 500 });
 }
