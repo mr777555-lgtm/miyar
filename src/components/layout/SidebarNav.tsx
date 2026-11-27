@@ -100,7 +100,7 @@ export function SidebarNav({
   const pathname = usePathname();
 
   return (
-    <aside className="no-print flex w-64 shrink-0 flex-col border-l border-ink-900/20 bg-ink-950 text-paper-100">
+    <aside className="no-print sticky top-0 flex h-screen w-64 shrink-0 flex-col border-l border-ink-900/20 bg-ink-950 text-paper-100">
       <div className="px-5 pb-5 pt-5">
         <div className="mb-4 flex items-center justify-between border-b border-ink-800 pb-3">
           <span className="font-mono text-[9px] tracking-widest text-ink-400">SYS / CONTROL</span>
