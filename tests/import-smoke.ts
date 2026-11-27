@@ -7,10 +7,10 @@ import {
   IMPORT_LOOKUP_CHUNK,
   IMPORT_MAX_BYTES,
   IMPORT_MAX_ROWS,
-  IMPORT_PREVIEW_PAGE_SIZE,
 } from "../src/lib/import-limits";
 import { findExistingProducts } from "../src/lib/import-index";
 import { parseImportError, parseProductFile } from "../src/lib/import-products";
+import { PDF_IMPORT_APOLOGY, splitImportRows } from "../src/lib/import-validation";
 
 const root = path.resolve(__dirname, "..");
 const source = (relative: string) => readFile(path.join(root, relative), "utf8");
@@ -20,7 +20,6 @@ async function main() {
   assert.ok(IMPORT_MAX_ROWS >= 20_000);
   assert.ok(IMPORT_MAX_BYTES >= 20 * 1024 * 1024);
   assert.ok(IMPORT_COMMIT_CHUNK > 0 && IMPORT_COMMIT_CHUNK < IMPORT_MAX_ROWS);
-  assert.ok(IMPORT_PREVIEW_PAGE_SIZE < IMPORT_COMMIT_CHUNK, "المعاينة لا تعرض كل الصفوف دفعة واحدة");
 
   const parseRoute = await source("src/app/api/products/import/parse/route.ts");
   assert.ok(parseRoute.includes("IMPORT_MAX_ROWS"));
@@ -31,8 +30,25 @@ async function main() {
   assert.ok(commitRoute.includes("IMPORT_COMMIT_CHUNK"));
   assert.ok(commitRoute.includes("timeout: IMPORT_TX_TIMEOUT_MS"));
   const page = await source("src/app/(dashboard)/products/import/page.tsx");
-  assert.ok(page.includes("IMPORT_PREVIEW_PAGE_SIZE"));
-  assert.ok(page.includes("<Pager"));
+  assert.ok(page.includes("splitImportRows"));
+  assert.ok(page.includes("حفظ ${valid.length} صنف"));
+  assert.ok(!page.includes("معاينة تفصيلية"), "واجهة واحدة فقط بلا وضع معاينة ثانٍ");
+  assert.ok(!page.includes("<Pager"), "لا توجد صفحات معاينة داخل الواجهة المختصرة");
+  assert.ok(!page.includes("patch("), "لا تعديل داخل الصفحة؛ التصحيح في الملف");
+  assert.ok(page.includes("PDF_IMPORT_APOLOGY"), "رسالة الاعتذار تظهر عند رفع PDF");
+  assert.ok(page.includes("accept=\".xlsx,.xlsm,.csv,.pdf\""), "PDF يبقى مقبولاً؛ أضفنا تنبيهاً فقط");
+  assert.ok(PDF_IMPORT_APOLOGY.includes("نعتذر"));
+
+  // الصفوف الناقصة لا تعطّل الحفظ: تُفصل وتُبلَّغ عنها.
+  const candidateRows = [
+    { sourceRow: 1, name: "صالح", salePrice: 10, quantity: 1 },
+    { sourceRow: 2, name: "  ", salePrice: 10, quantity: 1 },
+    { sourceRow: 3, name: "بلا سعر", salePrice: null, quantity: 1 },
+    { sourceRow: 4, name: "كمية سالبة", salePrice: 10, quantity: -1 },
+  ];
+  const split = splitImportRows(candidateRows);
+  assert.deepEqual(split.valid.map((r) => r.sourceRow), [1]);
+  assert.deepEqual(split.invalid.map((r) => r.sourceRow), [2, 3, 4]);
 
   // ملف CSV بعشرين ألف صف يُقرأ كاملاً بلا اقتطاع.
   const header = "sku,name,salePrice,quantity";
@@ -80,7 +96,7 @@ async function main() {
   assert.deepEqual(nonError.log, { type: "unknown" });
   assert.ok(!nonError.message.includes("boom"));
 
-  console.log("✅ Import: 20 ألف صف، دفعات آمنة، معاينة مقسّمة، وأخطاء قراءة مفهومة");
+  console.log("✅ Import: 20 ألف صف، دفعات آمنة، واجهة واحدة تحفظ الصالح وتتخطى الناقص");
 }
 
 main().catch((error) => {

@@ -16,8 +16,5 @@ export const IMPORT_COMMIT_CHUNK = 1_000;
 export const IMPORT_TX_TIMEOUT_MS = 180_000;
 export const IMPORT_TX_MAX_WAIT_MS = 10_000;
 
-/** عدد الصفوف المعروضة في صفحة المعاينة لتجنّب تجميد المتصفح. */
-export const IMPORT_PREVIEW_PAGE_SIZE = 100;
-
 /** حجم دفعة الاستعلام الواحد عند البحث عن أصناف موجودة. */
 export const IMPORT_LOOKUP_CHUNK = 5_000;
