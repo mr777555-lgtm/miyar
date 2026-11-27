@@ -7,6 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import ExcelJS from "exceljs";
 import { PDFParse } from "pdf-parse";
+import { IMPORT_MATRIX_ROWS } from "@/lib/import-limits";
 
 export type FieldKey =
   | "name" | "nameAr" | "sku" | "barcode" | "salePrice" | "purchasePrice"
@@ -17,7 +18,7 @@ export type ProductUnit = "PIECE" | "BOX" | "KG" | "LITER" | "METER" | "SERVICE"
 /** حدود آمنة لمنع ملفات Excel/PDF المصمّمة لإغراق الذاكرة أو قاعدة البيانات */
 const MAX_CELL_CHARS = 500;
 const MAX_COLUMNS = 64;
-const MAX_MATRIX_ROWS = 2000;
+const MAX_MATRIX_ROWS = IMPORT_MATRIX_ROWS;
 
 export type ParsedRow = {
   sourceRow: number;

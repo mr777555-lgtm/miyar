@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
+import { findExistingProducts } from "@/lib/import-index";
+import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS } from "@/lib/import-limits";
 import { parseImportError, parseProductFile } from "@/lib/import-products";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
 
 export const runtime = "nodejs";
 
-const MAX_BYTES = 5 * 1024 * 1024;
-const MAX_ROWS = 500;
+const MAX_BYTES = IMPORT_MAX_BYTES;
+const MAX_ROWS = IMPORT_MAX_ROWS;
 const ALLOWED_EXTENSIONS = new Set(["xlsx", "xlsm", "csv", "txt", "pdf"]);
 
 export async function POST(request: Request) {
@@ -20,7 +22,10 @@ export async function POST(request: Request) {
     }
     const uploaded = file as File;
     if (uploaded.size > MAX_BYTES) {
-      return NextResponse.json({ error: "حجم الملف يتجاوز 5 ميجابايت" }, { status: 422 });
+      return NextResponse.json(
+        { error: `حجم الملف يتجاوز ${Math.round(MAX_BYTES / (1024 * 1024))} ميجابايت` },
+        { status: 422 },
+      );
     }
 
     const buffer = Buffer.from(await uploaded.arrayBuffer());
@@ -54,20 +59,9 @@ export async function POST(request: Request) {
     }
 
     // تحديد الأصناف الموجودة مسبقاً ليظهر في المعاينة «تحديث» بدلاً من «جديد»
-    const keys: { sku?: string; barcode?: string }[] = [];
-    for (const row of parsed.rows) {
-      if (row.sku || row.barcode) keys.push({ sku: row.sku || undefined, barcode: row.barcode || undefined });
-    }
-    const conditions = keys.flatMap((k) => [
-      ...(k.sku ? [{ sku: k.sku }] : []),
-      ...(k.barcode ? [{ barcode: k.barcode }] : []),
-    ]);
-    const found = conditions.length
-      ? await prisma.product.findMany({
-          where: { tenantId: user.tenantId, OR: conditions },
-          select: { sku: true, barcode: true },
-        })
-      : [];
+    const skus = [...new Set(parsed.rows.map((r) => r.sku).filter(Boolean))] as string[];
+    const barcodes = [...new Set(parsed.rows.map((r) => r.barcode).filter(Boolean))] as string[];
+    const found = await findExistingProducts(prisma, user.tenantId, skus, barcodes);
     const knownSkus = new Set(found.map((p) => p.sku).filter(Boolean));
     const knownBarcodes = new Set(found.map((p) => p.barcode).filter(Boolean));
 

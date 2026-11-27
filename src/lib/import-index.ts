@@ -1,4 +1,7 @@
 /** فهارس مُحمّلة دفعة واحدة بدل استعلام لكل صف عند استيراد المنتجات. */
+import type { Prisma, PrismaClient } from "@prisma/client";
+import { IMPORT_LOOKUP_CHUNK } from "@/lib/import-limits";
+
 export type IndexedProduct = { id: string; sku: string | null; barcode: string | null };
 export type IndexedCategory = { id: string; code: string | null };
 export type IndexedStock = { productId: string; quantity: string | number | { toString(): string } };
@@ -52,4 +55,36 @@ export function registerProduct(index: ImportIndex, product: IndexedProduct): vo
 
 export function registerStock(index: ImportIndex, productId: string, quantity: number): void {
   index.stocks.set(productId, quantity);
+}
+
+type ProductLookupClient = Prisma.TransactionClient | Pick<PrismaClient, "product">;
+
+/**
+ * البحث عن الأصناف الموجودة على دفعات: لا نبني استعلاماً بـ50 ألف شرط OR،
+ * ولا نتجاوز حد معاملات PostgreSQL في الملفات الكبيرة.
+ */
+export async function findExistingProducts(
+  client: ProductLookupClient,
+  tenantId: string,
+  skus: string[],
+  barcodes: string[],
+): Promise<IndexedProduct[]> {
+  const found = new Map<string, IndexedProduct>();
+  const select = { id: true, sku: true, barcode: true } as const;
+
+  for (let i = 0; i < skus.length; i += IMPORT_LOOKUP_CHUNK) {
+    const rows = await client.product.findMany({
+      where: { tenantId, sku: { in: skus.slice(i, i + IMPORT_LOOKUP_CHUNK) } },
+      select,
+    });
+    for (const row of rows) found.set(row.id, row);
+  }
+  for (let i = 0; i < barcodes.length; i += IMPORT_LOOKUP_CHUNK) {
+    const rows = await client.product.findMany({
+      where: { tenantId, barcode: { in: barcodes.slice(i, i + IMPORT_LOOKUP_CHUNK) } },
+      select,
+    });
+    for (const row of rows) found.set(row.id, row);
+  }
+  return [...found.values()];
 }

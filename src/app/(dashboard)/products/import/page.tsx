@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { Pager } from "@/components/ui/Pager";
 import { PageHeading } from "@/components/ui/Primitives";
+import { IMPORT_PREVIEW_PAGE_SIZE } from "@/lib/import-limits";
 
 type Row = {
   rowKey: string;
@@ -49,6 +51,7 @@ export default function ProductImportPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
+  const [previewPage, setPreviewPage] = useState(1);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchId, setBranchId] = useState("");
@@ -65,7 +68,7 @@ export default function ProductImportPage() {
 
   async function parseFile(selected: File) {
     setFile(selected);
-    setError(""); setReport(null); setWarnings([]); setRows([]);
+    setError(""); setReport(null); setWarnings([]); setRows([]); setPreviewPage(1);
     setBusy(true);
     try {
       const form = new FormData();
@@ -86,6 +89,12 @@ export default function ProductImportPage() {
   }
 
   const invalid = rows.filter((r) => !r.name.trim() || r.salePrice == null || r.salePrice < 0 || r.quantity < 0);
+  const previewTotalPages = Math.max(1, Math.ceil(rows.length / IMPORT_PREVIEW_PAGE_SIZE));
+  const currentPreviewPage = Math.min(previewPage, previewTotalPages);
+  const visibleRows = rows.slice(
+    (currentPreviewPage - 1) * IMPORT_PREVIEW_PAGE_SIZE,
+    currentPreviewPage * IMPORT_PREVIEW_PAGE_SIZE,
+  );
 
   async function commit() {
     if (!branchId) { setError("اختر الفرع أولاً"); return; }
@@ -145,7 +154,7 @@ export default function ProductImportPage() {
               <button type="button" className="btn-primary" onClick={() => inputRef.current?.click()} disabled={busy}>
                 {busy ? "جارٍ التحليل..." : "اختر ملف Excel أو PDF"}
               </button>
-              <p className="micro mt-3">أو اسحب الملف هنا · xlsx / csv / pdf · حتى 5 ميجابايت</p>
+              <p className="micro mt-3">أو اسحب الملف هنا · xlsx / csv / pdf · حتى 50 ميجابايت و50 ألف صف</p>
               {file && <p className="mt-2 text-xs font-bold text-ink-700" dir="auto">{file.name}</p>}
             </div>
 
@@ -162,7 +171,7 @@ export default function ProductImportPage() {
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="eyebrow">02 / معاينة وتصحيح</p>
-                  <p className="micro mt-1">{rows.length} صف · المصدر: {source} · {invalid.length ? `${invalid.length} صف يحتاج تصحيح` : "كل الصفوف جاهزة"}</p>
+                  <p className="micro mt-1">{rows.length} صف · يُعرض {visibleRows.length} في هذه الصفحة · المصدر: {source} · {invalid.length ? `${invalid.length} صف يحتاج تصحيح` : "كل الصفوف جاهزة"}</p>
                 </div>
                 <button type="button" className="btn-soft" onClick={() => { setRows((p) => [...p, emptyRow()]); setReport(null); }}>
                   + إضافة صف
@@ -188,40 +197,48 @@ export default function ProductImportPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((row, i) => (
+                    {visibleRows.map((row, i) => {
+                      const globalIndex = (currentPreviewPage - 1) * IMPORT_PREVIEW_PAGE_SIZE + i;
+                      return (
                       <tr key={row.rowKey} className="border-b border-ink-900/10 last:border-0">
-                        <td className="p-1 font-mono text-ink-400">{row.sourceRow || i + 1}</td>
+                        <td className="p-1 font-mono text-ink-400">{row.sourceRow || globalIndex + 1}</td>
                         <td className="p-1">
                           <span className={row.existing ? "bg-brass-100 px-1.5 py-0.5 font-bold text-brass-700" : "bg-ink-800 px-1.5 py-0.5 font-bold text-paper-50"}>
                             {row.existing ? "تحديث" : "جديد"}
                           </span>
                         </td>
-                        <td className="p-1"><input className="input !px-2 !py-1 !text-xs" value={row.name} onChange={(e) => patch(i, "name", e.target.value)} /></td>
-                        <td className="p-1"><input className="input !px-2 !py-1 !text-xs" value={row.nameAr} onChange={(e) => patch(i, "nameAr", e.target.value)} /></td>
+                        <td className="p-1"><input className="input !px-2 !py-1 !text-xs" value={row.name} onChange={(e) => patch(globalIndex, "name", e.target.value)} /></td>
+                        <td className="p-1"><input className="input !px-2 !py-1 !text-xs" value={row.nameAr} onChange={(e) => patch(globalIndex, "nameAr", e.target.value)} /></td>
                         <td className="p-1 space-y-1">
-                          <input dir="ltr" className="input !px-2 !py-1 !text-xs" placeholder="SKU" value={row.sku} onChange={(e) => patch(i, "sku", e.target.value)} />
-                          <input dir="ltr" className="input !px-2 !py-1 !text-xs" placeholder="Barcode" value={row.barcode} onChange={(e) => patch(i, "barcode", e.target.value)} />
+                          <input dir="ltr" className="input !px-2 !py-1 !text-xs" placeholder="SKU" value={row.sku} onChange={(e) => patch(globalIndex, "sku", e.target.value)} />
+                          <input dir="ltr" className="input !px-2 !py-1 !text-xs" placeholder="Barcode" value={row.barcode} onChange={(e) => patch(globalIndex, "barcode", e.target.value)} />
                         </td>
-                        <td className="p-1"><input dir="ltr" type="number" step="0.01" className="input !px-2 !py-1 !text-xs" value={row.salePrice ?? ""} onChange={(e) => patch(i, "salePrice", e.target.value)} /></td>
-                        <td className="p-1"><input dir="ltr" type="number" step="0.01" className="input !px-2 !py-1 !text-xs" value={row.purchasePrice ?? ""} onChange={(e) => patch(i, "purchasePrice", e.target.value)} /></td>
-                        <td className="p-1"><input dir="ltr" type="number" step="0.01" className="input !px-2 !py-1 !text-xs" value={row.quantity} onChange={(e) => patch(i, "quantity", e.target.value)} /></td>
+                        <td className="p-1"><input dir="ltr" type="number" step="0.01" className="input !px-2 !py-1 !text-xs" value={row.salePrice ?? ""} onChange={(e) => patch(globalIndex, "salePrice", e.target.value)} /></td>
+                        <td className="p-1"><input dir="ltr" type="number" step="0.01" className="input !px-2 !py-1 !text-xs" value={row.purchasePrice ?? ""} onChange={(e) => patch(globalIndex, "purchasePrice", e.target.value)} /></td>
+                        <td className="p-1"><input dir="ltr" type="number" step="0.01" className="input !px-2 !py-1 !text-xs" value={row.quantity} onChange={(e) => patch(globalIndex, "quantity", e.target.value)} /></td>
                         <td className="p-1">
-                          <select className="input !px-2 !py-1 !text-xs" value={row.unit} onChange={(e) => patch(i, "unit", e.target.value)}>
+                          <select className="input !px-2 !py-1 !text-xs" value={row.unit} onChange={(e) => patch(globalIndex, "unit", e.target.value)}>
                             {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
                           </select>
                         </td>
-                        <td className="p-1"><input className="input !px-2 !py-1 !text-xs" value={row.category} onChange={(e) => patch(i, "category", e.target.value)} /></td>
+                        <td className="p-1"><input className="input !px-2 !py-1 !text-xs" value={row.category} onChange={(e) => patch(globalIndex, "category", e.target.value)} /></td>
                         <td className="p-1 text-rose-700">
                           {row.issues.length > 0 ? row.issues.join("، ") : <span className="text-ink-400">{row.raw ? "من الملف" : "—"}</span>}
                         </td>
                         <td className="p-1">
-                          <button type="button" className="px-1 text-rose-600" title="إزالة الصف" onClick={() => setRows((p) => p.filter((_, j) => j !== i))}>✕</button>
+                          <button type="button" className="px-1 text-rose-600" title="إزالة الصف" onClick={() => setRows((p) => p.filter((_, j) => j !== globalIndex))}>✕</button>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
+              <Pager
+                page={currentPreviewPage}
+                totalPages={previewTotalPages}
+                onChange={setPreviewPage}
+              />
 
               <div className="mt-5 flex flex-wrap items-end gap-4 border-t border-ink-900/10 pt-4">
                 <label className="block">
