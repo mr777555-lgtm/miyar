@@ -326,6 +326,37 @@ export function templateHeaders(): string[] {
   return ["sku", "name", "nameAr", "barcode", "salePrice", "purchasePrice", "vatRate", "unit", "quantity", "reorderLevel", "category", "description"];
 }
 
+/** رسائل ثابتة مألوفة من محرك القراءة؛ أي شيء آخر يُستبدل برسالة عامة. */
+const KNOWN_PARSE_ERRORS = new Set([
+  "ملف Excel لا يحتوي على أوراق عمل.",
+  "تعذّر العثور على عامل قراءة PDF",
+  "لم يتم العثور على نص قابل للقراءة في ملف PDF (قد يكون ملفاً مصوّراً). استخدم Excel بدلاً منه.",
+  "تعذّر تحليل جدول المنتجات من ملف PDF. استخدم ملف Excel أو القالب.",
+  "صيغة الملف غير مدعومة. استخدم xlsx أو csv أو pdf (احفظ xls القديم بصيغة xlsx).",
+]);
+
+const GENERIC_PARSE_ERROR =
+  "تعذّر قراءة الملف. تأكد أنه سليم وغير محمي بكلمة مرور، أو أعد حفظه بصيغة xlsx/csv من القالب.";
+
+/**
+ * لا يُعاد نص استثناء مكتبة القراءة إلى المتصفح؛ قد يحمل مسارات أو تفاصيل داخلية.
+ * يُسجَّل نوع الاستثناء ورمزه فقط، تماماً كما في apiError.
+ */
+export function parseImportError(error: unknown): {
+  message: string;
+  log: { type: string; code?: string };
+} {
+  const code = error && typeof error === "object" && "code" in error ? (error as { code?: unknown }).code : undefined;
+  const log = {
+    type: error instanceof Error ? error.name : "unknown",
+    ...(typeof code === "string" && code.length <= 64 ? { code } : {}),
+  };
+  if (error instanceof Error && KNOWN_PARSE_ERRORS.has(error.message)) {
+    return { message: error.message, log };
+  }
+  return { message: GENERIC_PARSE_ERROR, log };
+}
+
 export async function parseProductFile(buffer: Buffer, filename: string): Promise<ParsedFile> {
   const warnings: string[] = [];
   const ext = filename.toLowerCase().split(".").pop() ?? "";

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
-import { parseProductFile } from "@/lib/import-products";
+import { parseImportError, parseProductFile } from "@/lib/import-products";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
 
@@ -41,7 +41,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "محتوى الملف لا يطابق امتداده" }, { status: 422 });
     }
 
-    const parsed = await parseProductFile(buffer, uploaded.name);
+    let parsed: Awaited<ReturnType<typeof parseProductFile>>;
+    try {
+      parsed = await parseProductFile(buffer, uploaded.name);
+    } catch (error) {
+      const failure = parseImportError(error);
+      console.error("product_import_parse_failed", failure.log);
+      return NextResponse.json({ error: failure.message }, { status: 422 });
+    }
     if (parsed.rows.length > MAX_ROWS) {
       return NextResponse.json({ error: `عدد الصفوف ${parsed.rows.length} يتجاوز الحد المسموح (${MAX_ROWS})` }, { status: 422 });
     }
