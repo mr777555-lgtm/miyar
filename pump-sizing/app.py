@@ -228,6 +228,18 @@ def record_run(result: SizingResult) -> None:
                 {"label": str(label)[:80], "value": str(value)[:80]}
                 for label, value in (getattr(result, "kpis", None) or [])[:5]
             ],
+            "priced": bool(getattr(result, "priced", False)),
+            "netTotal": round(float(getattr(result, "net_total", 0) or 0), 2),
+            "quoteItems": [
+                {
+                    "itemName": str(item.get("itemName", ""))[:120],
+                    "description": str(item.get("description", ""))[:300],
+                    "quantity": 1,
+                    "unitPrice": round(float(item.get("unitPrice", 0) or 0), 2),
+                }
+                for item in (getattr(result, "quote_items", None) or [])[:20]
+                if str(item.get("itemName", "")).strip() and float(item.get("unitPrice", 0) or 0) > 0
+            ],
             "at": datetime.now(timezone.utc).isoformat(),
         }
         os.makedirs(os.path.dirname(_RUNS_FILE), exist_ok=True)

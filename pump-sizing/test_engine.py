@@ -54,9 +54,15 @@ def check(result: se.SizingResult, *, priced: bool, label: str) -> dict[str, obj
     if priced:
         assert "الإجمالي شامل الضريبة" in txt, f"{label}: الإجمالي مفقود في TXT"
         assert '<div class="rpt-total">' in html, f"{label}: شريط الإجمالي مفقود في HTML"
+        assert result.quote_items, f"{label}: لا توجد بنود قابلة للتحويل إلى عرض سعر"
+        items_total = sum(i["unitPrice"] * i["quantity"] for i in result.quote_items)
+        assert abs(items_total - result.net_total) < 0.1, (
+            f"{label}: مجموع البنود {items_total} لا يطابق الصافي {result.net_total}"
+        )
     else:
         assert "الإجمالي شامل الضريبة" not in txt, f"{label}: إجمالي صفري غير مرغوب"
         assert '<div class="rpt-total">' not in html, f"{label}: إجمالي صفري غير مرغوب في HTML"
+        assert result.quote_items == [], f"{label}: بنود مالية في تقرير غير مُسعَّر"
 
     pdf = se.make_pdf(result)
     if pdf is not None:

@@ -158,6 +158,8 @@ class SizingResult:
     priced: bool = True          # False = تقرير فني فقط بلا إجمالي مالي
     standard_key: str = ""       # مفتاح المعيار المستخدم (إن وُجد)
     panel_text: str = ""         # وصف مخطط اللوحة أحادي الخط (إن وُجد)
+    quote_items: list[dict[str, Any]] = field(default_factory=list)  # بنود قابلة للتحويل إلى عرض سعر
+
 
 
 @dataclass
@@ -448,6 +450,23 @@ def _totals(items: list[tuple[str, float]]) -> tuple[float, float, float]:
     return net, vat, net + vat
 
 
+def _quote_items(items: list[tuple[str, float, str]]) -> list[dict[str, Any]]:
+    """بنود صافية قبل الضريبة تُرسل إلى مِعْيار لتحويلها إلى عرض سعر.
+
+    تُستبعد الأصفار حتى لا تظهر بنود شكلية، ويُحفظ الوصف فقط للمراجعة البشرية.
+    """
+    return [
+        {
+            "itemName": str(name)[:120],
+            "description": str(spec)[:300],
+            "quantity": 1,
+            "unitPrice": round(float(amount), 2),
+        }
+        for name, amount, spec in items
+        if float(amount) > 0
+    ]
+
+
 def _base_result(kind: str, title: str, client: str, phone: str) -> tuple[str, str]:
     now = datetime.now()
     return (
@@ -530,6 +549,13 @@ def calculate_submersible(
     )
     panel_cost = panel_base + int(STARTERS.get(starter, STARTERS["_direct"])[1])
     extras_cost = sum(EXTRAS[e] for e in extras)
+    quote_items = _quote_items([
+        (f"مضخة غاطسة — {pump['model']}", float(pump["price"]),
+         f"{hp:g} حصان / {flow:g} م³/ساعة / {tdh} م رفع"),
+        ("كيبل غاطس", cable_cost, f"{float(cable['size']):g} مم² × {cable_length} م"),
+        ("لوحة تحكم", panel_cost, str(STARTERS.get(starter, STARTERS["_direct"])[0])),
+        ("ملحقات إضافية", extras_cost, "، ".join(extras)),
+    ])
     net, vat, gross = _totals([
         ("pump", float(pump["price"])), ("cable", cable_cost),
         ("panel", panel_cost), ("extras", extras_cost),
@@ -594,6 +620,7 @@ def calculate_submersible(
         cable_length=cable_length, cable_size=float(cable["size"]), voltage_drop=drop_pct,
         pump=pump, max_motor_hp=max_hp, exact_match=exact, cable_cost=cable_cost, panel_cost=panel_cost,
         extras_cost=extras_cost, cable_price_m=float(cable["price"]), mode=mode,
+        quote_items=quote_items,
     )
 
 
@@ -976,6 +1003,10 @@ def calculate_panel(*, motors: list[dict[str, Any]], supply_voltage: int = 380,
     contactor_total = sum(i["contactor"] for i in items)
     starter_cost = START_METHODS.get(start_method, START_METHODS["direct"])["cost"] * len(items)
     panel_cost = 2500 + 350 * len(items) + contactor_total * 8 + starter_cost + main_breaker * 6
+    quote_items = _quote_items([
+        ("لوحة تحكم كهربائية", panel_cost,
+         f"{len(items)} محرك / {main_breaker} A قاطع رئيسي / {busbar} A بار"),
+    ])
     net, vat, gross = _totals([("لوحة التحكم", panel_cost)])
     n = len(items)
     width = 400 + 180 * n
@@ -1027,7 +1058,7 @@ def calculate_panel(*, motors: list[dict[str, Any]], supply_voltage: int = 380,
         panel_text=panel_single_line_text("general", start_method,
                                           max(float(m.get("hp", 0)) for m in motors),
                                           supply_voltage, phase),
-        standard_key=standard, current=incoming,
+        standard_key=standard, current=incoming, quote_items=quote_items,
     )
 
 
@@ -1081,10 +1112,21 @@ def calculate_desalination(*, product_m3day: float, feed_tds: float, recovery: f
     trains = max(1, math.ceil(vessels / 12))
 
     membrane_unit = 2200 if source == "مياه بحر" else 1200
-    capital = (
-        elements * membrane_unit + vessels * 3800 + hp_kw * 9000 + low_kw * 5000
-        + 45000 + 25000 + 15000 + (60000 if energy_recovery else 0)
-    )
+    membrane_cost = elements * membrane_unit
+    vessel_cost = vessels * 3800
+    hp_cost = hp_kw * 9000
+    low_cost = low_kw * 5000
+    aux_cost = 45000 + 25000 + 15000
+    erd_cost = 60000 if energy_recovery else 0
+    capital = membrane_cost + vessel_cost + hp_cost + low_cost + aux_cost + erd_cost
+    quote_items = _quote_items([
+        ("أغشية التناضح", membrane_cost, f"{elements} عنصر 8 بوصة"),
+        ("أوعية الضغط", vessel_cost, f"{vessels} وعاء"),
+        ("مضخة الضغط العالي", hp_cost, f"{hp_kw:g} كيلوواط"),
+        ("مضخة التغذية", low_cost, f"{low_kw:g} كيلوواط"),
+        ("المعالجة المسبقة ولوحة التحكم", aux_cost, "رمل + خرطوش + جرعات + UV"),
+        ("مسترد الطاقة", erd_cost, "PX/ERD" if energy_recovery else "غير مُركَّب"),
+    ])
     net, vat, gross = _totals([("محطة التحلية", capital)])
     std = DESAL_STANDARDS.get(standard, DESAL_STANDARDS["WHO"])
     salt_rejection = 99.4 if source == "مياه بحر" else 98.0
@@ -1126,7 +1168,7 @@ def calculate_desalination(*, product_m3day: float, feed_tds: float, recovery: f
         warnings=warnings, net_total=net, vat_amount=vat, gross_total=gross,
         kpis=[("الإنتاج", f"{product_m3day:g} م³/يوم"), ("الضغط", f"{feed_bar:.0f} بار"),
               ("الاستهلاك", f"{specific_kwh:.1f} kWh/m³"), ("الأغشية", f"{elements} عنصر")],
-        standard_key=standard,
+        standard_key=standard, quote_items=quote_items,
     )
 
 
@@ -1209,6 +1251,11 @@ def calculate_booster(*, building: str, units: int, height: float,
     pump_cost = float(pump["price"]) * n_total
     panel_cost = 3500 + 1200 * n_total
     tank_cost = 2800 if n_total <= 3 else 4500
+    quote_items = _quote_items([
+        (f"مضخة بوستر — {pump['model']}", pump_cost, f"{float(pump['kw']):g} كيلوواط × {n_total}"),
+        ("لوحة تحكم + VFD", panel_cost, "تحويل ترددي + تحكم تسلسلي"),
+        ("خزان ضغط", tank_cost, f"{n_total} مضخة"),
+    ])
     net, vat, gross = _totals([("pumps", pump_cost), ("panel", panel_cost), ("tank", tank_cost)])
     quote_no, _ = _base_result("booster", "", client, phone)
     lines = [
@@ -1243,7 +1290,7 @@ def calculate_booster(*, building: str, units: int, height: float,
         kpis=[("التدفق", f"{total_flow:.0f} م³/ساعة"), ("الرفع", f"{tdh:.0f} م"),
               ("المضخات", f"{n_duty}+{n_standby}"), ("الإجمالي", f"{money(gross)} ر.س")],
         tdh=tdh, friction=friction, velocity=velocity, pump=pump, exact_match=exact,
-        panel_cost=panel_cost,
+        panel_cost=panel_cost, quote_items=quote_items,
     )
 
 
@@ -1417,6 +1464,13 @@ def calculate_fire(*, hazard: str, area_m2: float, floors: int, elevation: float
     driver_cost = 45000 if driver == "diesel" else 28000
     jockey_cost = 18000
     controller_cost = 35000 if driver == "diesel" else 25000
+    quote_items = _quote_items([
+        (f"مضخة حريق — {pump['model']}", float(pump["price"]),
+         f"{float(pump['kw']):g} كيلوواط / {pump['flow_m3h']:g} م³/ساعة"),
+        ("محرك/طاقة التشغيل", driver_cost, "ديزل" if driver == "diesel" else "كهربائي"),
+        ("مضخة جوكي", jockey_cost, f"{jockey_m3h:.1f} م³/ساعة"),
+        ("لوحة تحكم الحريق", controller_cost, "NFPA 20"),
+    ])
     net = float(pump["price"]) + driver_cost + jockey_cost + controller_cost
     vat = net * VAT_RATE
     gross = net + vat
@@ -1459,7 +1513,7 @@ def calculate_fire(*, hazard: str, area_m2: float, floors: int, elevation: float
         kpis=[("التدفق", f"{total_m3h:.0f} م³/ساعة"), ("الرفع", f"{rated_head:.0f} م"),
               ("الخزان", f"{tank_m3:.0f} م³"), ("الإجمالي", f"{money(gross)} ر.س")],
         tdh=rated_head, pump=pump, panel_cost=controller_cost,
-        standard_key=standard,
+        standard_key=standard, quote_items=quote_items,
         panel_text=panel_single_line_text("fire", "direct", float(pump["kw"]) * 1.34,
                                          380, "3 Phase"),
     )

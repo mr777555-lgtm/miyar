@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
+import { hasCapability } from "@/lib/capabilities";
 import { requireAuth } from "@/lib/rbac";
 import { getPumpRuns } from "@/lib/pump-runs";
 
@@ -15,7 +16,13 @@ export async function GET() {
     for (const row of runs) {
       bySection[row.section] = (bySection[row.section] ?? 0) + 1;
     }
-    return NextResponse.json({ runs, bySection, total: runs.length });
+    const canManageQuotations = user.isPlatformAdmin || await hasCapability(
+      user.tenantId,
+      user.role,
+      "quotations.manage",
+      user.branchId,
+    );
+    return NextResponse.json({ runs, bySection, total: runs.length, canManageQuotations });
   } catch (error) {
     return apiError(error);
   }

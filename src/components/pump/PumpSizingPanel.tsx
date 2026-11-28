@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DesignQuotationCard } from "@/components/pump/DesignQuotationCard";
 import { PumpEmbed } from "@/components/pump/PumpEmbed";
 import { PageHeading } from "@/components/ui/Primitives";
 import { cn } from "@/lib/utils";
@@ -74,6 +75,8 @@ export function PumpSizingPanel({ section, tenantId }: { section?: string; tenan
           })}
         </div>
       </nav>
+
+      <DesignQuotationCard section={activeKind} />
 
       <PumpEmbed src={iframeSrc} />
 
