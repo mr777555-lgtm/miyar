@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="مِعْيار — نظام محاسبة ونقاط بيع عربي RTL مفتوح المصدر، محلي بالكامل، موجّه لاختبار ZATCA.">
+  <title>مِعْيار — محاسبة ونقاط بيع محلية مفتوحة المصدر</title>
+  <style>
+    :root {
+      --ink: #1d1b18;
+      --muted: #5f5a52;
+      --paper: #f7f4ee;
+      --card: #fffdf8;
+      --line: #ded7c9;
+      --brass: #8a6a2f;
+      --green: #2f6b4f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      line-height: 1.85;
+    }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+    header { border-bottom: 1px solid var(--line); background: var(--card); }
+    .top { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding: 22px 0; }
+    .brand { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; }
+    .brand small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+    nav { display: flex; flex-wrap: wrap; gap: 10px; }
+    a.btn {
+      display: inline-block; padding: 9px 16px; border: 1px solid var(--ink);
+      border-radius: 4px; text-decoration: none; color: var(--ink); font-size: 14px; font-weight: 700;
+    }
+    a.btn.primary { background: var(--ink); color: var(--card); }
+    a.btn:hover { opacity: 0.82; }
+    .notice {
+      background: #f2e8d2; border: 1px solid #d8bc85; color: #5a431c;
+      padding: 10px 16px; font-size: 14px; font-weight: 700; text-align: center;
+    }
+    main { padding: 34px 0 54px; }
+    h1 { font-size: 32px; margin: 0 0 10px; line-height: 1.5; }
+    h2 { font-size: 21px; margin: 36px 0 14px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+    p.lead { font-size: 17px; color: var(--muted); max-width: 780px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; }
+    .card h3 { margin: 0 0 6px; font-size: 16px; }
+    .card p { margin: 0; font-size: 14px; color: var(--muted); }
+    code, pre { direction: ltr; text-align: left; font-family: Consolas, "Courier New", monospace; }
+    pre { background: var(--ink); color: #f4efe5; padding: 16px; border-radius: 6px; overflow-x: auto; font-size: 14px; }
+    ul { padding-inline-start: 22px; }
+    li { margin-bottom: 6px; }
+    .tag { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 12px; color: var(--muted); margin: 2px; }
+    .ok { color: var(--green); font-weight: 700; }
+    footer { border-top: 1px solid var(--line); background: var(--card); padding: 18px 0; font-size: 13px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap top">
+      <div class="brand">مِعْيار <small>محاسبة ونقاط بيع — self-hosted</small></div>
+      <nav>
+        <a class="btn primary" id="repo-link" href="#">المستودع على GitHub ↗</a>
+        <a class="btn" id="docs-link" href="DEPLOY.md">دليل التشغيل</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="notice">جاهزية للاختبار — غير معتمد رسمياً</div>
+
+  <main class="wrap">
+    <h1>نظام عربي مفتوح المصدر لإدارة البيع والمحاسبة</h1>
+    <p class="lead">
+      واجهة عربية RTL كاملة، وتشغيل محلي بلا اشتراكات أو مفاتيح API مدفوعة، وتصميم موجّه لاختبار الفوترة الإلكترونية.
+      الكود والوثائق تحت ترخيص MIT.
+    </p>
+
+    <div>
+      <span class="tag">Next.js + TypeScript</span>
+      <span class="tag">PostgreSQL + Prisma</span>
+      <span class="tag">Streamlit</span>
+      <span class="tag">MIT</span>
+      <span class="tag">تكلفة تشغيل صفرية افتراضياً</span>
+    </div>
+
+    <h2>ماذا يوفّر؟</h2>
+    <div class="grid">
+      <div class="card"><h3>نقاط بيع تعمل دون اتصال</h3><p>طابور B2C محلي، بحث بالاسم والباركود، نقد وبطاقة، وطباعة A4 وحرارية 80mm.</p></div>
+      <div class="card"><h3>جاهزية الفوترة</h3><p>QR/TLV، UBL 2.1، UUID وICV وسلسلة تجزئة، مع فحص جاهزية قبل الإصدار.</p></div>
+      <div class="card"><h3>من التصميم إلى البيع</h3><p>مكتب تصميم مضخات مدمج، ثم عروض أسعار ← أوامر بيع ← فواتير مع حجز مخزون.</p></div>
+      <div class="card"><h3>محاسبة وسندات</h3><p>شجرة حسابات، قيود متوازنة، سندات قبض وصرف منفصلة، وإلغاء بعكس لا حذف.</p></div>
+      <div class="card"><h3>استيراد أصناف</h3><p>Excel وCSV مع معاينة وتقرير، ورسالة واضحة عند رفع ملف PDF مصوّر.</p></div>
+      <div class="card"><h3>تحكم بالوصول</h3><p>25 دوراً ومصفوفة صلاحيات للشركة والفرع والجهاز، مع منع الشركات غير المفعّلة.</p></div>
+      <div class="card"><h3>الموارد البشرية</h3><p>موظفون، عقود، إجازات، حضور، ومسير رواتب للتصدير فقط.</p></div>
+      <div class="card"><h3>نسخ احتياطي محلي</h3><p>نسخ pg_dump واستعادة محمية بعزل الشركة وسجل تدقيق.</p></div>
+    </div>
+
+    <h2>التشغيل</h2>
+    <p>التطبيق نفسه خادم محلي؛ هذه الصفحة تعريفية فقط ولا تشغّل النظام. على Windows افتح اختصار «مِعْيار» أو شغّل:</p>
+    <pre>scripts\start-miyaar.cmd</pre>
+    <p>ثم افتح <code dir="ltr">http://localhost:3000</code>. يقلع السكربت قاعدة البيانات والتطبيق وأداة التصميم معاً.</p>
+
+    <h2>حدود صادقة</h2>
+    <ul>
+      <li><span class="ok">محلي بالكامل:</span> لا يوجد نشر عام ولا إرسال بيانات إلى خدمة مدفوعة في الوضع الافتراضي.</li>
+      <li><span class="ok">الامتثال:</span> البنية موجّهة لـ ZATCA، لكن التوقيع الكامل وonboarding واختبار Sandbox لم تُكتمل بعد؛ ولا يُدعى اعتماد رسمي.</li>
+      <li><span class="ok">الاستيراد:</span> ملفات PDF المصوّرة بلا طبقة نص تحتاج OCR ومراجعة، أو Excel/CSV من المورد.</li>
+    </ul>
+
+    <h2>الترخيص</h2>
+    <p>مِعْيار مترخّص تحت <strong>MIT</strong> — استخدام وتعديل وتوزيع حر مع الحفاظ على إشعار الترخيص.</p>
+  </main>
+
+  <footer>
+    <div class="wrap">مِعْيار — جاهزية للاختبار — غير معتمد رسمياً · MIT · جميع الأرقام لاتينية مع <span dir="ltr">ر.س.</span></div>
+  </footer>
+
+  <script>
+    (function () {
+      var parts = location.pathname.split('/').filter(Boolean);
+      var owner = location.hostname.split('.')[0];
+      var repo = parts.length ? parts[0] : '';
+      if (!/github\.io$/i.test(location.hostname) || !/^[a-z0-9-]+$/i.test(owner) || !repo) return;
+      var base = 'https://github.com/' + owner + '/' + repo;
+      var repoLink = document.getElementById('repo-link');
+      var docsLink = document.getElementById('docs-link');
+      if (repoLink) repoLink.href = base;
+      if (docsLink) docsLink.href = base + '/blob/main/docs/DEPLOY.md';
+    })();
+  </script>
+</body>
+</html>
