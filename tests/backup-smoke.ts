@@ -82,6 +82,9 @@ function main() {
     rmSync(dir, { recursive: true, force: true });
   }
 
+  const gitignore = readFileSync(new URL("../.gitignore", import.meta.url), "utf8");
+  assert.match(gitignore, /^backups\/$/m, "نسخ قاعدة البيانات لا تُ-add إلى Git");
+
   const deploy = readFileSync(new URL("../docs/DEPLOY.md", import.meta.url), "utf8");
   assert.match(deploy, /BACKUP_RETENTION_DAYS/);
   assert.match(deploy, /RPO/);
