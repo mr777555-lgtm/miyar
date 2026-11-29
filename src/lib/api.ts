@@ -2,8 +2,8 @@ import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { HttpError } from "./errors";
 
-/** رموز أخطاء الفواتير المتكررة تُترجم إلى رسائل عربية ثابتة للواجهة. */
-const RECURRING_MESSAGES: Record<string, string> = {
+/** رموز أخطاء الفواتير المتكررة والتسوية البنكية تُترجم لرسائل عربية ثابتة. */
+const FEATURE_MESSAGES: Record<string, string> = {
   RECURRING_TEMPLATE_NOT_FOUND: "قالب الفاتورة المتكررة غير موجود",
   RECURRING_RUN_NOT_FOUND: "طلب إصدار الفاتورة غير موجود",
   RECURRING_SEPARATION_OF_DUTIES: "لا يمكن لمن أنشأ القالب أو طلب الإصدار أن يعتمده؛ يلزم مستخدم آخر",
@@ -19,6 +19,24 @@ const RECURRING_MESSAGES: Record<string, string> = {
   RECURRING_INTERVAL_INVALID: "دورية القالب غير صالحة",
   RECURRING_LIMIT_INVALID: "عدد مرات التكرار غير صالح",
   RECURRING_LINE_INVALID: "أحد أصناف القالب غير صالح",
+  BANK_STATEMENT_NOT_FOUND: "كشف البنك غير موجود",
+  BANK_STATEMENT_LINE_NOT_FOUND: "سطر كشف البنك غير موجود",
+  BANK_STATEMENT_EMPTY: "الكشف لا يحتوي على صفوف بيانات",
+  BANK_STATEMENT_TOO_LARGE: "عدد صفوف الكشف يتجاوز الحد المسموح",
+  BANK_STATEMENT_PERIOD_INVALID: "نافذة تاريخ الكشف غير صالحة",
+  BANK_STATEMENT_DATE_OUT_OF_PERIOD: "أحد التواريخ خارج نافذة الكشف",
+  BANK_STATEMENT_BRANCH_REQUIRED: "الفرع مطلوب لاستيراد كشف البنك",
+  BANK_STATEMENT_LINE_NUMBER_INVALID: "أرقام سطور الكشف غير متسلسلة",
+  BANK_STATEMENT_AMOUNT_INVALID: "أحد مبالغ الكشف غير صالح",
+  BANK_STATEMENT_LOCKED: "لا يمكن تعديل كشف مُقرّر أو مُلغى",
+  BANK_STATEMENT_NOTES_REQUIRED: "توجد سطور غير مطابقة؛ يلزم سبب مسجّل قبل الإقرار",
+  BANK_ACCOUNT_INVALID: "الحساب المحدد ليس حساباً بنكياً نشطاً لهذه الشركة",
+  BANK_LINE_NOT_UNMATCHED: "السطر ليس في حالة انتظار المطابقة",
+  BANK_LINE_NOT_MATCHED: "السطر غير مطابق حالياً",
+  BANK_VOUCHER_INVALID: "السند غير صالح للمطابقة مع هذا الحساب والفرع",
+  BANK_VOUCHER_ALREADY_MATCHED: "هذا السند مطابق بالفعل لسطر آخر",
+  BANK_MATCH_AMOUNT_MISMATCH: "مبلغ السند لا يساوي مبلغ سطر الكشف",
+  BANK_MATCH_DATE_OUT_OF_RANGE: "تاريخ السند خارج نافذة المطابقة المسموح بها",
 };
 
 /** لا تُكتب نصوص الاستثناءات الخام إلى السجلات: قد تحمل أسراراً أو استعلامات Prisma. */
@@ -34,7 +52,7 @@ function errorLog(error: unknown): { type: string; code?: string } {
 /** رسائل خطأ ثابتة فقط — لا يُعاد أي نص خام من الاستثناءات إلى المتصفح */
 export function apiError(error: unknown): NextResponse {
   if (error instanceof HttpError) {
-    const message = (error.code && RECURRING_MESSAGES[error.code]) || error.message;
+    const message = (error.code && FEATURE_MESSAGES[error.code]) || error.message;
     return NextResponse.json({ error: message, ...(error.code ? { code: error.code } : {}) }, { status: error.status });
   }
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {

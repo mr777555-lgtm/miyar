@@ -26,6 +26,7 @@ export const CAPABILITIES = [
   { key: "purchase.manage", label: "إدارة الموردين واستلام أوامر الشراء", group: "المشتريات" },
   { key: "accounting.view", label: "عرض المحاسبة والقيود والسندات", group: "المحاسبة والتقارير" },
   { key: "accounting.manage", label: "تعديل القيود والسندات وشجرة الحسابات", group: "المحاسبة والتقارير" },
+  { key: "accounting.reconcile", label: "استيراد كشوف البنك ومطابقة سنداتها", group: "المحاسبة والتقارير" },
   { key: "reports.view", label: "عرض التقارير والإقرار الضريبي", group: "المحاسبة والتقارير" },
   { key: "compliance.view", label: "مركز الامتثال", group: "الامتثال والنظام" },
   { key: "zatca.manage", label: "تسجيل ZATCA وتوليد CSR", group: "الامتثال والنظام" },
@@ -80,7 +81,7 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, CapabilityMap> = {
   ACCOUNTANT: fromKeys([...BUSINESS_KEYS, "hr.view"]),
   FINANCE_MANAGER: fromKeys([
     "invoices.view", "invoices.recurringApprove", "quotations.view", "salesOrders.view", "customers.view",
-    "accounting.view", "accounting.manage", "reports.view", "compliance.view",
+    "accounting.view", "accounting.manage", "accounting.reconcile", "reports.view", "compliance.view",
     "branches.viewAll",
   ]),
   OPERATIONS_MANAGER: fromKeys([

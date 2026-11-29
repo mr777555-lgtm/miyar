@@ -58,6 +58,7 @@ const groups: Array<{ label: string; links: NavLink[] }> = [
       { href: "/accounting/journal", label: "القيود", icon: "M5 4h14v16H5zM8 8h8M8 12h8M8 16h5", capability: "accounting.view" },
       { href: "/accounting/vouchers", label: "سندات القبض والصرف", icon: "M6 3h12v18l-6-4-6 4zM9 8h6M9 12h6", capability: "accounting.view" },
       { href: "/accounting/cash-statement", label: "كشف الصندوق والبنك", icon: "M4 5h16v14H4zM8 9h8M8 13h5M8 17h3", capability: "accounting.view" },
+      { href: "/accounting/bank-reconciliation", label: "التسوية البنكية", icon: "M3 6h18v12H3zM3 10h18M7 14h4", capability: "accounting.reconcile" },
       { href: "/accounting/trial-balance", label: "ميزان المراجعة", icon: "M12 4v16M5 8h14M7 16h10", capability: "accounting.view" },
       { href: "/accounting/tax", label: "الإقرار الضريبي", icon: "M7 3h10v18l-5-3-5 3zM10 8h4M10 12h4", capability: "reports.view" },
       { href: "/reports", label: "التقارير", icon: "M4 20V10M10 20V4M16 20v-7M22 20H2", capability: "reports.view" },

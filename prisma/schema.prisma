@@ -291,6 +291,18 @@ enum VoucherAccountKind {
   BANK
 }
 
+enum BankStatementStatus {
+  IMPORTED // مُستورد، قابل للمطابقة
+  RECONCILED // أُقرّ به كتسوية نهائية
+  CANCELLED // مُلغى بلا حذف؛ لا تُقبل مطابقة جديدة
+}
+
+enum BankStatementLineStatus {
+  UNMATCHED
+  MATCHED // سند واحد لكل سطر بعد تأكيد بشري
+  IGNORED // استُبعد بسبب توضيح مسجّل
+}
+
 enum FiscalPeriodStatus {
   OPEN
   CLOSED
@@ -362,6 +374,7 @@ model Tenant {
   branchCapabilities BranchCapability[]
   posSessions        PosSession[]
   vouchers           Voucher[]
+  bankStatements     BankStatement[]
   documentCounters   DocumentCounter[]
   employees          Employee[]
   contracts          EmploymentContract[]
@@ -406,6 +419,7 @@ model Branch {
   supplierInvoices   SupplierInvoice[]
   recurringTemplates RecurringInvoiceTemplate[]
   vouchers           Voucher[]                  @relation("VoucherBranch")
+  bankStatements     BankStatement[]
   employees          Employee[]
 
   @@unique([tenantId, code])
@@ -447,6 +461,8 @@ model User {
   recurringTemplatesApproved RecurringInvoiceTemplate[] @relation("RecurringTemplateApprover")
   recurringRunsRequested     RecurringInvoiceRun[]      @relation("RecurringRunRequester")
   recurringRunsApproved      RecurringInvoiceRun[]      @relation("RecurringRunApprover")
+  bankStatementsImported     BankStatement[]            @relation("BankStatementImporter")
+  bankStatementLinesMatched  BankStatementLine[]        @relation("BankStatementLineMatcher")
   payrollRuns                PayrollRun[]
   feedbacks                  Feedback[]
 
@@ -1121,6 +1137,7 @@ model Account {
   taxDeclarationLines TaxDeclarationLine[]
   cashVouchers        Voucher[]            @relation("VoucherCashAccount")
   counterVouchers     Voucher[]            @relation("VoucherCounterAccount")
+  bankStatements      BankStatement[]
 
   @@unique([tenantId, code])
   @@index([tenantId, parentId])
@@ -1216,21 +1233,76 @@ model Voucher {
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
 
-  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  branch          Branch?          @relation("VoucherBranch", fields: [branchId], references: [id], onDelete: SetNull)
-  account         Account          @relation("VoucherCashAccount", fields: [accountId], references: [id])
-  counterAccount  Account          @relation("VoucherCounterAccount", fields: [counterAccountId], references: [id])
-  customer        Customer?        @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  supplier        Supplier?        @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  supplierInvoice SupplierInvoice? @relation(fields: [supplierInvoiceId], references: [id])
-  journalEntry    JournalEntry?    @relation("VoucherJournal", fields: [journalEntryId], references: [id])
-  createdBy       User?            @relation(fields: [createdById], references: [id])
+  tenant             Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch             Branch?             @relation("VoucherBranch", fields: [branchId], references: [id], onDelete: SetNull)
+  account            Account             @relation("VoucherCashAccount", fields: [accountId], references: [id])
+  counterAccount     Account             @relation("VoucherCounterAccount", fields: [counterAccountId], references: [id])
+  customer           Customer?           @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  supplier           Supplier?           @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  supplierInvoice    SupplierInvoice?    @relation(fields: [supplierInvoiceId], references: [id])
+  journalEntry       JournalEntry?       @relation("VoucherJournal", fields: [journalEntryId], references: [id])
+  createdBy          User?               @relation(fields: [createdById], references: [id])
+  bankStatementLines BankStatementLine[] @relation("BankStatementLineVoucher")
 
   @@unique([tenantId, number])
   @@index([tenantId, date])
   @@index([tenantId, type, status])
   @@index([tenantId, supplierId, type, status])
   @@index([tenantId, branchId, createdById, date])
+}
+
+/// كشف بنك مُستورد لمطابقته بالسندات؛ لا يُنشئ قيداً محاسبياً بنفسه
+model BankStatement {
+  id           String              @id @default(uuid()) @db.Uuid
+  tenantId     String              @db.Uuid
+  branchId     String              @db.Uuid
+  accountId    String              @db.Uuid
+  periodFrom   DateTime            @db.Date
+  periodTo     DateTime            @db.Date
+  reference    String?             @db.VarChar(120)
+  status       BankStatementStatus @default(IMPORTED)
+  importedById String              @db.Uuid
+  notes        String?             @db.Text
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  tenant     Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch     Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  account    Account             @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  importedBy User                @relation("BankStatementImporter", fields: [importedById], references: [id], onDelete: Restrict)
+  lines      BankStatementLine[]
+
+  @@unique([tenantId, reference])
+  @@index([tenantId, branchId, accountId, periodFrom])
+  @@index([tenantId, status])
+}
+
+/// سطر كشف البنك؛ المطابقة النهائية تتطلب تأكيد مستخدم مختلف أو إقرار صريح مسجّل
+model BankStatementLine {
+  id               String                  @id @default(uuid()) @db.Uuid
+  statementId      String                  @db.Uuid
+  lineNumber       Int
+  bookingDate      DateTime                @db.Date
+  description      String                  @db.Text
+  /// موجب للوارد سالب للصادر، بمال الحساب البنكي (SAR)
+  amount           Decimal                 @db.Decimal(15, 2)
+  reference        String?                 @db.VarChar(120)
+  currency         String                  @default("SAR") @db.VarChar(3)
+  status           BankStatementLineStatus @default(UNMATCHED)
+  /// سند واحد على الأكثر لكل سطر، وسطر واحد على الأكثر لكل سند
+  matchedVoucherId String?                 @unique @db.Uuid
+  matchedById      String?                 @db.Uuid
+  matchedAt        DateTime?
+  ignoreReason     String?                 @db.Text
+  createdAt        DateTime                @default(now())
+
+  statement      BankStatement @relation(fields: [statementId], references: [id], onDelete: Cascade)
+  matchedVoucher Voucher?      @relation("BankStatementLineVoucher", fields: [matchedVoucherId], references: [id], onDelete: SetNull)
+  matchedBy      User?         @relation("BankStatementLineMatcher", fields: [matchedById], references: [id], onDelete: SetNull)
+
+  @@unique([statementId, lineNumber])
+  @@index([statementId, status])
+  @@index([statementId, bookingDate])
 }
 
 model FiscalPeriod {
