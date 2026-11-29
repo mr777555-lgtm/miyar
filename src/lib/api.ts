@@ -2,6 +2,25 @@ import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { HttpError } from "./errors";
 
+/** رموز أخطاء الفواتير المتكررة تُترجم إلى رسائل عربية ثابتة للواجهة. */
+const RECURRING_MESSAGES: Record<string, string> = {
+  RECURRING_TEMPLATE_NOT_FOUND: "قالب الفاتورة المتكررة غير موجود",
+  RECURRING_RUN_NOT_FOUND: "طلب إصدار الفاتورة غير موجود",
+  RECURRING_SEPARATION_OF_DUTIES: "لا يمكن لمن أنشأ القالب أو طلب الإصدار أن يعتمده؛ يلزم مستخدم آخر",
+  RECURRING_TEMPLATE_NOT_APPROVED: "يجب اعتماد القالب قبل طلب إصدار فاتورة منه",
+  RECURRING_TEMPLATE_LOCKED: "لا يمكن تعديل قالب مُلغى أو مكتمل",
+  RECURRING_NOT_DUE: "لم يحن موعد الإصدار بعد",
+  RECURRING_LIMIT_REACHED: "استنفد القالب عدد الفواتير المسموح له",
+  RECURRING_RUN_NOT_PENDING: "طلب الإصدار ليس في حالة انتظار الاعتماد",
+  RECURRING_CUSTOMER_INVALID: "العميل غير موجود أو غير مفعّل لهذه الشركة",
+  RECURRING_CUSTOMER_VAT_REQUIRED: "الفاتورة الضريبية تحتاج عميلاً برقم ضريبي",
+  RECURRING_DATE_PAST: "لا يمكن إنشاء قالب بتاريخ استحقاق ماضٍ",
+  RECURRING_DATE_RANGE_INVALID: "تاريخ نهاية القالب قبل أول استحقاق",
+  RECURRING_INTERVAL_INVALID: "دورية القالب غير صالحة",
+  RECURRING_LIMIT_INVALID: "عدد مرات التكرار غير صالح",
+  RECURRING_LINE_INVALID: "أحد أصناف القالب غير صالح",
+};
+
 /** لا تُكتب نصوص الاستثناءات الخام إلى السجلات: قد تحمل أسراراً أو استعلامات Prisma. */
 function errorLog(error: unknown): { type: string; code?: string } {
   if (!(error instanceof Error)) return { type: "unknown" };
@@ -15,7 +34,8 @@ function errorLog(error: unknown): { type: string; code?: string } {
 /** رسائل خطأ ثابتة فقط — لا يُعاد أي نص خام من الاستثناءات إلى المتصفح */
 export function apiError(error: unknown): NextResponse {
   if (error instanceof HttpError) {
-    return NextResponse.json({ error: error.message, ...(error.code ? { code: error.code } : {}) }, { status: error.status });
+    const message = (error.code && RECURRING_MESSAGES[error.code]) || error.message;
+    return NextResponse.json({ error: message, ...(error.code ? { code: error.code } : {}) }, { status: error.status });
   }
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
     return NextResponse.json({ error: "الطلب مكرر أو قيمة مكررة" }, { status: 409 });

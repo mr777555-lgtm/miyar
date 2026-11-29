@@ -146,7 +146,7 @@ async function main() {
 
   const schema = await source("prisma/schema.prisma");
   assert.ok(schema.includes("PURCHASE_INVOICE"), "مصدر قيد مستقل لفواتير المورد");
-  assert.ok(schema.includes("supplierInvoiceId String?      @unique @db.Uuid"), "سند دفع واحد لكل فاتورة");
+  assert.ok(/supplierInvoiceId\s+String\?\s+@unique\s+@db\.Uuid/.test(schema), "سند دفع واحد لكل فاتورة");
   const apiSource = await source("src/lib/api.ts");
   assert.ok(apiSource.includes("VOUCHER_PAYMENT_EXCEEDS_BALANCE"), "تجاوز الرصيد خطأ صريح");
   assert.ok(nav.includes('href: "/purchases/invoices", label: "فواتير الموردين"'));

@@ -18,31 +18,31 @@ datasource db {
 // ============================================================
 
 enum UserRole {
-  ADMIN               // مدير الشركة: صلاحيات كاملة
-  EXECUTIVE_MANAGER   // مدير تنفيذي
-  BRANCH_MANAGER      // مدير فرع
-  SALES_MANAGER       // مدير مبيعات
-  SALES_SUPERVISOR    // مشرف مبيعات
-  ACCOUNTANT          // محاسب: قيود، تقارير، إقرارات
-  FINANCE_MANAGER     // مدير مالي
-  OPERATIONS_MANAGER  // مدير عمليات
-  PURCHASING_MANAGER  // مدير مشتريات
-  WAREHOUSE_MANAGER   // مدير مستودع
-  QUALITY_MANAGER     // مدير جودة
-  AUDITOR             // مراجع داخلي
-  ENGINEER            // مهندس
-  IT_ADMIN            // مسؤول تقنية معلومات
-  HR_MANAGER          // مدير موارد بشرية
-  CONSULTANT          // مستشار
-  SALES_REP           // مندوب مبيعات
-  SALESPERSON         // بائع
-  CASHIER             // كاشير: نقاط بيع فقط
-  STORE_KEEPER        // أمين مستودع
-  CUSTOMER_SERVICE    // خدمة عملاء
-  RECEPTIONIST        // موظف استقبال
-  DELIVERY_PERSON     // مندوب توصيل
-  TECHNICIAN          // فني
-  INTERN              // متدرب
+  ADMIN // مدير الشركة: صلاحيات كاملة
+  EXECUTIVE_MANAGER // مدير تنفيذي
+  BRANCH_MANAGER // مدير فرع
+  SALES_MANAGER // مدير مبيعات
+  SALES_SUPERVISOR // مشرف مبيعات
+  ACCOUNTANT // محاسب: قيود، تقارير، إقرارات
+  FINANCE_MANAGER // مدير مالي
+  OPERATIONS_MANAGER // مدير عمليات
+  PURCHASING_MANAGER // مدير مشتريات
+  WAREHOUSE_MANAGER // مدير مستودع
+  QUALITY_MANAGER // مدير جودة
+  AUDITOR // مراجع داخلي
+  ENGINEER // مهندس
+  IT_ADMIN // مسؤول تقنية معلومات
+  HR_MANAGER // مدير موارد بشرية
+  CONSULTANT // مستشار
+  SALES_REP // مندوب مبيعات
+  SALESPERSON // بائع
+  CASHIER // كاشير: نقاط بيع فقط
+  STORE_KEEPER // أمين مستودع
+  CUSTOMER_SERVICE // خدمة عملاء
+  RECEPTIONIST // موظف استقبال
+  DELIVERY_PERSON // مندوب توصيل
+  TECHNICIAN // فني
+  INTERN // متدرب
 }
 
 enum PosSessionStatus {
@@ -55,14 +55,14 @@ enum PosSessionStatus {
 // ============================================================
 
 enum EmployeeStatus {
-  ACTIVE      // على رأس العمل
-  INACTIVE    // موقوف مؤقتاً
-  TERMINATED  // انتهت خدمته
+  ACTIVE // على رأس العمل
+  INACTIVE // موقوف مؤقتاً
+  TERMINATED // انتهت خدمته
 }
 
 enum ContractType {
-  INDEFINITE  // عقد غير محدد المدة
-  FIXED_TERM  // عقد محدد المدة
+  INDEFINITE // عقد غير محدد المدة
+  FIXED_TERM // عقد محدد المدة
 }
 
 enum ContractStatus {
@@ -72,9 +72,9 @@ enum ContractStatus {
 }
 
 enum LeaveType {
-  ANNUAL  // إجازة سنوية
-  SICK    // إجازة مرضية
-  UNPAID  // إجازة بدون راتب
+  ANNUAL // إجازة سنوية
+  SICK // إجازة مرضية
+  UNPAID // إجازة بدون راتب
   OTHER
 }
 
@@ -92,8 +92,8 @@ enum AttendanceStatus {
 }
 
 enum PayrollRunStatus {
-  DRAFT     // مسير محسوب ولم يُصدَّر
-  EXPORTED  // صُدِّر كملف CSV فقط — لا ينشئ قيداً محاسبياً
+  DRAFT // مسير محسوب ولم يُصدَّر
+  EXPORTED // صُدِّر كملف CSV فقط — لا ينشئ قيداً محاسبياً
 }
 
 enum TenantStatus {
@@ -119,40 +119,40 @@ enum PaymentOrderStatus {
 }
 
 enum CustomerType {
-  INDIVIDUAL  // فرد (B2C) → فاتورة مبسطة
-  BUSINESS    // شركة (B2B) → فاتورة ضريبية
+  INDIVIDUAL // فرد (B2C) → فاتورة مبسطة
+  BUSINESS // شركة (B2B) → فاتورة ضريبية
 }
 
 enum QuotationStatus {
-  DRAFT       // مسودة
-  SENT        // أُرسل للعميل
-  ACCEPTED    // مقبول من العميل
-  REJECTED    // مرفوض
-  EXPIRED     // منتهي الصلاحية
-  CONVERTED   // حوّل إلى أمر بيع
-  CANCELLED   // ملغي
+  DRAFT // مسودة
+  SENT // أُرسل للعميل
+  ACCEPTED // مقبول من العميل
+  REJECTED // مرفوض
+  EXPIRED // منتهي الصلاحية
+  CONVERTED // حوّل إلى أمر بيع
+  CANCELLED // ملغي
 }
 
 enum SalesOrderStatus {
-  DRAFT               // مسودة
-  CONFIRMED           // مؤكد — محجوز المخزون
-  PARTIALLY_INVOICED  // فوّرت جزئيًا
-  INVOICED            // فوّرت بالكامل
-  DELIVERED           // تم التسليم
-  CANCELLED           // ملغي
+  DRAFT // مسودة
+  CONFIRMED // مؤكد — محجوز المخزون
+  PARTIALLY_INVOICED // فوّرت جزئيًا
+  INVOICED // فوّرت بالكامل
+  DELIVERED // تم التسليم
+  CANCELLED // ملغي
 }
 
 enum PurchaseOrderStatus {
-  DRAFT              // مسودة
-  APPROVED           // معتمدة — جاهزة للاستلام
+  DRAFT // مسودة
+  APPROVED // معتمدة — جاهزة للاستلام
   PARTIALLY_RECEIVED // استلام جزئي
-  RECEIVED           // استلام كامل
-  CANCELLED          // ملغية قبل أي استلام
+  RECEIVED // استلام كامل
+  CANCELLED // ملغية قبل أي استلام
 }
 
 enum SupplierInvoiceStatus {
-  POSTED     // مرحّلة بقيد محاسبي
-  CANCELLED  // ملغية بقيد عكسي — تبقى في السجل
+  POSTED // مرحّلة بقيد محاسبي
+  CANCELLED // ملغية بقيد عكسي — تبقى في السجل
 }
 
 enum ProductUnit {
@@ -166,33 +166,61 @@ enum ProductUnit {
 }
 
 enum StockMovementType {
-  OPENING       // رصيد افتتاحي
-  PURCHASE      // مشتريات
-  SALE          // مبيعات
-  RETURN        // مرتجع
-  ADJUSTMENT    // تسوية جرد
-  DAMAGE        // تلف
-  TRANSFER_IN   // تحويل داخلي وارد
-  TRANSFER_OUT  // تحويل داخلي صادر
+  OPENING // رصيد افتتاحي
+  PURCHASE // مشتريات
+  SALE // مبيعات
+  RETURN // مرتجع
+  ADJUSTMENT // تسوية جرد
+  DAMAGE // تلف
+  TRANSFER_IN // تحويل داخلي وارد
+  TRANSFER_OUT // تحويل داخلي صادر
 }
 
 /// أنواع الفواتير حسب معيار ZATCA / UBL 2.1
 enum InvoiceType {
-  SIMPLIFIED              // فاتورة ضريبية مبسطة (B2C) - Benevolent
-  STANDARD                // فاتورة ضريبية (B2B)
-  SIMPLIFIED_CREDIT_NOTE  // إشعار دائن مبسط
-  STANDARD_CREDIT_NOTE    // إشعار دائن
-  SIMPLIFIED_DEBIT_NOTE   // إشعار مدين مبسط
-  STANDARD_DEBIT_NOTE     // إشعار مدين
+  SIMPLIFIED // فاتورة ضريبية مبسطة (B2C) - Benevolent
+  STANDARD // فاتورة ضريبية (B2B)
+  SIMPLIFIED_CREDIT_NOTE // إشعار دائن مبسط
+  STANDARD_CREDIT_NOTE // إشعار دائن
+  SIMPLIFIED_DEBIT_NOTE // إشعار مدين مبسط
+  STANDARD_DEBIT_NOTE // إشعار مدين
 }
 
 enum InvoiceStatus {
-  DRAFT       // مسودة
-  ISSUED      // أصدرت (لم تُرسل لـ ZATCA بعد)
-  REPORTED    // تم الإبلاغ عنها (المرحلة الأولى)
-  CLEARED     // تم التخليص عليها (المرحلة الثانية - مع الموقّع)
-  REJECTED    // رفضتها الهيئة
-  CANCELLED   // ملغية
+  DRAFT // مسودة
+  ISSUED // أصدرت (لم تُرسل لـ ZATCA بعد)
+  REPORTED // تم الإبلاغ عنها (المرحلة الأولى)
+  CLEARED // تم التخليص عليها (المرحلة الثانية - مع الموقّع)
+  REJECTED // رفضتها الهيئة
+  CANCELLED // ملغية
+}
+
+enum RecurringFrequency {
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+enum RecurringTemplateStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum RecurringApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum RecurringRunStatus {
+  PENDING_APPROVAL
+  GENERATED
+  REJECTED
+  FAILED
 }
 
 enum PaymentMethod {
@@ -205,8 +233,8 @@ enum PaymentMethod {
 
 /// مرحلة التكامل مع بوابة ZATCA
 enum SubmissionStage {
-  REPORTING   // إبلاغ (Invoice Reporting)
-  CLEARANCE   // تخليص (Invoice Clearance)
+  REPORTING // إبلاغ (Invoice Reporting)
+  CLEARANCE // تخليص (Invoice Clearance)
 }
 
 enum SubmissionStatus {
@@ -219,11 +247,11 @@ enum SubmissionStatus {
 }
 
 enum AccountType {
-  ASSET      // أصول
-  LIABILITY  // التزامات
-  EQUITY     // حقوق ملكية
-  REVENUE    // إيرادات
-  EXPENSE    // مصروفات
+  ASSET // أصول
+  LIABILITY // التزامات
+  EQUITY // حقوق ملكية
+  REVENUE // إيرادات
+  EXPENSE // مصروفات
 }
 
 enum AccountNature {
@@ -248,8 +276,8 @@ enum JournalEntrySource {
 }
 
 enum VoucherType {
-  RECEIPT  // سند قبض
-  PAYMENT  // سند صرف
+  RECEIPT // سند قبض
+  PAYMENT // سند صرف
 }
 
 enum VoucherStatus {
@@ -279,77 +307,79 @@ enum TaxDeclarationStatus {
 // ============================================================
 
 model Tenant {
-  id          String       @id @default(uuid()) @db.Uuid
-  name        String
-  nameAr      String?
-  vatNumber   String       @unique          // الرقم الضريبي (15 رقمًا)
-  crNumber    String?                       // السجل التجاري
-  address     String
-  city        String?
-  region      String?
-  country     String       @default("SA")
-  phone       String?
-  email       String?
-  logoUrl     String?
-  currency    String       @default("SAR")
-  vatRate     Decimal      @default(0.15) @db.Decimal(5, 4)
-  status      TenantStatus @default(TRIAL)
+  id        String       @id @default(uuid()) @db.Uuid
+  name      String
+  nameAr    String?
+  vatNumber String       @unique // الرقم الضريبي (15 رقمًا)
+  crNumber  String? // السجل التجاري
+  address   String
+  city      String?
+  region    String?
+  country   String       @default("SA")
+  phone     String?
+  email     String?
+  logoUrl   String?
+  currency  String       @default("SAR")
+  vatRate   Decimal      @default(0.15) @db.Decimal(5, 4)
+  status    TenantStatus @default(TRIAL)
 
   // إعدادات ZATCA على مستوى المؤسسة
-  zatcaEnvironment String   @default("sandbox")
-  zatcaApiBase     String?
+  zatcaEnvironment    String    @default("sandbox")
+  zatcaApiBase        String?
   vatRegistrationDate DateTime? @db.Date
 
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  branches        Branch[]
-  users           User[]
-  categories      Category[]
-  products        Product[]
-  stocks          Stock[]
-  stockMovements  StockMovement[]
-  customers       Customer[]
-  invoices        Invoice[]
-  icvCounters     ICVCounter[]
-  certificates    ZATCACertificate[]
-  accounts        Account[]
-  journalEntries  JournalEntry[]
-  fiscalPeriods   FiscalPeriod[]
-  taxDeclarations TaxDeclaration[]
-  settings        Setting[]
-  auditLogs       AuditLog[]
-  idempotencyKeys IdempotencyKey[]
-  quotations      Quotation[]
-  salesOrders     SalesOrder[]
-  suppliers       Supplier[]
-  purchaseOrders  PurchaseOrder[]
-  supplierInvoices SupplierInvoice[]
-  members         UserTenant[]
-  subscription    Subscription?
-  paymentOrders   PaymentOrder[]
-  capabilities    RoleCapability[]
+  branches           Branch[]
+  users              User[]
+  categories         Category[]
+  products           Product[]
+  stocks             Stock[]
+  stockMovements     StockMovement[]
+  customers          Customer[]
+  invoices           Invoice[]
+  icvCounters        ICVCounter[]
+  certificates       ZATCACertificate[]
+  accounts           Account[]
+  journalEntries     JournalEntry[]
+  fiscalPeriods      FiscalPeriod[]
+  taxDeclarations    TaxDeclaration[]
+  settings           Setting[]
+  auditLogs          AuditLog[]
+  idempotencyKeys    IdempotencyKey[]
+  quotations         Quotation[]
+  salesOrders        SalesOrder[]
+  suppliers          Supplier[]
+  purchaseOrders     PurchaseOrder[]
+  supplierInvoices   SupplierInvoice[]
+  recurringTemplates RecurringInvoiceTemplate[]
+  recurringRuns      RecurringInvoiceRun[]
+  members            UserTenant[]
+  subscription       Subscription?
+  paymentOrders      PaymentOrder[]
+  capabilities       RoleCapability[]
   branchCapabilities BranchCapability[]
-  posSessions     PosSession[]
-  vouchers        Voucher[]
-  documentCounters DocumentCounter[]
-  employees       Employee[]
-  contracts       EmploymentContract[]
-  leaves          LeaveRequest[]
-  attendance      AttendanceRecord[]
-  payrollRuns     PayrollRun[]
-  payrollLines    PayrollLine[]
-  feedbacks       Feedback[]
+  posSessions        PosSession[]
+  vouchers           Voucher[]
+  documentCounters   DocumentCounter[]
+  employees          Employee[]
+  contracts          EmploymentContract[]
+  leaves             LeaveRequest[]
+  attendance         AttendanceRecord[]
+  payrollRuns        PayrollRun[]
+  payrollLines       PayrollLine[]
+  feedbacks          Feedback[]
 }
 
 model Branch {
-  id           String   @id @default(uuid()) @db.Uuid
-  tenantId     String   @db.Uuid
-  name         String
-  nameAr       String?
-  code         String
-  address      String?
-  phone        String?
+  id       String  @id @default(uuid()) @db.Uuid
+  tenantId String  @db.Uuid
+  name     String
+  nameAr   String?
+  code     String
+  address  String?
+  phone    String?
 
   /// بيانات جهاز نقطة البيع المسجّل لدى ZATCA
   deviceName   String?
@@ -357,63 +387,68 @@ model Branch {
   model        String?
   serialNumber String?
 
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  tenant         Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  users          User[]
+  tenant             Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  users              User[]
   /// قيود صلاحيات أدق لكل (فرع/جهاز EGS، دور) فوق مصفوفة الشركة
-  capabilitySets BranchCapability[]
-  posSessions    PosSession[]
-  stocks         Stock[]
-  stockMovements StockMovement[]
-  invoices       Invoice[]
-  icvCounters    ICVCounter[]
-  certificates   ZATCACertificate[]
-  quotations     Quotation[]
-  salesOrders    SalesOrder[]
-  purchaseOrders PurchaseOrder[]
-  supplierInvoices SupplierInvoice[]
-  vouchers       Voucher[]            @relation("VoucherBranch")
-  employees      Employee[]
+  capabilitySets     BranchCapability[]
+  posSessions        PosSession[]
+  stocks             Stock[]
+  stockMovements     StockMovement[]
+  invoices           Invoice[]
+  icvCounters        ICVCounter[]
+  certificates       ZATCACertificate[]
+  quotations         Quotation[]
+  salesOrders        SalesOrder[]
+  purchaseOrders     PurchaseOrder[]
+  supplierInvoices   SupplierInvoice[]
+  recurringTemplates RecurringInvoiceTemplate[]
+  vouchers           Voucher[]                  @relation("VoucherBranch")
+  employees          Employee[]
 
   @@unique([tenantId, code])
 }
 
 model User {
-  id           String    @id @default(uuid()) @db.Uuid
-  tenantId     String    @db.Uuid
-  branchId     String?   @db.Uuid
-  name         String
-  email        String    @unique
-  passwordHash String
-  role         UserRole  @default(CASHIER)
-  phone        String?
-  avatarUrl    String?
-  isActive     Boolean   @default(true)
+  id              String    @id @default(uuid()) @db.Uuid
+  tenantId        String    @db.Uuid
+  branchId        String?   @db.Uuid
+  name            String
+  email           String    @unique
+  passwordHash    String
+  role            UserRole  @default(CASHIER)
+  phone           String?
+  avatarUrl       String?
+  isActive        Boolean   @default(true)
   /// المتحكم الوحيد في المنصة؛ يُمنح يدوياً في الـ seed ولا يمكن منحه عبر API
-  isPlatformAdmin Boolean @default(false)
-  lastLoginAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  isPlatformAdmin Boolean   @default(false)
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  tenant         Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  branch         Branch?          @relation(fields: [branchId], references: [id])
-  invoices       Invoice[]
-  journalEntries JournalEntry[]
-  auditLogs      AuditLog[]
-  authAccounts   AuthAccount[]
-  authSessions   AuthSession[]
-  tenants        UserTenant[]
-  paymentOrders  PaymentOrder[]
-  capabilityEdits RoleCapability[]
-  branchCapabilityEdits BranchCapability[]
-  posSessions    PosSession[]        @relation("PosSessionCashier")
-  posSessionsClosed PosSession[]     @relation("PosSessionCloser")
-  vouchers       Voucher[]
-  supplierInvoices SupplierInvoice[]
-  payrollRuns    PayrollRun[]
-  feedbacks      Feedback[]
+  tenant                     Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch                     Branch?                    @relation(fields: [branchId], references: [id])
+  invoices                   Invoice[]
+  journalEntries             JournalEntry[]
+  auditLogs                  AuditLog[]
+  authAccounts               AuthAccount[]
+  authSessions               AuthSession[]
+  tenants                    UserTenant[]
+  paymentOrders              PaymentOrder[]
+  capabilityEdits            RoleCapability[]
+  branchCapabilityEdits      BranchCapability[]
+  posSessions                PosSession[]               @relation("PosSessionCashier")
+  posSessionsClosed          PosSession[]               @relation("PosSessionCloser")
+  vouchers                   Voucher[]
+  supplierInvoices           SupplierInvoice[]
+  recurringTemplatesCreated  RecurringInvoiceTemplate[] @relation("RecurringTemplateCreator")
+  recurringTemplatesApproved RecurringInvoiceTemplate[] @relation("RecurringTemplateApprover")
+  recurringRunsRequested     RecurringInvoiceRun[]      @relation("RecurringRunRequester")
+  recurringRunsApproved      RecurringInvoiceRun[]      @relation("RecurringRunApprover")
+  payrollRuns                PayrollRun[]
+  feedbacks                  Feedback[]
 
   @@index([tenantId, role])
 }
@@ -440,19 +475,19 @@ model UserTenant {
 
 /// اشتراك شركة واحدة. الشركة التي ليست ACTIVE هنا ممنوعة من استخدام البرنامج.
 model Subscription {
-  id              String             @id @default(uuid()) @db.Uuid
-  tenantId        String             @unique @db.Uuid
-  status          SubscriptionStatus @default(NONE)
-  plan            String             @default("LOCAL")
-  amountCents     Int                @default(0)
-  currency        String             @default("SAR")
-  gateway         String             @default("mock")
-  paymentOrderId  String?            @unique @db.Uuid
-  startsAt        DateTime?
-  expiresAt       DateTime?
-  activatedAt     DateTime?
-  createdAt       DateTime           @default(now())
-  updatedAt       DateTime           @updatedAt
+  id             String             @id @default(uuid()) @db.Uuid
+  tenantId       String             @unique @db.Uuid
+  status         SubscriptionStatus @default(NONE)
+  plan           String             @default("LOCAL")
+  amountCents    Int                @default(0)
+  currency       String             @default("SAR")
+  gateway        String             @default("mock")
+  paymentOrderId String?            @unique @db.Uuid
+  startsAt       DateTime?
+  expiresAt      DateTime?
+  activatedAt    DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
 
   tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   paymentOrder PaymentOrder? @relation(fields: [paymentOrderId], references: [id], onDelete: SetNull)
@@ -460,23 +495,23 @@ model Subscription {
 
 /// طلب دفع محلي قابل للربط بمزوّد لاحقاً. لا يُنشأ إلا من مدير المنصة.
 model PaymentOrder {
-  id               String            @id @default(uuid()) @db.Uuid
-  tenantId         String            @db.Uuid
-  reference        String            @unique @db.VarChar(80)
-  idempotencyKey   String            @unique @db.VarChar(120)
-  amountCents      Int
-  currency         String            @default("SAR")
-  status           PaymentOrderStatus @default(PENDING)
-  gateway          String            @default("mock")
-  createdById      String?           @db.Uuid
+  id                String             @id @default(uuid()) @db.Uuid
+  tenantId          String             @db.Uuid
+  reference         String             @unique @db.VarChar(80)
+  idempotencyKey    String             @unique @db.VarChar(120)
+  amountCents       Int
+  currency          String             @default("SAR")
+  status            PaymentOrderStatus @default(PENDING)
+  gateway           String             @default("mock")
+  createdById       String?            @db.Uuid
   /// بيانات حسابات الشركة مشفّرة AES-256-GCM؛ تُعرض مرة واحدة بعد التفعيل
-  credentialsCipher String?          @db.Text
-  paidAt           DateTime?
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  credentialsCipher String?            @db.Text
+  paidAt            DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
 
-  tenant      Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  createdBy   User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdBy    User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
   subscription Subscription?
 
   @@index([tenantId, status])
@@ -492,8 +527,8 @@ model RoleCapability {
   updatedAt    DateTime @updatedAt
   updatedById  String?  @db.Uuid
 
-  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  updatedBy  User?  @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  updatedBy User?  @relation(fields: [updatedById], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, role])
   @@index([tenantId])
@@ -522,35 +557,35 @@ model BranchCapability {
 /// جلسة كاشير يومية تُختم بكلمة المرور وتُطابق كشف الصندوق للفرع/المستخدم.
 /// بصمة HMAC تثبت محتوى الإقرار دون تخزين كلمة المرور أو إعادة إرسالها.
 model PosSession {
-  id              String          @id @default(uuid()) @db.Uuid
-  tenantId        String          @db.Uuid
-  branchId        String          @db.Uuid
-  userId          String          @db.Uuid
-  number          String
-  businessDate    String          @db.VarChar(10)
-  status          PosSessionStatus @default(OPEN)
-  openedAt        DateTime        @default(now())
-  closedAt        DateTime?
-  closedById      String?         @db.Uuid
+  id               String           @id @default(uuid()) @db.Uuid
+  tenantId         String           @db.Uuid
+  branchId         String           @db.Uuid
+  userId           String           @db.Uuid
+  number           String
+  businessDate     String           @db.VarChar(10)
+  status           PosSessionStatus @default(OPEN)
+  openedAt         DateTime         @default(now())
+  closedAt         DateTime?
+  closedById       String?          @db.Uuid
   /// قيم كشف الصندوق المحسوبة خادمياً لحظة الختام (نقد فقط)
-  expectedOpening Decimal?        @db.Decimal(14, 2)
-  expectedInflow  Decimal?        @db.Decimal(14, 2)
-  expectedOutflow Decimal?        @db.Decimal(14, 2)
-  expectedClosing Decimal?        @db.Decimal(14, 2)
+  expectedOpening  Decimal?         @db.Decimal(14, 2)
+  expectedInflow   Decimal?         @db.Decimal(14, 2)
+  expectedOutflow  Decimal?         @db.Decimal(14, 2)
+  expectedClosing  Decimal?         @db.Decimal(14, 2)
   /// العدّ الفعلي الذي أقرّ به الكاشير والفرق عن الكشف
-  declaredCash    Decimal?        @db.Decimal(14, 2)
-  difference      Decimal?        @db.Decimal(14, 2)
-  differenceReason String?        @db.VarChar(300)
+  declaredCash     Decimal?         @db.Decimal(14, 2)
+  difference       Decimal?         @db.Decimal(14, 2)
+  differenceReason String?          @db.VarChar(300)
   /// HMAC-SHA256 over canonical close payload — لا يُخزَّن السر في قاعدة البيانات
-  fingerprint     String?         @db.Char(64)
+  fingerprint      String?          @db.Char(64)
   statementEntries Int?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
 
-  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  branch    Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  user      User   @relation("PosSessionCashier", fields: [userId], references: [id])
-  closedBy  User?  @relation("PosSessionCloser", fields: [closedById], references: [id], onDelete: SetNull)
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  user     User   @relation("PosSessionCashier", fields: [userId], references: [id])
+  closedBy User?  @relation("PosSessionCloser", fields: [closedById], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, branchId, userId, businessDate])
   @@unique([tenantId, number])
@@ -618,35 +653,36 @@ model Category {
 }
 
 model Product {
-  id            String       @id @default(uuid()) @db.Uuid
-  tenantId      String       @db.Uuid
-  categoryId    String?      @db.Uuid
+  id            String      @id @default(uuid()) @db.Uuid
+  tenantId      String      @db.Uuid
+  categoryId    String?     @db.Uuid
   name          String
   nameAr        String?
   sku           String?
   barcode       String?
-  description   String?      @db.Text
-  unit          ProductUnit  @default(PIECE)
-  purchasePrice Decimal      @default(0) @db.Decimal(15, 2)
-  salePrice     Decimal      @db.Decimal(15, 2)
-  vatRate       Decimal      @default(0.15) @db.Decimal(5, 4)
-  vatIncluded   Boolean      @default(false) // هل سعر البيع شامل للضريبة؟
+  description   String?     @db.Text
+  unit          ProductUnit @default(PIECE)
+  purchasePrice Decimal     @default(0) @db.Decimal(15, 2)
+  salePrice     Decimal     @db.Decimal(15, 2)
+  vatRate       Decimal     @default(0.15) @db.Decimal(5, 4)
+  vatIncluded   Boolean     @default(false) // هل سعر البيع شامل للضريبة؟
   imageUrl      String?
-  isActive      Boolean      @default(true)
-  trackStock    Boolean      @default(true)
-  reorderLevel  Decimal      @default(0) @db.Decimal(15, 4)
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  isActive      Boolean     @default(true)
+  trackStock    Boolean     @default(true)
+  reorderLevel  Decimal     @default(0) @db.Decimal(15, 4)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
 
-  tenant         Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  category       Category?        @relation(fields: [categoryId], references: [id])
-  stocks         Stock[]
-  stockMovements  StockMovement[]
-  invoiceLines    InvoiceLine[]
-  quotationLines  QuotationLine[]
-  salesOrderLines SalesOrderLine[]
-  purchaseOrderLines PurchaseOrderLine[]
-  supplierInvoiceLines SupplierInvoiceLine[]
+  tenant                 Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category               Category?              @relation(fields: [categoryId], references: [id])
+  stocks                 Stock[]
+  stockMovements         StockMovement[]
+  invoiceLines           InvoiceLine[]
+  quotationLines         QuotationLine[]
+  salesOrderLines        SalesOrderLine[]
+  purchaseOrderLines     PurchaseOrderLine[]
+  supplierInvoiceLines   SupplierInvoiceLine[]
+  recurringTemplateLines RecurringInvoiceLine[]
 
   @@unique([tenantId, sku])
   @@unique([tenantId, barcode])
@@ -683,7 +719,7 @@ model StockMovement {
   type      StockMovementType
   quantity  Decimal           @db.Decimal(15, 4) // موجب للوارد، سالب للصادر
   unitCost  Decimal?          @db.Decimal(15, 2)
-  reference String?                              // رقم الفاتورة / أمر الشراء
+  reference String? // رقم الفاتورة / أمر الشراء
   note      String?
   createdAt DateTime          @default(now())
 
@@ -705,7 +741,7 @@ model Customer {
   type      CustomerType @default(INDIVIDUAL)
   name      String
   nameAr    String?
-  vatNumber String?                       // رقم الضريبي (إلزامي للـ B2B)
+  vatNumber String? // رقم الضريبي (إلزامي للـ B2B)
   crNumber  String?
   phone     String?
   email     String?
@@ -717,11 +753,12 @@ model Customer {
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
-  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  invoices    Invoice[]
-  quotations  Quotation[]
-  salesOrders SalesOrder[]
-  vouchers    Voucher[]
+  tenant             Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoices           Invoice[]
+  quotations         Quotation[]
+  salesOrders        SalesOrder[]
+  recurringTemplates RecurringInvoiceTemplate[]
+  vouchers           Voucher[]
 
   @@unique([tenantId, vatNumber])
   @@index([tenantId, phone])
@@ -733,29 +770,29 @@ model Customer {
 // ============================================================
 
 model Employee {
-  id             String        @id @default(uuid()) @db.Uuid
-  tenantId       String        @db.Uuid
-  branchId       String?       @db.Uuid
-  employeeNumber String        @db.VarChar(40)
-  nameAr         String        @db.VarChar(160)
-  name           String?       @db.VarChar(160)
-  nationalId     String?       @db.VarChar(20)
-  jobTitle       String        @db.VarChar(120)
-  department     String?       @db.VarChar(120)
-  phone          String?       @db.VarChar(40)
-  email          String?       @db.VarChar(160)
-  hireDate       DateTime      @db.Date
+  id             String         @id @default(uuid()) @db.Uuid
+  tenantId       String         @db.Uuid
+  branchId       String?        @db.Uuid
+  employeeNumber String         @db.VarChar(40)
+  nameAr         String         @db.VarChar(160)
+  name           String?        @db.VarChar(160)
+  nationalId     String?        @db.VarChar(20)
+  jobTitle       String         @db.VarChar(120)
+  department     String?        @db.VarChar(120)
+  phone          String?        @db.VarChar(40)
+  email          String?        @db.VarChar(160)
+  hireDate       DateTime       @db.Date
   status         EmployeeStatus @default(ACTIVE)
   salaryCents    Int
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
 
-  tenant         Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  branch         Branch?       @relation(fields: [branchId], references: [id], onDelete: SetNull)
-  contracts      EmploymentContract[]
-  leaves         LeaveRequest[]
-  attendance     AttendanceRecord[]
-  payrollLines   PayrollLine[]
+  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch       Branch?              @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  contracts    EmploymentContract[]
+  leaves       LeaveRequest[]
+  attendance   AttendanceRecord[]
+  payrollLines PayrollLine[]
 
   @@unique([tenantId, employeeNumber])
   @@index([tenantId, status])
@@ -776,28 +813,28 @@ model EmploymentContract {
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 
-  tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employee     Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, employeeId])
   @@index([tenantId, status])
 }
 
 model LeaveRequest {
-  id        String      @id @default(uuid()) @db.Uuid
-  tenantId  String      @db.Uuid
-  employeeId String     @db.Uuid
-  type      LeaveType   @default(ANNUAL)
-  startDate DateTime    @db.Date
-  endDate   DateTime    @db.Date
-  days      Int
-  reason    String?     @db.Text
-  status    LeaveStatus @default(PENDING)
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  id         String      @id @default(uuid()) @db.Uuid
+  tenantId   String      @db.Uuid
+  employeeId String      @db.Uuid
+  type       LeaveType   @default(ANNUAL)
+  startDate  DateTime    @db.Date
+  endDate    DateTime    @db.Date
+  days       Int
+  reason     String?     @db.Text
+  status     LeaveStatus @default(PENDING)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
 
-  tenant    Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employee  Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, status])
   @@index([tenantId, employeeId, startDate])
@@ -814,8 +851,8 @@ model AttendanceRecord {
   createdAt  DateTime         @default(now())
   updatedAt  DateTime         @updatedAt
 
-  tenant     Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employee   Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, employeeId, date])
   @@index([tenantId, date])
@@ -824,39 +861,39 @@ model AttendanceRecord {
 model PayrollRun {
   id          String           @id @default(uuid()) @db.Uuid
   tenantId    String           @db.Uuid
-  month       String           @db.VarChar(7)   // YYYY-MM
+  month       String           @db.VarChar(7) // YYYY-MM
   status      PayrollRunStatus @default(DRAFT)
   exportedAt  DateTime?
   createdById String?          @db.Uuid
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
-  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  createdBy   User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  lines       PayrollLine[]
+  tenant    Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdBy User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  lines     PayrollLine[]
 
   @@unique([tenantId, month])
 }
 
 model PayrollLine {
-  id              String @id @default(uuid()) @db.Uuid
-  tenantId        String @db.Uuid
-  runId           String @db.Uuid
-  employeeId      String @db.Uuid
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @db.Uuid
+  runId           String   @db.Uuid
+  employeeId      String   @db.Uuid
   baseCents       Int
-  allowancesCents Int    @default(0)
-  deductionsCents Int    @default(0)
+  allowancesCents Int      @default(0)
+  deductionsCents Int      @default(0)
   netCents        Int
-  presentDays     Int    @default(0)
-  absentDays      Int    @default(0)
-  leaveDays       Int    @default(0)
-  note            String? @db.Text
+  presentDays     Int      @default(0)
+  absentDays      Int      @default(0)
+  leaveDays       Int      @default(0)
+  note            String?  @db.Text
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run             PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
-  employee        Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  tenant   Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run      PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  employee Employee   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 
   @@unique([runId, employeeId])
   @@index([tenantId, runId])
@@ -867,28 +904,28 @@ model PayrollLine {
 // ============================================================
 
 model Invoice {
-  id         String        @id @default(uuid()) @db.Uuid
-  tenantId   String        @db.Uuid
-  branchId   String        @db.Uuid
-  cashierId  String?       @db.Uuid
-  customerId String?       @db.Uuid
+  id           String  @id @default(uuid()) @db.Uuid
+  tenantId     String  @db.Uuid
+  branchId     String  @db.Uuid
+  cashierId    String? @db.Uuid
+  customerId   String? @db.Uuid
   /// أمر البيع الذي أنتج هذه الفاتورة (إن وُجد)
-  salesOrderId String?     @db.Uuid
+  salesOrderId String? @db.Uuid
 
   // ---------- هوية الفاتورة (ZATCA) ----------
   /// UUID فريد لكل فاتورة (يُرسل في عنصر UUID بصيغة UBL)
-  uuid          String  @unique @default(uuid()) @db.Uuid
+  uuid          String @unique @default(uuid()) @db.Uuid
   /// Invoice Counter Value — عداد تسلسلي لكل جهاز/فرع (لا يتكرر أبدًا)
   icv           Int
   /// رقم الفاتورة المحلي للعرض (مثال: INV-2026-00001)
   invoiceNumber String
 
   // ---------- النوع والحالة ----------
-  type       InvoiceType   @default(SIMPLIFIED)
-  status     InvoiceStatus @default(DRAFT)
-  issueDate  DateTime      @db.Date
-  issueTime  DateTime      @db.Time
-  dueDate    DateTime?     @db.Date
+  type      InvoiceType   @default(SIMPLIFIED)
+  status    InvoiceStatus @default(DRAFT)
+  issueDate DateTime      @db.Date
+  issueTime DateTime      @db.Time
+  dueDate   DateTime?     @db.Date
 
   // ---------- بيانات البائع (Seller) ----------
   sellerName      String
@@ -897,36 +934,36 @@ model Invoice {
   sellerCrNumber  String?
 
   // ---------- بيانات المشتري (Buyer) — للفواتير B2B ----------
-  buyerName       String?
-  buyerVatNumber  String?
-  buyerAddress    String?
-  buyerCrNumber   String?
-  buyerPhone      String?
-  buyerEmail      String?
+  buyerName      String?
+  buyerVatNumber String?
+  buyerAddress   String?
+  buyerCrNumber  String?
+  buyerPhone     String?
+  buyerEmail     String?
 
   // ---------- المبالغ ----------
   currency          String  @default("SAR")
-  subtotal          Decimal @db.Decimal(15, 2)                       // قبل الخصم والضريبة
+  subtotal          Decimal @db.Decimal(15, 2) // قبل الخصم والضريبة
   discountAmount    Decimal @default(0) @db.Decimal(15, 2)
-  totalExcludingVat Decimal @db.Decimal(15, 2)                       // المجموع الخاضع للضريبة
+  totalExcludingVat Decimal @db.Decimal(15, 2) // المجموع الخاضع للضريبة
   vatRate           Decimal @default(0.15) @db.Decimal(5, 4)
   vatAmount         Decimal @db.Decimal(15, 2)
-  totalIncludingVat Decimal @db.Decimal(15, 2)                       // إجمالي الفاتورة (الحقل 4 في QR)
+  totalIncludingVat Decimal @db.Decimal(15, 2) // إجمالي الفاتورة (الحقل 4 في QR)
   amountDue         Decimal @db.Decimal(15, 2)
 
   // ---------- التشفير والربط (ZATCA Crypto) ----------
   /// رمز الاستجابة السريعة: TLV مُرمّز Base64 (الحقول الخمسة)
-  qrCode           String?  @db.Text
+  qrCode           String? @db.Text
   /// SHA-256 hash للفاتورة (XML المُوحّد)
-  invoiceHash      String?  @db.VarChar(128)
+  invoiceHash      String? @db.VarChar(128)
   /// hash الفاتورة السابقة — لربط السلسلة (Hash Chain)
-  previousHash     String?  @db.VarChar(128)
+  previousHash     String? @db.VarChar(128)
   /// ملف UBL 2.1 XML الخام
-  xmlContent       String?  @db.Text
+  xmlContent       String? @db.Text
   /// ملف XML بعد التوقيع الرقمي
-  signedXml        String?  @db.Text
+  signedXml        String? @db.Text
   /// الختم المشفّر (Cryptographic Stamp / Digital Signature)
-  digitalSignature String?  @db.Text
+  digitalSignature String? @db.Text
 
   // ---------- الدفع والطباعة ----------
   paymentMethod PaymentMethod @default(CASH)
@@ -940,18 +977,19 @@ model Invoice {
   updatedAt DateTime @updatedAt
 
   // ---------- العلاقات ----------
-  tenant      Tenant              @relation(fields: [tenantId], references: [id])
-  branch      Branch              @relation(fields: [branchId], references: [id])
-  cashier     User?               @relation(fields: [cashierId], references: [id])
-  customer    Customer?           @relation(fields: [customerId], references: [id])
-  salesOrder  SalesOrder?         @relation(fields: [salesOrderId], references: [id])
-  lines       InvoiceLine[]
-  payments    InvoicePayment[]
-  submissions InvoiceSubmission[]
+  tenant       Tenant               @relation(fields: [tenantId], references: [id])
+  branch       Branch               @relation(fields: [branchId], references: [id])
+  cashier      User?                @relation(fields: [cashierId], references: [id])
+  customer     Customer?            @relation(fields: [customerId], references: [id])
+  salesOrder   SalesOrder?          @relation(fields: [salesOrderId], references: [id])
+  lines        InvoiceLine[]
+  payments     InvoicePayment[]
+  submissions  InvoiceSubmission[]
   journalEntry JournalEntry?
+  recurringRun RecurringInvoiceRun?
 
   @@unique([tenantId, invoiceNumber])
-  @@unique([branchId, icv])   // ضمان عدم تكرار العداد التسلسلي
+  @@unique([branchId, icv]) // ضمان عدم تكرار العداد التسلسلي
   @@index([tenantId, issueDate])
   @@index([tenantId, branchId, icv])
   @@index([tenantId, status])
@@ -962,19 +1000,19 @@ model Invoice {
 }
 
 model InvoiceLine {
-  id             String   @id @default(uuid()) @db.Uuid
-  invoiceId      String   @db.Uuid
-  productId      String?  @db.Uuid
+  id             String  @id @default(uuid()) @db.Uuid
+  invoiceId      String  @db.Uuid
+  productId      String? @db.Uuid
   lineNumber     Int
-  itemName       String                       // اسم الصنف كما يظهر بالفاتورة
-  itemCode       String?                      // رمز الصنف (SKU)
+  itemName       String // اسم الصنف كما يظهر بالفاتورة
+  itemCode       String? // رمز الصنف (SKU)
   barcode        String?
-  quantity       Decimal  @db.Decimal(15, 4)
-  unitPrice      Decimal  @db.Decimal(15, 2)
-  discountAmount Decimal  @default(0) @db.Decimal(15, 2)
-  taxRate        Decimal  @default(0.15) @db.Decimal(5, 4)
-  taxAmount      Decimal  @db.Decimal(15, 2)
-  lineTotal      Decimal  @db.Decimal(15, 2)  // شامل الضريبة
+  quantity       Decimal @db.Decimal(15, 4)
+  unitPrice      Decimal @db.Decimal(15, 2)
+  discountAmount Decimal @default(0) @db.Decimal(15, 2)
+  taxRate        Decimal @default(0.15) @db.Decimal(5, 4)
+  taxAmount      Decimal @db.Decimal(15, 2)
+  lineTotal      Decimal @db.Decimal(15, 2) // شامل الضريبة
 
   invoice Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   product Product? @relation(fields: [productId], references: [id])
@@ -988,7 +1026,7 @@ model InvoicePayment {
   invoiceId String        @db.Uuid
   method    PaymentMethod
   amount    Decimal       @db.Decimal(15, 2)
-  reference String?                        // رقم العملية للبطاقة/التحويل
+  reference String? // رقم العملية للبطاقة/التحويل
   paidAt    DateTime      @default(now())
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
@@ -1017,9 +1055,9 @@ model ZATCACertificate {
   id          String    @id @default(uuid()) @db.Uuid
   tenantId    String    @db.Uuid
   branchId    String    @db.Uuid
-  environment String    @default("sandbox")   // sandbox | production
-  csid        String?   @db.Text              // شهادة الجهاز من onboarding
-  privateKey  String?   @db.Text              // يُفضّل تخزينها في KMS/Secret Manager
+  environment String    @default("sandbox") // sandbox | production
+  csid        String?   @db.Text // شهادة الجهاز من onboarding
+  privateKey  String?   @db.Text // يُفضّل تخزينها في KMS/Secret Manager
   certificate String?   @db.Text
   secret      String?   @db.Text
   token       String?   @db.Text
@@ -1065,7 +1103,7 @@ model Account {
   id          String        @id @default(uuid()) @db.Uuid
   tenantId    String        @db.Uuid
   parentId    String?       @db.Uuid
-  code        String                        // رقم الحساب (مثال: 1010)
+  code        String // رقم الحساب (مثال: 1010)
   name        String
   nameAr      String?
   type        AccountType
@@ -1076,9 +1114,9 @@ model Account {
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
-  tenant              Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  parent              Account?              @relation("AccountTree", fields: [parentId], references: [id])
-  children            Account[]             @relation("AccountTree")
+  tenant              Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parent              Account?             @relation("AccountTree", fields: [parentId], references: [id])
+  children            Account[]            @relation("AccountTree")
   journalLines        JournalEntryLine[]
   taxDeclarationLines TaxDeclarationLine[]
   cashVouchers        Voucher[]            @relation("VoucherCashAccount")
@@ -1090,28 +1128,28 @@ model Account {
 
 /// القيود اليومية
 model JournalEntry {
-  id          String             @id @default(uuid()) @db.Uuid
-  tenantId    String             @db.Uuid
-  entryNumber String                             // رقم القيد
-  date        DateTime           @db.Date
-  description String?
-  source      JournalEntrySource @default(MANUAL)
-  reference   String?                            // رقم المستند المرجعي
-  invoiceId   String?            @unique @db.Uuid  // قيد واحد لكل فاتورة مبيعات
-  supplierInvoiceId String?      @db.Uuid          // قيد فاتورة مورد (العكس لا يرتبط بها)
-  createdById String?            @db.Uuid
-  periodId    String?            @db.Uuid
-  status      JournalEntryStatus @default(POSTED)
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @updatedAt
+  id                String             @id @default(uuid()) @db.Uuid
+  tenantId          String             @db.Uuid
+  entryNumber       String // رقم القيد
+  date              DateTime           @db.Date
+  description       String?
+  source            JournalEntrySource @default(MANUAL)
+  reference         String? // رقم المستند المرجعي
+  invoiceId         String?            @unique @db.Uuid // قيد واحد لكل فاتورة مبيعات
+  supplierInvoiceId String?            @db.Uuid // قيد فاتورة مورد (العكس لا يرتبط بها)
+  createdById       String?            @db.Uuid
+  periodId          String?            @db.Uuid
+  status            JournalEntryStatus @default(POSTED)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
 
-  tenant    Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  invoice   Invoice?           @relation(fields: [invoiceId], references: [id])
-  supplierInvoice SupplierInvoice? @relation(fields: [supplierInvoiceId], references: [id])
-  createdBy User?              @relation(fields: [createdById], references: [id])
-  period    FiscalPeriod?      @relation(fields: [periodId], references: [id])
-  lines     JournalEntryLine[]
-  voucher   Voucher?           @relation("VoucherJournal")
+  tenant          Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoice         Invoice?           @relation(fields: [invoiceId], references: [id])
+  supplierInvoice SupplierInvoice?   @relation(fields: [supplierInvoiceId], references: [id])
+  createdBy       User?              @relation(fields: [createdById], references: [id])
+  period          FiscalPeriod?      @relation(fields: [periodId], references: [id])
+  lines           JournalEntryLine[]
+  voucher         Voucher?           @relation("VoucherJournal")
 
   @@unique([tenantId, entryNumber])
   @@index([tenantId, date])
@@ -1139,7 +1177,7 @@ model JournalEntryLine {
 model DocumentCounter {
   id        String   @id @default(uuid()) @db.Uuid
   tenantId  String   @db.Uuid
-  key       String   @db.VarChar(40)   // مثال: JE-2026 | RV-2026 | PV-2026
+  key       String   @db.VarChar(40) // مثال: JE-2026 | RV-2026 | PV-2026
   lastValue Int      @default(0)
   updatedAt DateTime @updatedAt
 
@@ -1150,43 +1188,43 @@ model DocumentCounter {
 
 /// سند قبض أو صرف — يُنشئ قيداً محاسبياً متوازناً في نفس المعاملة
 model Voucher {
-  id               String        @id @default(uuid()) @db.Uuid
-  tenantId         String        @db.Uuid
-  type             VoucherType
-  accountKind      VoucherAccountKind @default(CASH)
-  branchId         String?       @db.Uuid
-  number           String        @db.VarChar(40)
-  date             DateTime      @db.Date
+  id                String             @id @default(uuid()) @db.Uuid
+  tenantId          String             @db.Uuid
+  type              VoucherType
+  accountKind       VoucherAccountKind @default(CASH)
+  branchId          String?            @db.Uuid
+  number            String             @db.VarChar(40)
+  date              DateTime           @db.Date
   /// الحساب المالي الذي تحرّك النقد (نقدية / بنك)
-  accountId        String        @db.Uuid
+  accountId         String             @db.Uuid
   /// الحساب المقابل (عميل / مورد / مصروف / إيراد)
-  counterAccountId String        @db.Uuid
-  customerId       String?       @db.Uuid
-  supplierId       String?       @db.Uuid
+  counterAccountId  String             @db.Uuid
+  customerId        String?            @db.Uuid
+  supplierId        String?            @db.Uuid
   /// سند دفع واحد لكل فاتورة مورد؛ القيد العكسي لا يُنشئ سنداً بديلاً
-  supplierInvoiceId String?      @unique @db.Uuid
-  partyName        String        @db.VarChar(160)
-  amount           Decimal       @db.Decimal(15, 2)
-  method           PaymentMethod @default(CASH)
-  reference        String?       @db.VarChar(120)
-  description      String?       @db.Text
-  status           VoucherStatus @default(POSTED)
-  journalEntryId   String?       @unique @db.Uuid
-  createdById      String?       @db.Uuid
-  cancelledAt      DateTime?
-  cancelReason     String?       @db.Text
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  supplierInvoiceId String?            @unique @db.Uuid
+  partyName         String             @db.VarChar(160)
+  amount            Decimal            @db.Decimal(15, 2)
+  method            PaymentMethod      @default(CASH)
+  reference         String?            @db.VarChar(120)
+  description       String?            @db.Text
+  status            VoucherStatus      @default(POSTED)
+  journalEntryId    String?            @unique @db.Uuid
+  createdById       String?            @db.Uuid
+  cancelledAt       DateTime?
+  cancelReason      String?            @db.Text
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
 
-  tenant         Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  branch         Branch?       @relation("VoucherBranch", fields: [branchId], references: [id], onDelete: SetNull)
-  account        Account       @relation("VoucherCashAccount", fields: [accountId], references: [id])
-  counterAccount Account       @relation("VoucherCounterAccount", fields: [counterAccountId], references: [id])
-  customer       Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  supplier       Supplier?     @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch          Branch?          @relation("VoucherBranch", fields: [branchId], references: [id], onDelete: SetNull)
+  account         Account          @relation("VoucherCashAccount", fields: [accountId], references: [id])
+  counterAccount  Account          @relation("VoucherCounterAccount", fields: [counterAccountId], references: [id])
+  customer        Customer?        @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  supplier        Supplier?        @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   supplierInvoice SupplierInvoice? @relation(fields: [supplierInvoiceId], references: [id])
-  journalEntry   JournalEntry? @relation("VoucherJournal", fields: [journalEntryId], references: [id])
-  createdBy      User?         @relation(fields: [createdById], references: [id])
+  journalEntry    JournalEntry?    @relation("VoucherJournal", fields: [journalEntryId], references: [id])
+  createdBy       User?            @relation(fields: [createdById], references: [id])
 
   @@unique([tenantId, number])
   @@index([tenantId, date])
@@ -1196,11 +1234,11 @@ model Voucher {
 }
 
 model FiscalPeriod {
-  id        String            @id @default(uuid()) @db.Uuid
-  tenantId  String            @db.Uuid
-  name      String                              // مثال: الربع الأول 2026
-  startDate DateTime          @db.Date
-  endDate   DateTime          @db.Date
+  id        String             @id @default(uuid()) @db.Uuid
+  tenantId  String             @db.Uuid
+  name      String // مثال: الربع الأول 2026
+  startDate DateTime           @db.Date
+  endDate   DateTime           @db.Date
   status    FiscalPeriodStatus @default(OPEN)
 
   tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -1215,7 +1253,7 @@ model TaxDeclaration {
   id                String               @id @default(uuid()) @db.Uuid
   tenantId          String               @db.Uuid
   periodId          String               @db.Uuid
-  periodLabel       String                                  // مثال: 2026-Q1
+  periodLabel       String // مثال: 2026-Q1
   totalSales        Decimal              @default(0) @db.Decimal(15, 2)
   totalSalesVat     Decimal              @default(0) @db.Decimal(15, 2)
   totalPurchases    Decimal              @default(0) @db.Decimal(15, 2)
@@ -1226,9 +1264,9 @@ model TaxDeclaration {
   createdAt         DateTime             @default(now())
   updatedAt         DateTime             @updatedAt
 
-  tenant Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  period FiscalPeriod          @relation(fields: [periodId], references: [id])
-  lines   TaxDeclarationLine[]
+  tenant Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  period FiscalPeriod         @relation(fields: [periodId], references: [id])
+  lines  TaxDeclarationLine[]
 
   @@unique([tenantId, periodLabel])
 }
@@ -1254,7 +1292,7 @@ model Setting {
   tenantId String  @db.Uuid
   key      String
   value    String? @db.Text
-  category String? @default("general")   // general | receipt | zatca | accounting
+  category String? @default("general") // general | receipt | zatca | accounting
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -1262,13 +1300,13 @@ model Setting {
 }
 
 model Feedback {
-  id         String   @id @default(uuid()) @db.Uuid
-  tenantId   String   @db.Uuid
-  userId     String   @db.Uuid
-  ease       Int                          // 1–5: سهولة الاستخدام
-  fit        Int                          // 1–5: يلبي المتطلبات
-  recommend  Boolean                      // هل توصي بالمنتج؟
-  createdAt  DateTime @default(now())
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  userId    String   @db.Uuid
+  ease      Int // 1–5: سهولة الاستخدام
+  fit       Int // 1–5: يلبي المتطلبات
+  recommend Boolean // هل توصي بالمنتج؟
+  createdAt DateTime @default(now())
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1280,8 +1318,8 @@ model AuditLog {
   id        String   @id @default(uuid()) @db.Uuid
   tenantId  String   @db.Uuid
   userId    String?  @db.Uuid
-  action    String                         // CREATE / UPDATE / DELETE / LOGIN
-  entity    String                         // Invoice / Product / User ...
+  action    String // CREATE / UPDATE / DELETE / LOGIN
+  entity    String // Invoice / Product / User ...
   entityId  String?
   changes   Json?
   ipAddress String?
@@ -1336,9 +1374,9 @@ model Quotation {
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
-  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  branch      Branch           @relation(fields: [branchId], references: [id])
-  customer    Customer         @relation(fields: [customerId], references: [id])
+  tenant      Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch      Branch          @relation(fields: [branchId], references: [id])
+  customer    Customer        @relation(fields: [customerId], references: [id])
   lines       QuotationLine[]
   salesOrders SalesOrder[]
 
@@ -1425,6 +1463,90 @@ model SalesOrderLine {
 }
 
 // ============================================================
+//  الفواتير المتكررة — قالب معتمد + طلب إصدار معتمد قبل كل فاتورة
+// ============================================================
+
+model RecurringInvoiceTemplate {
+  id               String                  @id @default(uuid()) @db.Uuid
+  tenantId         String                  @db.Uuid
+  branchId         String                  @db.Uuid
+  customerId       String                  @db.Uuid
+  createdById      String                  @db.Uuid
+  name             String                  @db.VarChar(120)
+  type             InvoiceType             @default(SIMPLIFIED)
+  paymentMethod    PaymentMethod           @default(CASH)
+  frequency        RecurringFrequency
+  intervalCount    Int                     @default(1)
+  nextIssueDate    DateTime                @db.Date
+  endDate          DateTime?               @db.Date
+  maxOccurrences   Int?
+  occurrences      Int                     @default(0)
+  status           RecurringTemplateStatus @default(DRAFT)
+  approvalStatus   RecurringApprovalStatus @default(PENDING)
+  approvedById     String?                 @db.Uuid
+  approvedAt       DateTime?
+  rejectionReason  String?                 @db.Text
+  pricesIncludeVat Boolean                 @default(false)
+  notes            String?                 @db.Text
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  tenant     Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch     Branch                 @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  customer   Customer               @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdBy  User                   @relation("RecurringTemplateCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  approvedBy User?                  @relation("RecurringTemplateApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  lines      RecurringInvoiceLine[]
+  runs       RecurringInvoiceRun[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId, status, nextIssueDate])
+}
+
+model RecurringInvoiceLine {
+  id             String  @id @default(uuid()) @db.Uuid
+  templateId     String  @db.Uuid
+  lineNumber     Int
+  productId      String? @db.Uuid
+  name           String
+  code           String?
+  barcode        String?
+  quantity       Decimal @db.Decimal(15, 4)
+  unitPrice      Decimal @db.Decimal(15, 2)
+  discountAmount Decimal @default(0) @db.Decimal(15, 2)
+  taxRate        Decimal @default(0.15) @db.Decimal(5, 4)
+
+  template RecurringInvoiceTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  product  Product?                 @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@unique([templateId, lineNumber])
+}
+
+model RecurringInvoiceRun {
+  id              String             @id @default(uuid()) @db.Uuid
+  tenantId        String             @db.Uuid
+  templateId      String             @db.Uuid
+  invoiceId       String?            @db.Uuid
+  scheduledFor    DateTime           @db.Date
+  status          RecurringRunStatus @default(PENDING_APPROVAL)
+  requestedById   String             @db.Uuid
+  approvedById    String?            @db.Uuid
+  approvedAt      DateTime?
+  rejectionReason String?            @db.Text
+  createdAt       DateTime           @default(now())
+
+  tenant      Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  template    RecurringInvoiceTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  invoice     Invoice?                 @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  requestedBy User                     @relation("RecurringRunRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  approvedBy  User?                    @relation("RecurringRunApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  @@unique([templateId, scheduledFor])
+  @@unique([invoiceId])
+  @@index([tenantId, status])
+}
+
+// ============================================================
 //  المشتريات (الدفعة 1: موردون + أوامر شراء + استلام)
 // ============================================================
 
@@ -1443,7 +1565,7 @@ model Supplier {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  tenant        Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant         Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   purchaseOrders PurchaseOrder[]
   invoices       SupplierInvoice[]
   vouchers       Voucher[]
@@ -1455,7 +1577,7 @@ model Supplier {
 model PurchaseOrder {
   id             String              @id @default(uuid()) @db.Uuid
   tenantId       String              @db.Uuid
-  branchId       String              @db.Uuid   // الفرع المستلم للمخزون
+  branchId       String              @db.Uuid // الفرع المستلم للمخزون
   supplierId     String              @db.Uuid
   number         String              @db.VarChar(40)
   orderDate      DateTime            @db.Date
@@ -1473,11 +1595,11 @@ model PurchaseOrder {
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
 
-  tenant    Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  branch    Branch             @relation(fields: [branchId], references: [id])
-  supplier  Supplier           @relation(fields: [supplierId], references: [id])
-  lines     PurchaseOrderLine[]
-  invoices  SupplierInvoice[]
+  tenant   Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch   Branch              @relation(fields: [branchId], references: [id])
+  supplier Supplier            @relation(fields: [supplierId], references: [id])
+  lines    PurchaseOrderLine[]
+  invoices SupplierInvoice[]
 
   @@unique([tenantId, number])
   @@index([tenantId, status])
@@ -1501,8 +1623,8 @@ model PurchaseOrderLine {
   taxAmount        Decimal @db.Decimal(15, 2)
   lineTotal        Decimal @db.Decimal(15, 2)
 
-  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
-  product       Product?      @relation(fields: [productId], references: [id])
+  purchaseOrder PurchaseOrder         @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  product       Product?              @relation(fields: [productId], references: [id])
   invoiceLines  SupplierInvoiceLine[]
 
   @@unique([purchaseOrderId, lineNumber])
@@ -1532,14 +1654,14 @@ model SupplierInvoice {
   createdAt         DateTime              @default(now())
   updatedAt         DateTime              @updatedAt
 
-  tenant        Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  branch        Branch               @relation(fields: [branchId], references: [id])
-  supplier      Supplier             @relation(fields: [supplierId], references: [id])
-  purchaseOrder PurchaseOrder        @relation(fields: [purchaseOrderId], references: [id])
-  lines         SupplierInvoiceLine[]
-  journals      JournalEntry[]
+  tenant         Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch         Branch                @relation(fields: [branchId], references: [id])
+  supplier       Supplier              @relation(fields: [supplierId], references: [id])
+  purchaseOrder  PurchaseOrder         @relation(fields: [purchaseOrderId], references: [id])
+  lines          SupplierInvoiceLine[]
+  journals       JournalEntry[]
   paymentVoucher Voucher?
-  createdBy     User?                @relation(fields: [createdById], references: [id])
+  createdBy      User?                 @relation(fields: [createdById], references: [id])
 
   @@unique([tenantId, number])
   @@index([tenantId, supplierId, status])
@@ -1548,24 +1670,24 @@ model SupplierInvoice {
 }
 
 model SupplierInvoiceLine {
-  id                 String  @id @default(uuid()) @db.Uuid
-  supplierInvoiceId  String  @db.Uuid
-  purchaseOrderLineId String @db.Uuid
-  productId          String? @db.Uuid
-  lineNumber         Int
-  itemName           String
-  itemCode           String?
-  description        String? @db.Text
-  quantity           Decimal @db.Decimal(15, 4)
-  unitPrice          Decimal @db.Decimal(15, 2)
-  discountAmount     Decimal @default(0) @db.Decimal(15, 2)
-  taxRate            Decimal @default(0.15) @db.Decimal(5, 4)
-  taxAmount          Decimal @db.Decimal(15, 2)
-  lineTotal          Decimal @db.Decimal(15, 2)
+  id                  String  @id @default(uuid()) @db.Uuid
+  supplierInvoiceId   String  @db.Uuid
+  purchaseOrderLineId String  @db.Uuid
+  productId           String? @db.Uuid
+  lineNumber          Int
+  itemName            String
+  itemCode            String?
+  description         String? @db.Text
+  quantity            Decimal @db.Decimal(15, 4)
+  unitPrice           Decimal @db.Decimal(15, 2)
+  discountAmount      Decimal @default(0) @db.Decimal(15, 2)
+  taxRate             Decimal @default(0.15) @db.Decimal(5, 4)
+  taxAmount           Decimal @db.Decimal(15, 2)
+  lineTotal           Decimal @db.Decimal(15, 2)
 
-  supplierInvoice  SupplierInvoice  @relation(fields: [supplierInvoiceId], references: [id], onDelete: Cascade)
+  supplierInvoice   SupplierInvoice   @relation(fields: [supplierInvoiceId], references: [id], onDelete: Cascade)
   purchaseOrderLine PurchaseOrderLine @relation(fields: [purchaseOrderLineId], references: [id])
-  product          Product?         @relation(fields: [productId], references: [id])
+  product           Product?          @relation(fields: [productId], references: [id])
 
   @@unique([supplierInvoiceId, lineNumber])
   @@index([purchaseOrderLineId])
@@ -1578,15 +1700,15 @@ model SupplierInvoiceLine {
 /// حدث أمني يُسجَّل من الـ middleware أو من طبقة الصلاحيات
 model SecurityEvent {
   id        String   @id @default(uuid()) @db.Uuid
-  type      String                      // RATE_LIMIT / IP_BLOCKED / CSRF_BLOCK / LOGIN_FAILED ...
-  severity  String   @default("info")   // info / warning / critical
+  type      String // RATE_LIMIT / IP_BLOCKED / CSRF_BLOCK / LOGIN_FAILED ...
+  severity  String   @default("info") // info / warning / critical
   ip        String?
   path      String?
   method    String?
   userAgent String?
   detail    String?
   source    String   @default("middleware") // middleware / auth / api
-  tenantId  String?  @db.Uuid               // null = أحداث عامة من الـ middleware
+  tenantId  String?  @db.Uuid // null = أحداث عامة من الـ middleware
   createdAt DateTime @default(now())
 
   @@index([type, createdAt])
@@ -1597,14 +1719,14 @@ model SecurityEvent {
 
 /// قاعدة IP تُدار من مركز الأمان وتُطبَّق على طلبات الـ API
 model FirewallRule {
-  id          String   @id @default(uuid()) @db.Uuid
-  kind        String                      // IP_BLOCK / IP_ALLOW
-  value       String                      // IP أو CIDR
-  reason      String?
-  enabled     Boolean  @default(true)
-  createdBy   String?
-  tenantId    String?  @db.Uuid
-  createdAt   DateTime @default(now())
+  id        String   @id @default(uuid()) @db.Uuid
+  kind      String // IP_BLOCK / IP_ALLOW
+  value     String // IP أو CIDR
+  reason    String?
+  enabled   Boolean  @default(true)
+  createdBy String?
+  tenantId  String?  @db.Uuid
+  createdAt DateTime @default(now())
 
   @@unique([tenantId, value])
   @@index([kind, enabled])

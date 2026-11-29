@@ -10,6 +10,7 @@ export const CAPABILITIES = [
   { key: "invoices.view", label: "عرض الفواتير", group: "المبيعات والفوترة" },
   { key: "invoices.create", label: "إصدار الفواتير ونقاط البيع", group: "المبيعات والفوترة" },
   { key: "invoices.clearance", label: "تخليص فواتير B2B والإبلاغ عنها", group: "المبيعات والفوترة" },
+  { key: "invoices.recurringApprove", label: "اعتماد قوالب الفواتير المتكررة وطلبات إصدارها", group: "المبيعات والفوترة" },
   { key: "pos.session.close", label: "إقرار وختام جلسة الكاشير", group: "المبيعات والفوترة" },
   { key: "quotations.view", label: "عرض عروض الأسعار", group: "المبيعات والفوترة" },
   { key: "quotations.manage", label: "إنشاء وتعديل عروض الأسعار", group: "المبيعات والفوترة" },
@@ -60,7 +61,7 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, CapabilityMap> = {
   ADMIN: fromKeys(ALL_KEYS),
   EXECUTIVE_MANAGER: fromKeys([...BUSINESS_KEYS, "hr.view", "hr.manage"]),
   BRANCH_MANAGER: fromKeys([
-    "invoices.view", "invoices.create", "pos.session.close", "quotations.view", "quotations.manage",
+    "invoices.view", "invoices.create", "invoices.recurringApprove", "pos.session.close", "quotations.view", "quotations.manage",
     "salesOrders.view", "salesOrders.manage", "products.view", "products.manage",
     "inventory.view", "inventory.manage", "customers.view", "customers.manage",
     "accounting.view", "reports.view", "compliance.view", "pump.use",
@@ -78,12 +79,12 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, CapabilityMap> = {
   ]),
   ACCOUNTANT: fromKeys([...BUSINESS_KEYS, "hr.view"]),
   FINANCE_MANAGER: fromKeys([
-    "invoices.view", "quotations.view", "salesOrders.view", "customers.view",
+    "invoices.view", "invoices.recurringApprove", "quotations.view", "salesOrders.view", "customers.view",
     "accounting.view", "accounting.manage", "reports.view", "compliance.view",
     "branches.viewAll",
   ]),
   OPERATIONS_MANAGER: fromKeys([
-    "invoices.view", "invoices.create", "pos.session.close", "quotations.view", "quotations.manage",
+    "invoices.view", "invoices.create", "invoices.recurringApprove", "pos.session.close", "quotations.view", "quotations.manage",
     "salesOrders.view", "salesOrders.manage", "products.view", "products.manage",
     "inventory.view", "inventory.manage", "customers.view", "customers.manage",
     "accounting.view", "reports.view", "compliance.view", "pump.use", "branches.viewAll",

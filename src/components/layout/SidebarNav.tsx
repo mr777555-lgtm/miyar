@@ -32,6 +32,7 @@ const groups: Array<{ label: string; links: NavLink[] }> = [
       { href: "/sales-orders", label: "أوامر البيع", icon: "M6 3h12v18l-6-4-6 4zM9 8h6M9 12h6", capability: "salesOrders.view" },
       { href: "/customers", label: "العملاء", icon: "M16 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M9.5 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM17 11l2 2 3-3", capability: "customers.view" },
       { href: "/invoices", label: "الفواتير", icon: "M6 3h9l4 4v14H6zM15 3v5h4M9 13h7M9 17h5", capability: "invoices.view" },
+      { href: "/recurring-invoices", label: "الفواتير المتكررة", icon: "M4 4h16v16H4zM8 8h8M8 12h8M8 16h5M16 8h2v2h-2z", capability: "invoices.view" },
     ],
   },
   {

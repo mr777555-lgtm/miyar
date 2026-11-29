@@ -49,6 +49,16 @@
 
 الاستلام يزيد `Stock` وينشئ `StockMovement` بنوع `PURCHASE` داخل معاملة واحدة تحت قفل استشاري ومفتاح idempotency. الفاتورة تُنشئ قيداً متوازناً فقط بلا حركة مخزون؛ سند الصرف واحد لكل فاتورة (قيد فريد) يمنع التجاوز، والإلغاء بقيد عكسي بلا حذف. الذمم الدائنة **مشتقة** من الفواتير المرحّلة مطروحاً منها سندات الدفع المرحّلة — لا حقل رصيد يدوي.
 
+### 3.2 الفواتير المتكررة (الدفعة 3)
+
+| الجدول | الغرض | أهم الحقول |
+| --- | --- | --- |
+| `RecurringInvoiceTemplate` | قالب فاتورة دورية داخل فرع/شركة | `frequency` (WEEKLY/MONTHLY/QUARTERLY/YEARLY)، `intervalCount`، `nextIssueDate`، `endDate`، `maxOccurrences`، `occurrences`؛ حالتا `status` و`approvalStatus` منفصلتان، والقالب الجديد `DRAFT/PENDING` دائماً |
+| `RecurringInvoiceLine` | بنود القالب (منتج أو صنف حر) | `productId` اختياري، `quantity`، `unitPrice`، `discountAmount`، `taxRate` |
+| `RecurringInvoiceRun` | طلب إصدار لكل استحقاق | `scheduledFor` فريد لكل قالب، `status` (PENDING_APPROVAL/GENERATED/REJECTED/FAILED)، `invoiceId` فريد، `requestedById`/`approvedById` منفصلان لفصل المهام |
+
+الاعتماد حدث مسجّل في `AuditLog` ولا يمكن لمن أنشأ القالب أو طلب الإصدار أن يعتمده (إلا المتحكمPlatform Admin استثناءً مقصوداً للنشر أحادي المستخدم). أي تعديل كامل للقالب يُعيده إلى `DRAFT/PENDING` ويُرفض الطلبات المعلّقة. الفاتورة لا تُصدر إلا عند اعتماد الطلب، عبر `issueInvoice` ذاتها — لا سلسلة ZATCA ولا قيد ولا حركة مخزون مكرّرة. الرفض/الإلغاء لا ينشئان فاتورة، والموعد التالي يتقدّم فقط عند نجاح الإصدار.
+
 ---
 
 ## 4. الفواتير — حقول الفوترة الإلكترونية (الأهم)
