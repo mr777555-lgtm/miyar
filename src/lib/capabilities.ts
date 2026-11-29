@@ -21,6 +21,8 @@ export const CAPABILITIES = [
   { key: "inventory.manage", label: "تعديل المخزون", group: "المنتجات والمخزون" },
   { key: "customers.view", label: "عرض العملاء", group: "العملاء" },
   { key: "customers.manage", label: "إضافة وتعديل العملاء", group: "العملاء" },
+  { key: "purchase.view", label: "عرض الموردين وأوامر الشراء", group: "المشتريات" },
+  { key: "purchase.manage", label: "إدارة الموردين واستلام أوامر الشراء", group: "المشتريات" },
   { key: "accounting.view", label: "عرض المحاسبة والقيود والسندات", group: "المحاسبة والتقارير" },
   { key: "accounting.manage", label: "تعديل القيود والسندات وشجرة الحسابات", group: "المحاسبة والتقارير" },
   { key: "reports.view", label: "عرض التقارير والإقرار الضريبي", group: "المحاسبة والتقارير" },
@@ -88,18 +90,20 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, CapabilityMap> = {
   ]),
   PURCHASING_MANAGER: fromKeys([
     "invoices.view", "salesOrders.view", "products.view", "products.manage",
-    "inventory.view", "inventory.manage", "reports.view", "pump.use", "branches.viewAll",
+    "inventory.view", "inventory.manage", "purchase.view", "purchase.manage",
+    "reports.view", "pump.use", "branches.viewAll",
   ]),
   WAREHOUSE_MANAGER: fromKeys([
     "invoices.view", "salesOrders.view", "products.view", "products.manage",
-    "inventory.view", "inventory.manage", "reports.view", "pump.use", "branches.viewAll",
+    "inventory.view", "inventory.manage", "purchase.view", "purchase.manage",
+    "reports.view", "pump.use", "branches.viewAll",
   ]),
   QUALITY_MANAGER: fromKeys([
     "salesOrders.view", "products.view", "inventory.view", "reports.view", "pump.use",
   ]),
   AUDITOR: fromKeys([
     "invoices.view", "quotations.view", "salesOrders.view", "products.view",
-    "inventory.view", "customers.view", "accounting.view", "reports.view",
+    "inventory.view", "customers.view", "purchase.view", "accounting.view", "reports.view",
     "compliance.view", "branches.viewAll",
   ]),
   ENGINEER: fromKeys([
@@ -127,6 +131,7 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, CapabilityMap> = {
   ]),
   STORE_KEEPER: fromKeys([
     "salesOrders.view", "products.view", "inventory.view", "inventory.manage",
+    "purchase.view", "purchase.manage",
   ]),
   CUSTOMER_SERVICE: fromKeys([
     "invoices.view", "quotations.view", "salesOrders.view",

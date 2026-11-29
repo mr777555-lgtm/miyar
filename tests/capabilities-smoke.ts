@@ -50,6 +50,18 @@ async function main() {
   assert.equal(DEFAULT_CAPABILITIES.EXECUTIVE_MANAGER["zatca.manage"], false);
   assert.equal(DEFAULT_CAPABILITIES.WAREHOUSE_MANAGER["inventory.manage"], true);
   assert.equal(DEFAULT_CAPABILITIES.WAREHOUSE_MANAGER["accounting.view"], false);
+
+  // المشتريات: مدير المشتريات والمستودع يستلمان، والمدقق يقرأ فقط، والكاشير لا يرى شيئاً
+  assert.equal(DEFAULT_CAPABILITIES.PURCHASING_MANAGER["purchase.view"], true);
+  assert.equal(DEFAULT_CAPABILITIES.PURCHASING_MANAGER["purchase.manage"], true);
+  assert.equal(DEFAULT_CAPABILITIES.WAREHOUSE_MANAGER["purchase.manage"], true);
+  assert.equal(DEFAULT_CAPABILITIES.STORE_KEEPER["purchase.manage"], true);
+  assert.equal(DEFAULT_CAPABILITIES.AUDITOR["purchase.view"], true);
+  assert.equal(DEFAULT_CAPABILITIES.AUDITOR["purchase.manage"], false);
+  assert.equal(DEFAULT_CAPABILITIES.CASHIER["purchase.view"], false);
+  assert.equal(DEFAULT_CAPABILITIES.CASHIER["purchase.manage"], false);
+  assert.equal(normalizeCapabilities(null)["purchase.manage"], false, "المفتاح الجديد fail-closed");
+
   assert.equal(DEFAULT_CAPABILITIES.AUDITOR["accounting.view"], true);
   assert.equal(DEFAULT_CAPABILITIES.AUDITOR["accounting.manage"], false);
   assert.equal(DEFAULT_CAPABILITIES.ENGINEER["pump.use"], true);

@@ -61,6 +61,45 @@ export const createSalesOrderSchema = z.object({
   });
 });
 
+export const createSupplierSchema = z.object({
+  name: z.string().min(2, "اسم المورد مطلوب").max(200),
+  nameAr: z.string().max(200).optional().nullable(),
+  vatNumber: z.string().regex(/^\d{15}$/, "الرقم الضريبي يجب أن يتكوّن من 15 رقمًا").optional().nullable(),
+  crNumber: z.string().max(50).optional().nullable(),
+  contactName: z.string().max(120).optional().nullable(),
+  phone: z.string().max(50).optional().nullable(),
+  email: z.string().email("بريد إلكتروني غير صالح").max(120).optional().nullable(),
+  address: z.string().max(1000).optional().nullable(),
+  isActive: z.boolean().optional(),
+  idempotencyKey: z.string().optional(),
+});
+
+export const createPurchaseOrderSchema = z.object({
+  supplierId: z.string().uuid(),
+  orderDate: isoDateSchema,
+  expectedDate: isoDateSchema.optional().nullable(),
+  reference: z.string().max(120).optional().nullable(),
+  notes: z.string().max(2000).optional().nullable(),
+  vatRate: z.coerce.number().min(0).max(1).optional(),
+  idempotencyKey: z.string().optional(),
+  lines: z.array(documentLineSchema).min(1, "أمر الشراء يحتاج صنفًا واحدًا على الأقل").max(200, "عدد الأصناف يتجاوز الحد المسموح"),
+}).superRefine((data, ctx) => {
+  if (data.expectedDate && data.expectedDate < data.orderDate) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["expectedDate"], message: "تاريخ التوقع لا يمكن أن يكون قبل تاريخ الطلب" });
+  }
+  data.lines.forEach((line, index) => {
+    if ((line.discountAmount ?? 0) > line.quantity * line.unitPrice) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["lines", index, "discountAmount"], message: "الخصم لا يتجاوز قيمة الصنف" });
+    }
+  });
+});
+
+export const receivePurchaseOrderSchema = z.object({
+  quantities: z.record(z.string().uuid(), z.coerce.number().finite().nonnegative()).optional(),
+  idempotencyKey: z.string().optional(),
+  note: z.string().max(500).optional().nullable(),
+});
+
 export const documentStatusSchema = z.object({
   status: z.enum([
     "DRAFT", "SENT", "ACCEPTED", "REJECTED", "EXPIRED", "CONVERTED", "CANCELLED",

@@ -3,6 +3,7 @@ import { prisma } from "./prisma";
 export type OwnedModel =
   | "branch"
   | "customer"
+  | "supplier"
   | "product"
   | "category"
   | "account"
@@ -20,6 +21,7 @@ export async function assertOwned(
   const counters: Record<OwnedModel, (ids: string[]) => Promise<number>> = {
     branch: (ids) => prisma.branch.count({ where: { tenantId, id: { in: ids } } }),
     customer: (ids) => prisma.customer.count({ where: { tenantId, id: { in: ids } } }),
+    supplier: (ids) => prisma.supplier.count({ where: { tenantId, id: { in: ids } } }),
     product: (ids) => prisma.product.count({ where: { tenantId, id: { in: ids } } }),
     category: (ids) => prisma.category.count({ where: { tenantId, id: { in: ids } } }),
     account: (ids) => prisma.account.count({ where: { tenantId, id: { in: ids } } }),

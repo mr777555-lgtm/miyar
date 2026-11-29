@@ -142,6 +142,14 @@ enum SalesOrderStatus {
   CANCELLED           // ملغي
 }
 
+enum PurchaseOrderStatus {
+  DRAFT              // مسودة
+  APPROVED           // معتمدة — جاهزة للاستلام
+  PARTIALLY_RECEIVED // استلام جزئي
+  RECEIVED           // استلام كامل
+  CANCELLED          // ملغية قبل أي استلام
+}
+
 enum ProductUnit {
   PIECE
   BOX
@@ -308,6 +316,8 @@ model Tenant {
   idempotencyKeys IdempotencyKey[]
   quotations      Quotation[]
   salesOrders     SalesOrder[]
+  suppliers       Supplier[]
+  purchaseOrders  PurchaseOrder[]
   members         UserTenant[]
   subscription    Subscription?
   paymentOrders   PaymentOrder[]
@@ -355,6 +365,7 @@ model Branch {
   certificates   ZATCACertificate[]
   quotations     Quotation[]
   salesOrders    SalesOrder[]
+  purchaseOrders PurchaseOrder[]
   vouchers       Voucher[]            @relation("VoucherBranch")
   employees      Employee[]
 
@@ -625,6 +636,7 @@ model Product {
   invoiceLines    InvoiceLine[]
   quotationLines  QuotationLine[]
   salesOrderLines SalesOrderLine[]
+  purchaseOrderLines PurchaseOrderLine[]
 
   @@unique([tenantId, sku])
   @@unique([tenantId, barcode])
@@ -1392,6 +1404,86 @@ model SalesOrderLine {
   product    Product?   @relation(fields: [productId], references: [id])
 
   @@unique([salesOrderId, lineNumber])
+}
+
+// ============================================================
+//  المشتريات (الدفعة 1: موردون + أوامر شراء + استلام)
+// ============================================================
+
+model Supplier {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  name        String   @db.VarChar(200)
+  nameAr      String?  @db.VarChar(200)
+  vatNumber   String?  @db.VarChar(50)
+  crNumber    String?  @db.VarChar(50)
+  contactName String?  @db.VarChar(120)
+  phone       String?  @db.VarChar(50)
+  email       String?  @db.VarChar(120)
+  address     String?  @db.Text
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant        Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  purchaseOrders PurchaseOrder[]
+
+  @@unique([tenantId, vatNumber])
+  @@index([tenantId, isActive])
+}
+
+model PurchaseOrder {
+  id             String              @id @default(uuid()) @db.Uuid
+  tenantId       String              @db.Uuid
+  branchId       String              @db.Uuid   // الفرع المستلم للمخزون
+  supplierId     String              @db.Uuid
+  number         String              @db.VarChar(40)
+  orderDate      DateTime            @db.Date
+  expectedDate   DateTime?           @db.Date
+  status         PurchaseOrderStatus @default(DRAFT)
+  reference      String?             @db.VarChar(120) // رقم عرض المورد أو المشروع
+  notes          String?             @db.Text
+  currency       String              @default("SAR")
+  subtotal       Decimal             @db.Decimal(15, 2)
+  discountAmount Decimal             @default(0) @db.Decimal(15, 2)
+  vatRate        Decimal             @default(0.15) @db.Decimal(5, 4)
+  vatAmount      Decimal             @db.Decimal(15, 2)
+  total          Decimal             @db.Decimal(15, 2)
+  receivedAt     DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  tenant    Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch    Branch             @relation(fields: [branchId], references: [id])
+  supplier  Supplier           @relation(fields: [supplierId], references: [id])
+  lines     PurchaseOrderLine[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status])
+  @@index([branchId])
+  @@index([supplierId])
+}
+
+model PurchaseOrderLine {
+  id               String  @id @default(uuid()) @db.Uuid
+  purchaseOrderId  String  @db.Uuid
+  productId        String? @db.Uuid
+  lineNumber       Int
+  itemName         String
+  itemCode         String?
+  description      String? @db.Text
+  quantity         Decimal @db.Decimal(15, 4)
+  receivedQuantity Decimal @default(0) @db.Decimal(15, 4)
+  unitPrice        Decimal @db.Decimal(15, 2) // صافي قبل الضريبة
+  discountAmount   Decimal @default(0) @db.Decimal(15, 2)
+  taxRate          Decimal @default(0.15) @db.Decimal(5, 4)
+  taxAmount        Decimal @db.Decimal(15, 2)
+  lineTotal        Decimal @db.Decimal(15, 2)
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  product       Product?      @relation(fields: [productId], references: [id])
+
+  @@unique([purchaseOrderId, lineNumber])
 }
 
 // ============================================================

@@ -8,11 +8,12 @@ import type { Prisma } from "@prisma/client";
  * فيتكرر بين فروع الشركة الواحدة. هنا نستخدم قفل استشارة داخل المعاملة
  * (pg_advisory_xact_lock) ثم نزيد قيمة مخزّنة في Setting ذرياً.
  */
-export type SequenceKind = "quotation" | "salesOrder" | "invoice" | "journal" | "posSession";
+export type SequenceKind = "quotation" | "salesOrder" | "purchaseOrder" | "invoice" | "journal" | "posSession";
 
 const PREFIX: Record<SequenceKind, string> = {
   quotation: "QUO",
   salesOrder: "SO",
+  purchaseOrder: "PO",
   invoice: "INV",
   journal: "JE",
   posSession: "POS",
@@ -46,6 +47,12 @@ async function highestExisting(
     }))?.number;
   } else if (kind === "salesOrder") {
     last = (await tx.salesOrder.findFirst({
+      where: { tenantId, number: { startsWith: prefix } },
+      orderBy: { number: "desc" },
+      select: { number: true },
+    }))?.number;
+  } else if (kind === "purchaseOrder") {
+    last = (await tx.purchaseOrder.findFirst({
       where: { tenantId, number: { startsWith: prefix } },
       orderBy: { number: "desc" },
       select: { number: true },

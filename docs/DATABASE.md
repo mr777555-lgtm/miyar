@@ -36,6 +36,16 @@
 | --- | --- |
 | `Customer` | `type` (INDIVIDUAL → فاتورة مبسطة / BUSINESS → فاتورة ضريبية)، `vatNumber`, `crNumber`, `address`, `balance` |
 
+### 3.1 المشتريات (الدفعة 1)
+
+| الجدول | الغرض | أهم الحقول |
+| --- | --- | --- |
+| `Supplier` | موردون على مستوى الشركة | `vatNumber` فريد لكل شركة عند وجوده، `isActive` |
+| `PurchaseOrder` | أمر شراء برقم تسلسلي لكل شركة/سنة | `status` (DRAFT → APPROVED → PARTIALLY_RECEIVED → RECEIVED أو CANCELLED)، `receivedAt` |
+| `PurchaseOrderLine` | أصناف الأمر | `quantity`, `receivedQuantity`, `productId` اختياري للأصناف الحرة |
+
+الاستلام يزيد `Stock` وينشئ `StockMovement` بنوع `PURCHASE` داخل معاملة واحدة تحت قفل استشاري ومفتاح idempotency. لا تُخزَّن ذمم دائنة يدوياً؛ ستُشتق لاحقاً من فواتير المورد وسندات الدفع (مؤجّلة).
+
 ---
 
 ## 4. الفواتير — حقول الفوترة الإلكترونية (الأهم)

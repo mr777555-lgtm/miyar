@@ -35,6 +35,13 @@ const groups: Array<{ label: string; links: NavLink[] }> = [
     ],
   },
   {
+    label: "المشتريات",
+    links: [
+      { href: "/suppliers", label: "الموردون", icon: "M4 5h16v14H4zM8 9h8M8 13h5", capability: "purchase.view" },
+      { href: "/purchases/orders", label: "أوامر الشراء", icon: "M6 3h12v18l-6-4-6 4zM9 8h6M9 12h6", capability: "purchase.view" },
+    ],
+  },
+  {
     label: "المخزون",
     links: [
       { href: "/products", label: "المنتجات", icon: "M4 7l8-4 8 4-8 4zM4 7v10l8 4 8-4V7M12 11v10", capability: "products.view" },
