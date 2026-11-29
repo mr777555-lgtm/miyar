@@ -33,8 +33,10 @@ export function quotationToDocument(q: {
   number: string; status: string; issueDate: Date | string; validUntil: Date | string;
   reference: string | null; notes: string | null; terms: string | null;
   subtotal: unknown; discountAmount: unknown; vatRate: unknown; vatAmount: unknown; total: unknown;
+  documentCurrency?: string; fxRateToSar?: unknown;
   lines: PrintLine[]; customer: Buyer;
 }, tenant: Seller): DocumentSheetData {
+  const currency = q.documentCurrency ?? "SAR";
   return {
     kindLabel: "عرض سعر",
     number: q.number,
@@ -44,7 +46,7 @@ export function quotationToDocument(q: {
     meta: [
       { label: "صالح حتى", value: formatDateAr(q.validUntil) },
       { label: "رقم المرجع", value: q.reference ?? "—", ltr: Boolean(q.reference) },
-      { label: "العملة", value: "ريال سعودي (SAR)", ltr: true },
+      { label: "العملة", value: currency === "SAR" ? "ريال سعودي (SAR)" : currency, ltr: true },
     ],
     steps: [
       { label: "عرض سعر", value: q.number, active: true },
@@ -64,6 +66,8 @@ export function quotationToDocument(q: {
     vatRate: Number(q.vatRate),
     vatAmount: Number(q.vatAmount),
     total: Number(q.total),
+    documentCurrency: currency,
+    fxRateToSar: q.fxRateToSar === undefined ? undefined : Number(q.fxRateToSar),
     notes: q.notes,
     terms: q.terms,
     signatureLabels: ["اعتماد المورد", "قبول العميل"],
@@ -76,8 +80,10 @@ export function salesOrderToDocument(o: {
   paymentMethod: string; notes: string | null; stockReserved: boolean;
   quotation: { number: string } | null;
   subtotal: unknown; discountAmount: unknown; vatRate: unknown; vatAmount: unknown; total: unknown;
+  documentCurrency?: string; fxRateToSar?: unknown;
   lines: PrintLine[]; customer: Buyer;
 }, tenant: Seller): DocumentSheetData {
+  const currency = o.documentCurrency ?? "SAR";
   const badges: string[] = [];
   if (o.stockReserved) badges.push("المخزون محجوز");
   if (o.status === "PARTIALLY_INVOICED") badges.push("هناك فواتير جزئية");
@@ -91,7 +97,7 @@ export function salesOrderToDocument(o: {
     meta: [
       { label: "تاريخ التسليم", value: o.deliveryDate ? formatDateAr(o.deliveryDate) : "—" },
       { label: "الدفع", value: paymentLabelOf(o.paymentMethod) },
-      { label: "العملة", value: "ريال سعودي (SAR)", ltr: true },
+      { label: "العملة", value: currency === "SAR" ? "ريال سعودي (SAR)" : currency, ltr: true },
     ],
     steps: [
       { label: "عرض سعر", value: o.quotation?.number },
@@ -112,6 +118,8 @@ export function salesOrderToDocument(o: {
     vatRate: Number(o.vatRate),
     vatAmount: Number(o.vatAmount),
     total: Number(o.total),
+    documentCurrency: currency,
+    fxRateToSar: o.fxRateToSar === undefined ? undefined : Number(o.fxRateToSar),
     notes: o.notes,
     signatureLabels: ["جهة التجهيز", "استلام العميل"],
     badges,

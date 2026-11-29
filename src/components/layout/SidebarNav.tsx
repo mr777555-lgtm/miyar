@@ -84,6 +84,7 @@ const groups: Array<{ label: string; links: NavLink[] }> = [
       { href: "/compliance", label: "مركز الامتثال", icon: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4", capability: "compliance.view" },
       { href: "/security", label: "مركز الأمان", icon: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM12 8v8M8 12h8", ownerOnly: true },
       { href: "/settings", label: "الإعدادات", icon: "M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-2-3-2 1-2-1V4h-4v4l-2 1-2-1-2 3 2 1v4l-2 1 2 3 2-1 2 1v4h4v-4l2-1 2 1 2-3-2-1z", capability: "settings.manage" },
+      { href: "/settings/exchange-rates", label: "أسعار الصرف المُثبَّتة", icon: "M12 2v20M17 6H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6", capability: "settings.manage" },
     ],
   },
 ];

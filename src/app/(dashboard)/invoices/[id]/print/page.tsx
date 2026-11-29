@@ -58,6 +58,9 @@ export default async function PrintInvoicePage({ params }: { params: Promise<{ i
     totalIncludingVat: Number(invoice.totalIncludingVat),
     paymentMethod: invoice.paymentMethod,
     notes: invoice.notes,
+    documentCurrency: invoice.documentCurrency,
+    fxRateToSar: Number(invoice.fxRateToSar),
+    documentTotal: invoice.documentTotal ? Number(invoice.documentTotal) : undefined,
     lines: invoice.lines.map((line) => ({
       name: line.itemName,
       code: line.itemCode ?? line.barcode,

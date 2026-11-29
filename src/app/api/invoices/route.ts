@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { resolveBranchReadScope } from "@/lib/branch-scope";
+import { resolveDocumentCurrency } from "@/lib/exchange-rates";
 import { readIdempotencyKey, withIdempotency } from "@/lib/idempotency";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
+import { riyadhDateKey } from "@/lib/utils";
 import { issueInvoice } from "@/lib/zatca";
 import { createInvoiceSchema } from "@/validators/invoice";
 
@@ -48,17 +50,28 @@ export async function POST(request: Request) {
     const branchId = user.branchId;
     if (!branchId) throw new Error("المستخدم غير مرتبط بفرع");
 
-    const idempotencyKey = readIdempotencyKey(parsed.data.idempotencyKey);
+    const { currency, rateDate, ...invoiceBody } = parsed.data;
+    const idempotencyKey = readIdempotencyKey(invoiceBody.idempotencyKey);
     const { value: result, replayed } = await prisma.$transaction(async (tx) =>
-      withIdempotency(tx, user.tenantId, idempotencyKey, "invoice.create", async () =>
-        issueInvoice({
+      withIdempotency(tx, user.tenantId, idempotencyKey, "invoice.create", async () => {
+        const fx = await resolveDocumentCurrency(tx, user.tenantId, currency, rateDate ?? riyadhDateKey());
+        return issueInvoice({
           tenantId: user.tenantId,
           branchId,
           cashierId: user.id,
-          ...parsed.data,
+          ...invoiceBody,
           respectReservation: true, // البيع المباشر لا يستهلك كمية محجوزة لأمر آخر
-        }, tx),
-      ),
+          fx:
+            fx.isForeign && fx.effectiveDate && fx.source
+              ? {
+                  currency: fx.currency,
+                  rateToSar: fx.rateToSar,
+                  effectiveDate: fx.effectiveDate,
+                  source: fx.source,
+                }
+              : undefined,
+        }, tx);
+      }),
     );
 
     return NextResponse.json({ ...result, replayed }, { status: replayed ? 200 : 201 });

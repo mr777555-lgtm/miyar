@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isoDateSchema } from "./document";
 
 export const invoiceLineSchema = z.object({
   productId: z.string().uuid().optional().nullable(),
@@ -26,6 +27,9 @@ export const createInvoiceSchema = z.object({
   notes: z.string().optional(),
   /** أسعار الأصناف المدخلة شاملة ضريبة القيمة المضافة (تُحوَّل إلى صافي قبل احتسابها) */
   pricesIncludeVat: z.boolean().optional(),
+  /** عملة عرض الفاتورة للعميل؛ القيد وZATCA يظلان بالريال */
+  currency: z.string().trim().regex(/^[A-Za-z]{3}$/, "رمز العملة يجب أن يتكوّن من 3 أحرف").optional(),
+  rateDate: isoDateSchema.optional(),
   /** مفتاح منع التكرار عند إعادة إرسال فاتورة أُنجزت أثناء انقطاع الاتصال */
   idempotencyKey: z.string().min(8).max(120).optional(),
 }).superRefine((data, ctx) => {

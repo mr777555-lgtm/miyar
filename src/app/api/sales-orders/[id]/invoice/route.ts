@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
 import { HttpError } from "@/lib/errors";
+import { dateKeyOf } from "@/lib/exchange-rates";
 import { readIdempotencyKey, withIdempotency } from "@/lib/idempotency";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
@@ -84,6 +85,17 @@ export async function POST(request: Request, { params }: Params) {
           return Number(line.invoicedQuantity) + picked >= Number(line.quantity) - 0.0001;
         });
 
+        // سعر الأمر هو المُثبَّت وقت إنشاء الأمر؛ لا يُعاد حلّه بسعر جديد عند الفوترة.
+        const foreignFx =
+          order.documentCurrency !== "SAR" && order.fxEffectiveDate && order.fxSource
+            ? {
+                currency: order.documentCurrency,
+                rateToSar: Number(order.fxRateToSar),
+                effectiveDate: dateKeyOf(order.fxEffectiveDate),
+                source: order.fxSource,
+              }
+            : undefined;
+
         const issued = await issueInvoice({
           tenantId: order.tenantId,
           branchId: order.branchId,
@@ -93,6 +105,7 @@ export async function POST(request: Request, { params }: Params) {
           paymentMethod,
           pricesIncludeVat: false, // أسعار أوامر البيع صافية قبل الضريبة
           respectReservation: false, // الكمية محجوزة لهذا الأمر وتُستهلك هنا
+          fx: foreignFx,
           notes: order.notes ?? undefined,
           lines: planned.map(({ line, quantity }) => ({
             productId: line.productId,

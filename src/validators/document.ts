@@ -29,6 +29,9 @@ export const createQuotationSchema = z.object({
   notes: z.string().optional().nullable(),
   terms: z.string().optional().nullable(),
   vatRate: z.coerce.number().min(0).max(1).optional(),
+  /** عملة عرض المستند؛ تُحلَّل على الخادم مقابل سعر مُثبَّت، ولا يُقبل سعر من العميل */
+  currency: z.string().trim().regex(/^[A-Za-z]{3}$/, "رمز العملة يجب أن يتكوّن من 3 أحرف").optional(),
+  rateDate: isoDateSchema.optional(),
   lines: z.array(documentLineSchema).min(1, "المستند يحتاج صنفًا واحدًا على الأقل").max(200, "عدد الأصناف يتجاوز الحد المسموح"),
 }).superRefine((data, ctx) => {
   if (data.validUntil < data.issueDate) {
@@ -49,6 +52,9 @@ export const createSalesOrderSchema = z.object({
   paymentMethod: z.enum(["CASH", "CARD", "BANK_TRANSFER", "APPLE_PAY", "OTHER"]).optional(),
   notes: z.string().optional().nullable(),
   vatRate: z.coerce.number().min(0).max(1).optional(),
+  /** عملة عرض المستند؛ تُحلَّل على الخادم مقابل سعر مُثبَّت، ولا يُقبل سعر من العميل */
+  currency: z.string().trim().regex(/^[A-Za-z]{3}$/, "رمز العملة يجب أن يتكوّن من 3 أحرف").optional(),
+  rateDate: isoDateSchema.optional(),
   lines: z.array(documentLineSchema).min(1, "المستند يحتاج صنفًا واحدًا على الأقل").max(200, "عدد الأصناف يتجاوز الحد المسموح"),
 }).superRefine((data, ctx) => {
   if (data.deliveryDate && data.deliveryDate < data.orderDate) {

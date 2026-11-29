@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
 import { calculateDocument } from "@/lib/documents";
+import { fxDocumentFields, resolveDocumentCurrency } from "@/lib/exchange-rates";
 import { documentNumber } from "@/lib/sequence";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
@@ -51,6 +52,7 @@ export async function POST(request: Request) {
 
     const order = await prisma.$transaction(async (tx) => {
       const number = await documentNumber(tx, user.tenantId, "salesOrder", year);
+      const fx = await resolveDocumentCurrency(tx, user.tenantId, body.currency, body.rateDate ?? body.orderDate);
       return tx.salesOrder.create({
       data: {
         tenantId: user.tenantId,
@@ -63,7 +65,8 @@ export async function POST(request: Request) {
         status: "DRAFT",
         paymentMethod: body.paymentMethod ?? "CASH",
         notes: body.notes ?? null,
-        currency: tenant.currency,
+        currency: "SAR",
+        ...fxDocumentFields(fx, calc.total),
         subtotal: calc.subtotal,
         discountAmount: calc.discountAmount,
         vatRate,

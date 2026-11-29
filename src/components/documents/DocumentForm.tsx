@@ -24,6 +24,13 @@ type Line = {
   discountAmount: string; taxRate: string;
 };
 
+type RateOption = {
+  currency: string;
+  rateToSar: string | number;
+  effectiveDate: string | null;
+  source: string | null;
+};
+
 const newLine = (taxRate = "0.15"): Line => ({
   key: Math.random().toString(36).slice(2),
   productId: "", name: "", code: "", description: "",
@@ -66,6 +73,8 @@ export function DocumentForm({
   const [secondDate, setSecondDate] = useState(today(14));
   const [reference, setReference] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("BANK_TRANSFER");
+  const [currency, setCurrency] = useState("SAR");
+  const [rateOptions, setRateOptions] = useState<RateOption[]>([]);
   const [notes, setNotes] = useState("");
   const [terms, setTerms] = useState(isQuote ? DEFAULT_TERMS : "");
   const [lines, setLines] = useState<Line[]>([newLine()]);
@@ -86,6 +95,19 @@ export function DocumentForm({
       .catch(() => setError(isPurchase ? "تعذّر تحميل الموردين والمنتجات" : "تعذّر تحميل العملاء والمنتجات"));
   }, [isPurchase]);
 
+  // العملات المتاحة هي فقط ذات السعر المُثبَّت الساري بتاريخ المستند.
+  useEffect(() => {
+    if (isPurchase) return;
+    fetch(`/api/exchange-rates?date=${encodeURIComponent(date)}`)
+      .then(async (response) => (response.ok ? response.json() : { options: [] }))
+      .then((data: { options?: RateOption[] }) => {
+        const options = data.options ?? [];
+        setRateOptions(options);
+        setCurrency((current) => (options.some((item) => item.currency === current) ? current : "SAR"));
+      })
+      .catch(() => setRateOptions([]));
+  }, [isPurchase, date]);
+
   const totals = useMemo(() => {
     let subtotal = 0, discount = 0, vat = 0;
     for (const l of lines) {
@@ -96,6 +118,9 @@ export function DocumentForm({
     }
     return { subtotal: round2(subtotal), discount: round2(discount), vat: round2(vat), total: round2(subtotal - discount + vat) };
   }, [lines]);
+
+  const selectedRate = rateOptions.find((option) => option.currency === currency);
+  const sarEquivalent = currency === "SAR" ? null : round2(totals.total * Number(selectedRate?.rateToSar ?? 0));
 
   function updateLine(key: string, patch: Partial<Line>) {
     setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)));
@@ -164,6 +189,8 @@ export function DocumentForm({
           terms: terms || null,
           notes: notes || null,
           vatRate: 0.15,
+          currency,
+          rateDate: date,
           lines: documentLines,
         };
       } else {
@@ -175,6 +202,8 @@ export function DocumentForm({
           paymentMethod,
           notes: notes || null,
           vatRate: 0.15,
+          currency,
+          rateDate: date,
           lines: documentLines,
         };
       }
@@ -245,6 +274,20 @@ export function DocumentForm({
               <option value="CASH">نقدي</option>
               <option value="CARD">بطاقة</option>
               <option value="OTHER">أخرى</option>
+            </select>
+          </div>
+        )}
+        {!isPurchase && (
+          <div>
+            <label className="label">عملة العرض</label>
+            <select className="input" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              {rateOptions.map((option) => (
+                <option key={option.currency} value={option.currency}>
+                  {option.currency}
+                  {option.currency !== "SAR" ? ` · ${Number(option.rateToSar).toLocaleString("ar-SA-u-nu-latn", { maximumFractionDigits: 6 })} ريال` : ""}
+                </option>
+              ))}
+              {!rateOptions.some((option) => option.currency === currency) && <option value={currency}>{currency}</option>}
             </select>
           </div>
         )}
@@ -335,13 +378,19 @@ export function DocumentForm({
         <div className="border border-ink-900/15 bg-paper-50 p-4">
           <p className="rule-label">ملخّص المستند / LEDGER</p>
           <div className="space-y-2 text-sm">
-            <div className="flex justify-between text-ink-500"><span>المجموع قبل الضريبة</span><span className="font-mono" dir="ltr">{formatCurrency(totals.subtotal)}</span></div>
-            <div className="flex justify-between text-ink-500"><span>الخصم</span><span className="font-mono" dir="ltr">− {formatCurrency(totals.discount)}</span></div>
-            <div className="flex justify-between text-ink-500"><span>ضريبة القيمة المضافة 15%</span><span className="font-mono" dir="ltr">{formatCurrency(totals.vat)}</span></div>
+            <div className="flex justify-between text-ink-500"><span>المجموع قبل الضريبة</span><span className="font-mono" dir="ltr">{formatCurrency(totals.subtotal, currency)}</span></div>
+            <div className="flex justify-between text-ink-500"><span>الخصم</span><span className="font-mono" dir="ltr">− {formatCurrency(totals.discount, currency)}</span></div>
+            <div className="flex justify-between text-ink-500"><span>ضريبة القيمة المضافة 15%</span><span className="font-mono" dir="ltr">{formatCurrency(totals.vat, currency)}</span></div>
             <div className="mt-3 flex items-center justify-between border-2 border-ink-900 bg-ink-950 px-3 py-2.5 text-paper-50">
-              <span className="font-bold">الإجمالي</span>
-              <span className="font-mono text-lg font-bold tabular-nums" dir="ltr">{formatCurrency(totals.total)}</span>
+              <span className="font-bold">الإجمالي ({currency})</span>
+              <span className="font-mono text-lg font-bold tabular-nums" dir="ltr">{formatCurrency(totals.total, currency)}</span>
             </div>
+            {!isPurchase && sarEquivalent !== null && (
+              <div className="flex justify-between border-t border-ink-900/15 pt-2 text-ink-600">
+                <span>المعادل بالريال (السعر المُثبَّت)</span>
+                <span className="font-mono font-bold tabular-nums" dir="ltr">{formatCurrency(sarEquivalent, "SAR")}</span>
+              </div>
+            )}
           </div>
         </div>
       </div>

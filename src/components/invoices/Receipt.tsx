@@ -35,11 +35,20 @@ export interface ReceiptData {
   totalIncludingVat: number;
   paymentMethod: string;
   notes?: string | null;
+  /** عملة العرض الأصلية للفاتورة؛ القيد وZATCA بالريال دائماً */
+  documentCurrency?: string;
+  fxRateToSar?: number;
+  documentTotal?: number;
   lines: ReceiptLine[];
 }
 
 /** تحويل بيانات الفاتورة إلى ورقة المستند الموحّدة (نفس تصميم عرض السعر وأمر البيع) */
 export function receiptToDocument(data: ReceiptData, qrDataUrl: string): DocumentSheetData {
+  // المبالغ المعروضة في الفاتورة هي SAR دائماً (ZATCA والقيد)؛ عملة العرض تُذكر كملاحظة منفصلة.
+  const currency = "SAR";
+  const currencyNote = data.documentCurrency && data.documentCurrency !== "SAR"
+    ? `عملة العرض الأصلية: ${data.documentCurrency}${data.documentTotal ? ` · الإجمالي ${Number(data.documentTotal).toLocaleString("ar-SA-u-nu-latn", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${data.documentCurrency}` : ""} — المعادل بالريال محفوظ في القيد.`
+    : undefined;
   const lines: DocumentLineView[] = data.lines.map((line) => ({
     name: line.name,
     code: line.code,
@@ -58,7 +67,7 @@ export function receiptToDocument(data: ReceiptData, qrDataUrl: string): Documen
     issueDate: `${data.issueDate} · ${data.issueTime}`,
     meta: [
       { label: "طريقة الدفع", value: paymentLabelOf(data.paymentMethod) },
-      { label: "العملة", value: "ريال سعودي (SAR)", ltr: true },
+      { label: "العملة", value: "ريال سعودي (SAR) — عملة القيد وZATCA", ltr: true },
     ],
     steps: [
       { label: "عرض سعر" },
@@ -79,6 +88,8 @@ export function receiptToDocument(data: ReceiptData, qrDataUrl: string): Documen
     vatRate: data.vatRate,
     vatAmount: data.vatAmount,
     total: data.totalIncludingVat,
+    documentCurrency: currency,
+    currencyNote,
     notes: data.notes,
     uuid: data.uuid,
     qrDataUrl,

@@ -375,6 +375,7 @@ model Tenant {
   posSessions        PosSession[]
   vouchers           Voucher[]
   bankStatements     BankStatement[]
+  exchangeRates      ExchangeRate[]
   documentCounters   DocumentCounter[]
   employees          Employee[]
   contracts          EmploymentContract[]
@@ -958,14 +959,22 @@ model Invoice {
   buyerEmail     String?
 
   // ---------- المبالغ ----------
-  currency          String  @default("SAR")
-  subtotal          Decimal @db.Decimal(15, 2) // قبل الخصم والضريبة
-  discountAmount    Decimal @default(0) @db.Decimal(15, 2)
-  totalExcludingVat Decimal @db.Decimal(15, 2) // المجموع الخاضع للضريبة
-  vatRate           Decimal @default(0.15) @db.Decimal(5, 4)
-  vatAmount         Decimal @db.Decimal(15, 2)
-  totalIncludingVat Decimal @db.Decimal(15, 2) // إجمالي الفاتورة (الحقل 4 في QR)
-  amountDue         Decimal @db.Decimal(15, 2)
+  /// عملة المحاسبة وZATCA؛ تظل SAR حتى لو كان المستند معروضاً بعملة أخرى
+  currency          String    @default("SAR")
+  /// عملة العرض للعميل؛ SAR أو عملة لها سعر مُثبَّت
+  documentCurrency  String    @default("SAR") @db.VarChar(3)
+  /// المعامل المُثبَّت:(documentTotal × fxRateToSar) هو المعادل بالريال
+  fxRateToSar       Decimal   @default(1) @db.Decimal(18, 6)
+  fxEffectiveDate   DateTime? @db.Date
+  fxSource          String?   @db.VarChar(120)
+  documentTotal     Decimal?  @db.Decimal(15, 2)
+  subtotal          Decimal   @db.Decimal(15, 2) // قبل الخصم والضريبة
+  discountAmount    Decimal   @default(0) @db.Decimal(15, 2)
+  totalExcludingVat Decimal   @db.Decimal(15, 2) // المجموع الخاضع للضريبة
+  vatRate           Decimal   @default(0.15) @db.Decimal(5, 4)
+  vatAmount         Decimal   @db.Decimal(15, 2)
+  totalIncludingVat Decimal   @db.Decimal(15, 2) // إجمالي الفاتورة (الحقل 4 في QR)
+  amountDue         Decimal   @db.Decimal(15, 2)
 
   // ---------- التشفير والربط (ZATCA Crypto) ----------
   /// رمز الاستجابة السريعة: TLV مُرمّز Base64 (الحقول الخمسة)
@@ -1305,6 +1314,27 @@ model BankStatementLine {
   @@index([statementId, bookingDate])
 }
 
+/// سعر صرف مُثبَّت يدوياً من الإدارة — لا تُخترع أسعار تلقائياً ولا تُقرأ من مصدر خارجي.
+model ExchangeRate {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @db.Uuid
+  currency      String   @db.VarChar(3)
+  /// عدد الريالات لكل وحدة من العملة؛ SAR عملة الأساس ومعاملها 1 دائماً.
+  rateToSar     Decimal  @db.Decimal(18, 6)
+  effectiveDate DateTime @db.Date
+  /// مصدر التثبيت الذي أدخله المستخدم (مثلاً: قرار إدارة بتاريخ محدد) — إلزامي للمراجعة.
+  source        String   @db.VarChar(120)
+  note          String?  @db.VarChar(500)
+  isActive      Boolean  @default(true)
+  createdById   String?  @db.Uuid
+  createdAt     DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, currency, effectiveDate])
+  @@index([tenantId, currency, effectiveDate])
+}
+
 model FiscalPeriod {
   id        String             @id @default(uuid()) @db.Uuid
   tenantId  String             @db.Uuid
@@ -1426,25 +1456,31 @@ model IdempotencyKey {
 // ============================================================
 
 model Quotation {
-  id             String          @id @default(uuid()) @db.Uuid
-  tenantId       String          @db.Uuid
-  branchId       String          @db.Uuid
-  customerId     String          @db.Uuid
-  number         String          @db.VarChar(40)
-  issueDate      DateTime        @db.Date
-  validUntil     DateTime        @db.Date
-  status         QuotationStatus @default(DRAFT)
-  reference      String?         @db.VarChar(120) // رقم طلب العميل أو المشروع
-  notes          String?         @db.Text
-  terms          String?         @db.Text
-  currency       String          @default("SAR")
-  subtotal       Decimal         @db.Decimal(15, 2)
-  discountAmount Decimal         @default(0) @db.Decimal(15, 2)
-  vatRate        Decimal         @default(0.15) @db.Decimal(5, 4)
-  vatAmount      Decimal         @db.Decimal(15, 2)
-  total          Decimal         @db.Decimal(15, 2)
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  id               String          @id @default(uuid()) @db.Uuid
+  tenantId         String          @db.Uuid
+  branchId         String          @db.Uuid
+  customerId       String          @db.Uuid
+  number           String          @db.VarChar(40)
+  issueDate        DateTime        @db.Date
+  validUntil       DateTime        @db.Date
+  status           QuotationStatus @default(DRAFT)
+  reference        String?         @db.VarChar(120) // رقم طلب العميل أو المشروع
+  notes            String?         @db.Text
+  terms            String?         @db.Text
+  currency         String          @default("SAR")
+  /// عملة العرض للعميل؛ SAR أو عملة لها سعر مُثبَّت
+  documentCurrency String          @default("SAR") @db.VarChar(3)
+  fxRateToSar      Decimal         @default(1) @db.Decimal(18, 6)
+  fxEffectiveDate  DateTime?       @db.Date
+  fxSource         String?         @db.VarChar(120)
+  documentTotal    Decimal?        @db.Decimal(15, 2)
+  subtotal         Decimal         @db.Decimal(15, 2)
+  discountAmount   Decimal         @default(0) @db.Decimal(15, 2)
+  vatRate          Decimal         @default(0.15) @db.Decimal(5, 4)
+  vatAmount        Decimal         @db.Decimal(15, 2)
+  total            Decimal         @db.Decimal(15, 2)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
 
   tenant      Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branch      Branch          @relation(fields: [branchId], references: [id])
@@ -1479,26 +1515,32 @@ model QuotationLine {
 }
 
 model SalesOrder {
-  id             String           @id @default(uuid()) @db.Uuid
-  tenantId       String           @db.Uuid
-  branchId       String           @db.Uuid
-  customerId     String           @db.Uuid
-  quotationId    String?          @db.Uuid
-  number         String           @db.VarChar(40)
-  orderDate      DateTime         @db.Date
-  deliveryDate   DateTime?        @db.Date
-  status         SalesOrderStatus @default(DRAFT)
-  paymentMethod  String           @default("CASH")
-  notes          String?          @db.Text
-  currency       String           @default("SAR")
-  subtotal       Decimal          @db.Decimal(15, 2)
-  discountAmount Decimal          @default(0) @db.Decimal(15, 2)
-  vatRate        Decimal          @default(0.15) @db.Decimal(5, 4)
-  vatAmount      Decimal          @db.Decimal(15, 2)
-  total          Decimal          @db.Decimal(15, 2)
-  stockReserved  Boolean          @default(false)
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
+  id               String           @id @default(uuid()) @db.Uuid
+  tenantId         String           @db.Uuid
+  branchId         String           @db.Uuid
+  customerId       String           @db.Uuid
+  quotationId      String?          @db.Uuid
+  number           String           @db.VarChar(40)
+  orderDate        DateTime         @db.Date
+  deliveryDate     DateTime?        @db.Date
+  status           SalesOrderStatus @default(DRAFT)
+  paymentMethod    String           @default("CASH")
+  notes            String?          @db.Text
+  currency         String           @default("SAR")
+  /// عملة العرض للعميل؛ SAR أو عملة لها سعر مُثبَّت
+  documentCurrency String           @default("SAR") @db.VarChar(3)
+  fxRateToSar      Decimal          @default(1) @db.Decimal(18, 6)
+  fxEffectiveDate  DateTime?        @db.Date
+  fxSource         String?          @db.VarChar(120)
+  documentTotal    Decimal?         @db.Decimal(15, 2)
+  subtotal         Decimal          @db.Decimal(15, 2)
+  discountAmount   Decimal          @default(0) @db.Decimal(15, 2)
+  vatRate          Decimal          @default(0.15) @db.Decimal(5, 4)
+  vatAmount        Decimal          @db.Decimal(15, 2)
+  total            Decimal          @db.Decimal(15, 2)
+  stockReserved    Boolean          @default(false)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
 
   tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branch    Branch           @relation(fields: [branchId], references: [id])

@@ -37,6 +37,13 @@ const FEATURE_MESSAGES: Record<string, string> = {
   BANK_VOUCHER_ALREADY_MATCHED: "هذا السند مطابق بالفعل لسطر آخر",
   BANK_MATCH_AMOUNT_MISMATCH: "مبلغ السند لا يساوي مبلغ سطر الكشف",
   BANK_MATCH_DATE_OUT_OF_RANGE: "تاريخ السند خارج نافذة المطابقة المسموح بها",
+  CURRENCY_INVALID: "رمز العملة غير صالح",
+  EXCHANGE_RATE_NOT_CONFIGURED: "لا يوجد سعر مُثبَّت لهذه العملة في تاريخ المستند",
+  EXCHANGE_RATE_INVALID: "السعر المُثبَّت للعملة غير صالح",
+  EXCHANGE_RATE_DATE_INVALID: "تاريخ السعر غير صالح",
+  FX_AMOUNT_INVALID: "المبلغ أو معامل التحويل غير صالح",
+  EXCHANGE_RATE_BASE_IMMUTABLE: "عملة الأساس SAR لا تحتاج سعر تحويل",
+  EXCHANGE_RATE_NOT_FOUND: "السعر المُثبَّت غير موجود",
 };
 
 /** لا تُكتب نصوص الاستثناءات الخام إلى السجلات: قد تحمل أسراراً أو استعلامات Prisma. */

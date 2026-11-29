@@ -63,10 +63,16 @@ export interface DocumentSheetData {
   qrDataUrl?: string;
   signatureLabels?: [string, string];
   badges?: string[];
+  /** عملة عرض المبالغ أعلاه؛ الافتراضي SAR */
+  documentCurrency?: string;
+  /** معامل التحويل المُثبَّت إلى الريال؛ يُستخدم لإظهار المعادل */
+  fxRateToSar?: number;
+  /** ملاحظة عملة إضافية تظهر في دفتر الإجماليات (مثلاً: الإجمالي الأصلي بعملة أخرى) */
+  currencyNote?: string;
 }
 
-function money(value: number) {
-  return formatCurrency(value);
+function money(value: number, currency = "SAR") {
+  return formatCurrency(value, currency);
 }
 
 const stampTone: Record<StatusTone, string> = {
@@ -198,14 +204,14 @@ function LineTable({ data }: { data: DocumentSheetData }) {
                   </span>
                 )}
               </td>
-              <td className="px-2 py-3 text-center align-top font-mono text-[11px] tabular-nums text-ink-600" dir="ltr">{money(line.unitPrice)}</td>
+              <td className="px-2 py-3 text-center align-top font-mono text-[11px] tabular-nums text-ink-600" dir="ltr">{money(line.unitPrice, data.documentCurrency)}</td>
               {hasDiscount && (
                 <td className="px-2 py-3 text-center align-top font-mono text-[11px] tabular-nums text-ink-500" dir="ltr">
-                  {Number(line.discountAmount ?? 0) > 0 ? money(Number(line.discountAmount)) : "—"}
+                  {Number(line.discountAmount ?? 0) > 0 ? money(Number(line.discountAmount), data.documentCurrency) : "—"}
                 </td>
               )}
-              <td className="px-2 py-3 text-center align-top font-mono text-[11px] tabular-nums text-ink-500" dir="ltr">{money(Number(line.taxAmount ?? 0))}</td>
-              <td className="px-2 py-3 text-left align-top font-mono text-[11px] font-bold tabular-nums text-ink-900" dir="ltr">{money(line.lineTotal)}</td>
+              <td className="px-2 py-3 text-center align-top font-mono text-[11px] tabular-nums text-ink-500" dir="ltr">{money(Number(line.taxAmount ?? 0), data.documentCurrency)}</td>
+              <td className="px-2 py-3 text-left align-top font-mono text-[11px] font-bold tabular-nums text-ink-900" dir="ltr">{money(line.lineTotal, data.documentCurrency)}</td>
             </tr>
           ))}
         </tbody>
@@ -224,24 +230,37 @@ function LedgerRow({ label, value, muted }: { label: string; value: string; mute
 }
 
 function Totals({ data }: { data: DocumentSheetData }) {
+  const currency = data.documentCurrency ?? "SAR";
+  const sarEquivalent = currency !== "SAR" && data.fxRateToSar
+    ? Math.round((data.total * data.fxRateToSar + Number.EPSILON) * 100) / 100
+    : null;
   return (
     <div className="mt-6 flex justify-end">
       <div className="w-full max-w-[330px]">
         <div className="border border-ink-900/15 bg-paper-50">
-          <LedgerRow label="المجموع قبل الضريبة" value={money(data.subtotal)} />
-          {data.discount > 0 && <LedgerRow label="الخصم" value={`− ${money(data.discount)}`} muted />}
-          <LedgerRow label={`ضريبة القيمة المضافة (${Math.round(data.vatRate * 100)}%)`} value={money(data.vatAmount)} />
+          <LedgerRow label="المجموع قبل الضريبة" value={money(data.subtotal, currency)} />
+          {data.discount > 0 && <LedgerRow label="الخصم" value={`− ${money(data.discount, currency)}`} muted />}
+          <LedgerRow label={`ضريبة القيمة المضافة (${Math.round(data.vatRate * 100)}%)`} value={money(data.vatAmount, currency)} />
         </div>
         <div className="relative mt-2 overflow-hidden border-2 border-ink-900 bg-ink-950 px-4 py-3 text-paper-50">
           <span className="absolute inset-y-0 right-0 w-1 bg-brass-400" />
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-[11px] font-bold">الإجمالي شامل الضريبة</p>
+              <p className="text-[11px] font-bold">الإجمالي شامل الضريبة ({currency})</p>
               <p className="micro mt-0.5 !text-brass-300">TOTAL PAYABLE</p>
             </div>
-            <p className="font-mono text-2xl font-bold tabular-nums" dir="ltr">{money(data.total)}</p>
+            <p className="font-mono text-2xl font-bold tabular-nums" dir="ltr">{money(data.total, currency)}</p>
           </div>
         </div>
+        {sarEquivalent !== null && (
+          <div className="mt-2 flex justify-between border border-ink-900/15 bg-paper-50 px-3 py-2 text-[11px] text-ink-600">
+            <span>المعادل بالريال (سعر مُثبَّت)</span>
+            <span className="font-mono font-bold tabular-nums" dir="ltr">{money(sarEquivalent, "SAR")}</span>
+          </div>
+        )}
+        {data.currencyNote && (
+          <p className="mt-2 text-[10px] leading-relaxed text-ink-500">{data.currencyNote}</p>
+        )}
       </div>
     </div>
   );
@@ -413,20 +432,27 @@ function ThermalSheet({ data }: { data: DocumentSheetData }) {
                 {line.code && <span className="block font-mono text-[8px]" dir="ltr">{line.code}</span>}
               </td>
               <td className="py-1 text-center font-mono" dir="ltr">{Number(line.quantity).toLocaleString("en-US")}</td>
-              <td className="py-1 text-center font-mono" dir="ltr">{money(line.unitPrice)}</td>
-              <td className="py-1 text-left font-mono" dir="ltr">{money(line.lineTotal)}</td>
+              <td className="py-1 text-center font-mono" dir="ltr">{money(line.unitPrice, data.documentCurrency)}</td>
+              <td className="py-1 text-left font-mono" dir="ltr">{money(line.lineTotal, data.documentCurrency)}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <div className="my-2 border-t border-dashed border-black" />
       <div className="space-y-0.5">
-        <div className="flex justify-between"><span>قبل الضريبة</span><span dir="ltr" className="font-mono">{money(data.subtotal)}</span></div>
-        {data.discount > 0 && <div className="flex justify-between"><span>الخصم</span><span dir="ltr" className="font-mono">− {money(data.discount)}</span></div>}
-        <div className="flex justify-between"><span>ضريبة ({Math.round(data.vatRate * 100)}%)</span><span dir="ltr" className="font-mono">{money(data.vatAmount)}</span></div>
+        <div className="flex justify-between"><span>قبل الضريبة</span><span dir="ltr" className="font-mono">{money(data.subtotal, data.documentCurrency)}</span></div>
+        {data.discount > 0 && <div className="flex justify-between"><span>الخصم</span><span dir="ltr" className="font-mono">− {money(data.discount, data.documentCurrency)}</span></div>}
+        <div className="flex justify-between"><span>ضريبة ({Math.round(data.vatRate * 100)}%)</span><span dir="ltr" className="font-mono">{money(data.vatAmount, data.documentCurrency)}</span></div>
         <div className="mt-1 flex justify-between border-y-[3px] border-black py-1 text-xs font-black">
-          <span>الإجمالي</span><span dir="ltr" className="font-mono">{money(data.total)}</span>
+          <span>الإجمالي ({data.documentCurrency ?? "SAR"})</span><span dir="ltr" className="font-mono">{money(data.total, data.documentCurrency)}</span>
         </div>
+        {data.documentCurrency && data.documentCurrency !== "SAR" && data.fxRateToSar && (
+          <div className="flex justify-between text-[8px]">
+            <span>المعادل بالريال</span>
+            <span dir="ltr" className="font-mono">{money(Math.round((data.total * data.fxRateToSar + Number.EPSILON) * 100) / 100, "SAR")}</span>
+          </div>
+        )}
+        {data.currencyNote && <p className="mt-1 text-[8px]">{data.currencyNote}</p>}
       </div>
       {data.notes && <p className="mt-2 whitespace-pre-line text-[9px]">{data.notes}</p>}
       <div className="my-2 border-t border-dashed border-black" />

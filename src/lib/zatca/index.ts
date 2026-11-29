@@ -1,5 +1,14 @@
 import type { PaymentMethod, Prisma } from "@prisma/client";
 import { createInvoiceJournalEntry } from "../accounting/journal";
+import {
+  BASE_CURRENCY,
+  convertToSar,
+  fxDocumentFields,
+  isDateKey,
+  resolveFixedRate,
+  type ResolvedCurrency,
+} from "../exchange-rates";
+import { HttpError } from "../errors";
 import { prisma } from "../prisma";
 import { loadStockForSale } from "../stock";
 import { requestContext, logTxEvent } from "../security/audit";
@@ -24,6 +33,16 @@ export interface IssueInvoiceLineInput {
   taxRate?: number;
 }
 
+/** سعر مُثبَّت جُمِع على المستند المصدر؛ لا يُعاد حلّه وقت الإصدار حتى لا يتغير بأثر رجعي. */
+export interface IssueInvoiceFx {
+  currency: string;
+  rateToSar: number;
+  effectiveDate: string;
+  source: string;
+  /** إجمالي المستند بعملة العرض؛ إن غاب يُحسب من الأصناف الأصلية */
+  documentTotal?: number;
+}
+
 export interface IssueInvoiceInput {
   tenantId: string;
   branchId: string;
@@ -37,6 +56,8 @@ export interface IssueInvoiceInput {
   pricesIncludeVat?: boolean;
   /** البيع المباشر يحترم الكمية المحجوزة لأوامر البيع؛ فوترة الأمر نفسه تُمرّر false */
   respectReservation?: boolean;
+  /** عملة عرض غير SAR مع سعرها المُثبَّت؛ القيد وZATCA يظلان بالريال */
+  fx?: IssueInvoiceFx;
 }
 
 export interface IssueInvoiceResult {
@@ -48,6 +69,9 @@ export interface IssueInvoiceResult {
   previousHash: string;
   xml: string;
   signedXml: string | null;
+  documentCurrency?: string;
+  documentTotal?: number;
+  fxRateToSar?: number;
 }
 
 /** التوقيت الرسمي للسعودية (+03:00) بغض النظر عن توقيت الخادم */
@@ -99,13 +123,50 @@ async function issueInvoiceTx(
     if (owned !== productIds.length) throw new Error("INVALID_REFERENCE");
   }
 
+  // ---------- عملة العرض مقابل عملة ZATCA ----------
+  // كل ما يدخل QR/UBL/القيد بعد هذه النقطة بالريال. العملة الأخرى تُحفظ للعرض فقط.
+  let fx: ResolvedCurrency | null = null;
+  let documentTotal: number | undefined;
+  if (input.fx) {
+    const date = input.fx.effectiveDate;
+    if (!isDateKey(date)) throw new HttpError(422, "تاريخ السعر غير صالح", "EXCHANGE_RATE_DATE_INVALID");
+    fx = resolveFixedRate(
+      [{
+        currency: input.fx.currency,
+        rateToSar: input.fx.rateToSar,
+        effectiveDate: date,
+        source: input.fx.source,
+      }],
+      input.fx.currency,
+      date,
+    );
+    if (!fx.isForeign) fx = null;
+    if (input.fx.documentTotal !== undefined) {
+      if (!Number.isFinite(input.fx.documentTotal) || input.fx.documentTotal < 0) {
+        throw new HttpError(422, "إجمالي المستند غير صالح", "FX_AMOUNT_INVALID");
+      }
+      documentTotal = round2(input.fx.documentTotal);
+    }
+  }
+
   // ---------- حساب المبالغ ----------
-  const mappedLines = input.lines.map((line, index) => {
-    const amounts = calculateInvoiceLineAmounts({
+  const originalLines = input.lines.map((line) =>
+    calculateInvoiceLineAmounts({
       quantity: line.quantity,
       unitPrice: line.unitPrice,
       taxRate: Number(line.taxRate ?? tenant.vatRate),
       discountAmount: line.discountAmount,
+      pricesIncludeVat: Boolean(input.pricesIncludeVat),
+    }),
+  );
+  const totalInDocumentCurrency = documentTotal ?? round2(originalLines.reduce((sum, line) => sum + line.lineTotal, 0));
+
+  const mappedLines = input.lines.map((line, index) => {
+    const amounts = calculateInvoiceLineAmounts({
+      quantity: line.quantity,
+      unitPrice: fx ? convertToSar(Number(line.unitPrice), fx.rateToSar) : line.unitPrice,
+      taxRate: Number(line.taxRate ?? tenant.vatRate),
+      discountAmount: fx ? convertToSar(Number(line.discountAmount ?? 0), fx.rateToSar) : line.discountAmount,
       pricesIncludeVat: Boolean(input.pricesIncludeVat),
     });
     return {
@@ -158,7 +219,8 @@ async function issueInvoiceTx(
     type: input.type,
     // B2B (STANDARD) يُرسل لمسار التخليص؛ B2C (SIMPLIFIED) للإبلاغ. يُشتق من النوع لا من العميل.
     profile: input.type === "STANDARD" ? "clearing:1.0" : "reporting:1.0",
-    currency: tenant.currency,
+    // ZATCA/UBL يظلان بالريال حتى لو كانت عملة عرض المستند أخرى
+    currency: BASE_CURRENCY,
     note: input.notes,
     seller: {
       name: tenant.nameAr ?? tenant.name,
@@ -247,7 +309,8 @@ async function issueInvoiceTx(
       buyerVatNumber: customer?.vatNumber ?? null,
       buyerAddress: customer?.address ?? null,
       buyerCrNumber: customer?.crNumber ?? null,
-      currency: tenant.currency,
+      currency: BASE_CURRENCY,
+      ...(fx ? fxDocumentFields(fx, totalInDocumentCurrency) : {}),
       subtotal,
       discountAmount,
       totalExcludingVat,
@@ -350,5 +413,12 @@ async function issueInvoiceTx(
     previousHash,
     xml,
     signedXml,
+    ...(fx
+      ? {
+          documentCurrency: fx.currency,
+          documentTotal: totalInDocumentCurrency,
+          fxRateToSar: fx.rateToSar,
+        }
+      : {}),
   };
 }

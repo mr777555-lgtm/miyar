@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
 import { calculateDocument } from "@/lib/documents";
+import { fxDocumentFields, resolveDocumentCurrency } from "@/lib/exchange-rates";
 import { readIdempotencyKey, withIdempotency } from "@/lib/idempotency";
 import { documentNumber } from "@/lib/sequence";
 import { prisma } from "@/lib/prisma";
@@ -52,6 +53,7 @@ export async function POST(request: Request) {
     const { value, replayed } = await prisma.$transaction(async (tx) =>
       withIdempotency(tx, user.tenantId, idemKey, "quotation.create", async () => {
         const number = await documentNumber(tx, user.tenantId, "quotation", year);
+        const fx = await resolveDocumentCurrency(tx, user.tenantId, body.currency, body.rateDate ?? body.issueDate);
         const quotation = await tx.quotation.create({
           data: {
             tenantId: user.tenantId,
@@ -63,7 +65,8 @@ export async function POST(request: Request) {
             reference: body.reference ?? null,
             notes: body.notes ?? null,
             terms: body.terms ?? null,
-            currency: tenant.currency,
+            currency: "SAR",
+            ...fxDocumentFields(fx, calc.total),
             subtotal: calc.subtotal,
             discountAmount: calc.discountAmount,
             vatRate,
