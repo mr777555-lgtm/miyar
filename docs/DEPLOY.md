@@ -9,6 +9,13 @@
 الخطوط المستخدمة (IBM Plex Sans Arabic / IBM Plex Mono / Noto Kufi Arabic) مفتوحة المصدر
 بترخيص SIL OFL المجاني، ولا تتطلب أي اشتراك. يمكن تشغيل التطبيق دون اتصال بالإنترنت بعد تثبيت الحزم.
 
+## مشغّل Windows
+
+الملف `miyar.exe` في جذر المشروع هو مشغّل بالأيقونة الجديدة، لا مثبّت مستقل: يستدعي
+`scripts\start-miyaar.cmd` عند النقر مرتين، و`scripts\stop-miyaar.cmd` بالأمر `miyar.exe --stop`.
+لا يضمّن Node.js ولا PostgreSQL؛ يجب أن تكون الحزم و`runtime\pg` جاهزة أولاً. إعادة البناء:
+`npm run build:launcher` (يستخدم `csc.exe` من .NET Framework 4.x ويضمّن `public/icons/favicon.ico`).
+
 ## المتغيرات المطلوبة قبل التشغيل
 
 انسخ `.env.example` إلى `.env`، ثم اضبط على الأقل:
