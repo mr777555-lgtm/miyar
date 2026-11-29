@@ -100,6 +100,49 @@ export const receivePurchaseOrderSchema = z.object({
   note: z.string().max(500).optional().nullable(),
 });
 
+export const supplierInvoiceLineSchema = z.object({
+  purchaseOrderLineId: z.string().uuid(),
+  quantity: z.coerce.number().finite().positive("الكمية يجب أن تكون أكبر من صفر"),
+});
+
+export const createSupplierInvoiceSchema = z.object({
+  purchaseOrderId: z.string().uuid(),
+  invoiceDate: isoDateSchema,
+  dueDate: isoDateSchema.optional().nullable(),
+  supplierReference: z.string().max(120).optional().nullable(),
+  notes: z.string().max(2000).optional().nullable(),
+  vatRate: z.coerce.number().min(0).max(1).optional(),
+  idempotencyKey: z.string().optional(),
+  lines: z.array(supplierInvoiceLineSchema).min(1, "الفاتورة تحتاج صنفاً واحداً على الأقل").max(200, "عدد الأصناف يتجاوز الحد المسموح"),
+}).superRefine((data, ctx) => {
+  if (data.dueDate && data.dueDate < data.invoiceDate) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["dueDate"], message: "تاريخ الاستحقاق لا يمكن أن يكون قبل تاريخ الفاتورة" });
+  }
+  const seen = new Set<string>();
+  data.lines.forEach((line, index) => {
+    if (seen.has(line.purchaseOrderLineId)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["lines", index, "purchaseOrderLineId"], message: "الصنف مكرر في الفاتورة" });
+    }
+    seen.add(line.purchaseOrderLineId);
+  });
+});
+
+export const paySupplierInvoiceSchema = z.object({
+  date: isoDateSchema,
+  accountId: z.string().uuid(),
+  accountKind: z.enum(["CASH", "BANK"]).default("CASH"),
+  method: z.enum(["CASH", "CARD", "BANK_TRANSFER", "APPLE_PAY", "OTHER"]).default("CASH"),
+  amount: z.coerce.number().finite().positive("المبلغ يجب أن يكون أكبر من صفر"),
+  reference: z.string().max(120).optional().nullable(),
+  description: z.string().max(2000).optional().nullable(),
+  idempotencyKey: z.string().optional(),
+});
+
+export const cancelSupplierInvoiceSchema = z.object({
+  reason: z.string().max(500).optional().nullable(),
+  idempotencyKey: z.string().optional(),
+});
+
 export const documentStatusSchema = z.object({
   status: z.enum([
     "DRAFT", "SENT", "ACCEPTED", "REJECTED", "EXPIRED", "CONVERTED", "CANCELLED",

@@ -150,6 +150,11 @@ enum PurchaseOrderStatus {
   CANCELLED          // ملغية قبل أي استلام
 }
 
+enum SupplierInvoiceStatus {
+  POSTED     // مرحّلة بقيد محاسبي
+  CANCELLED  // ملغية بقيد عكسي — تبقى في السجل
+}
+
 enum ProductUnit {
   PIECE
   BOX
@@ -239,6 +244,7 @@ enum JournalEntrySource {
   PAYMENT
   STOCK
   VAT
+  PURCHASE_INVOICE
 }
 
 enum VoucherType {
@@ -318,6 +324,7 @@ model Tenant {
   salesOrders     SalesOrder[]
   suppliers       Supplier[]
   purchaseOrders  PurchaseOrder[]
+  supplierInvoices SupplierInvoice[]
   members         UserTenant[]
   subscription    Subscription?
   paymentOrders   PaymentOrder[]
@@ -366,6 +373,7 @@ model Branch {
   quotations     Quotation[]
   salesOrders    SalesOrder[]
   purchaseOrders PurchaseOrder[]
+  supplierInvoices SupplierInvoice[]
   vouchers       Voucher[]            @relation("VoucherBranch")
   employees      Employee[]
 
@@ -403,6 +411,7 @@ model User {
   posSessions    PosSession[]        @relation("PosSessionCashier")
   posSessionsClosed PosSession[]     @relation("PosSessionCloser")
   vouchers       Voucher[]
+  supplierInvoices SupplierInvoice[]
   payrollRuns    PayrollRun[]
   feedbacks      Feedback[]
 
@@ -637,6 +646,7 @@ model Product {
   quotationLines  QuotationLine[]
   salesOrderLines SalesOrderLine[]
   purchaseOrderLines PurchaseOrderLine[]
+  supplierInvoiceLines SupplierInvoiceLine[]
 
   @@unique([tenantId, sku])
   @@unique([tenantId, barcode])
@@ -1087,7 +1097,8 @@ model JournalEntry {
   description String?
   source      JournalEntrySource @default(MANUAL)
   reference   String?                            // رقم المستند المرجعي
-  invoiceId   String?            @unique @db.Uuid  // قيد واحد لكل فاتورة
+  invoiceId   String?            @unique @db.Uuid  // قيد واحد لكل فاتورة مبيعات
+  supplierInvoiceId String?      @db.Uuid          // قيد فاتورة مورد (العكس لا يرتبط بها)
   createdById String?            @db.Uuid
   periodId    String?            @db.Uuid
   status      JournalEntryStatus @default(POSTED)
@@ -1096,6 +1107,7 @@ model JournalEntry {
 
   tenant    Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   invoice   Invoice?           @relation(fields: [invoiceId], references: [id])
+  supplierInvoice SupplierInvoice? @relation(fields: [supplierInvoiceId], references: [id])
   createdBy User?              @relation(fields: [createdById], references: [id])
   period    FiscalPeriod?      @relation(fields: [periodId], references: [id])
   lines     JournalEntryLine[]
@@ -1150,6 +1162,9 @@ model Voucher {
   /// الحساب المقابل (عميل / مورد / مصروف / إيراد)
   counterAccountId String        @db.Uuid
   customerId       String?       @db.Uuid
+  supplierId       String?       @db.Uuid
+  /// سند دفع واحد لكل فاتورة مورد؛ القيد العكسي لا يُنشئ سنداً بديلاً
+  supplierInvoiceId String?      @unique @db.Uuid
   partyName        String        @db.VarChar(160)
   amount           Decimal       @db.Decimal(15, 2)
   method           PaymentMethod @default(CASH)
@@ -1168,12 +1183,15 @@ model Voucher {
   account        Account       @relation("VoucherCashAccount", fields: [accountId], references: [id])
   counterAccount Account       @relation("VoucherCounterAccount", fields: [counterAccountId], references: [id])
   customer       Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  supplier       Supplier?     @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  supplierInvoice SupplierInvoice? @relation(fields: [supplierInvoiceId], references: [id])
   journalEntry   JournalEntry? @relation("VoucherJournal", fields: [journalEntryId], references: [id])
   createdBy      User?         @relation(fields: [createdById], references: [id])
 
   @@unique([tenantId, number])
   @@index([tenantId, date])
   @@index([tenantId, type, status])
+  @@index([tenantId, supplierId, type, status])
   @@index([tenantId, branchId, createdById, date])
 }
 
@@ -1427,6 +1445,8 @@ model Supplier {
 
   tenant        Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   purchaseOrders PurchaseOrder[]
+  invoices       SupplierInvoice[]
+  vouchers       Voucher[]
 
   @@unique([tenantId, vatNumber])
   @@index([tenantId, isActive])
@@ -1457,6 +1477,7 @@ model PurchaseOrder {
   branch    Branch             @relation(fields: [branchId], references: [id])
   supplier  Supplier           @relation(fields: [supplierId], references: [id])
   lines     PurchaseOrderLine[]
+  invoices  SupplierInvoice[]
 
   @@unique([tenantId, number])
   @@index([tenantId, status])
@@ -1482,8 +1503,72 @@ model PurchaseOrderLine {
 
   purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
   product       Product?      @relation(fields: [productId], references: [id])
+  invoiceLines  SupplierInvoiceLine[]
 
   @@unique([purchaseOrderId, lineNumber])
+}
+
+/// فاتورة مورد: تُنشأ من كميات مستلمة فعلية، وتُنشئ قيداً محاسبياً فقط (لا تزيد المخزون)
+/// الذمم الدائنة مشتقة من هذه الفواتير مطروحاً منها سندات الدفع — لا رصيد قابل للتعديل.
+model SupplierInvoice {
+  id                String                @id @default(uuid()) @db.Uuid
+  tenantId          String                @db.Uuid
+  branchId          String                @db.Uuid
+  supplierId        String                @db.Uuid
+  purchaseOrderId   String                @db.Uuid
+  number            String                @db.VarChar(40)
+  invoiceDate       DateTime              @db.Date
+  dueDate           DateTime?             @db.Date
+  supplierReference String?               @db.VarChar(120) // رقم فاتورة المورد
+  notes             String?               @db.Text
+  currency          String                @default("SAR")
+  subtotal          Decimal               @db.Decimal(15, 2)
+  discountAmount    Decimal               @default(0) @db.Decimal(15, 2)
+  vatRate           Decimal               @db.Decimal(5, 4)
+  vatAmount         Decimal               @db.Decimal(15, 2)
+  total             Decimal               @db.Decimal(15, 2)
+  status            SupplierInvoiceStatus @default(POSTED)
+  createdById       String?               @db.Uuid
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  tenant        Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch        Branch               @relation(fields: [branchId], references: [id])
+  supplier      Supplier             @relation(fields: [supplierId], references: [id])
+  purchaseOrder PurchaseOrder        @relation(fields: [purchaseOrderId], references: [id])
+  lines         SupplierInvoiceLine[]
+  journals      JournalEntry[]
+  paymentVoucher Voucher?
+  createdBy     User?                @relation(fields: [createdById], references: [id])
+
+  @@unique([tenantId, number])
+  @@index([tenantId, supplierId, status])
+  @@index([tenantId, invoiceDate])
+  @@index([purchaseOrderId])
+}
+
+model SupplierInvoiceLine {
+  id                 String  @id @default(uuid()) @db.Uuid
+  supplierInvoiceId  String  @db.Uuid
+  purchaseOrderLineId String @db.Uuid
+  productId          String? @db.Uuid
+  lineNumber         Int
+  itemName           String
+  itemCode           String?
+  description        String? @db.Text
+  quantity           Decimal @db.Decimal(15, 4)
+  unitPrice          Decimal @db.Decimal(15, 2)
+  discountAmount     Decimal @default(0) @db.Decimal(15, 2)
+  taxRate            Decimal @default(0.15) @db.Decimal(5, 4)
+  taxAmount          Decimal @db.Decimal(15, 2)
+  lineTotal          Decimal @db.Decimal(15, 2)
+
+  supplierInvoice  SupplierInvoice  @relation(fields: [supplierInvoiceId], references: [id], onDelete: Cascade)
+  purchaseOrderLine PurchaseOrderLine @relation(fields: [purchaseOrderLineId], references: [id])
+  product          Product?         @relation(fields: [productId], references: [id])
+
+  @@unique([supplierInvoiceId, lineNumber])
+  @@index([purchaseOrderLineId])
 }
 
 // ============================================================

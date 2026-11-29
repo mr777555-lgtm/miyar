@@ -89,3 +89,75 @@ export function assertCancellable(status: PurchaseOrderStatus, receivedQuantity:
     throw new HttpError(409, "لا يمكن إلغاء أمر شراء بدأ استلامه — راجع المخزون أولاً");
   }
 }
+
+export type InvoiceableLine = {
+  id: string;
+  productId: string | null;
+  itemName: string;
+  itemCode: string | null;
+  description: string | null;
+  quantity: number;
+  receivedQuantity: number;
+  invoicedQuantity: number;
+  unitPrice: number;
+  discountAmount: number;
+  taxRate: number;
+};
+
+export type PlannedInvoiceLine = {
+  purchaseOrderLineId: string;
+  quantity: number;
+  productId: string | null;
+  itemName: string;
+  itemCode: string | null;
+  description: string | null;
+  unitPrice: number;
+  discountAmount: number;
+  taxRate: number;
+};
+
+/**
+ * فاتورة المورد تُبنى من الكميات المستلمة فقط، مطروحاً منها ما فُوتر بفاتورة مرحّلة.
+ * الفاتورة الملغاة تُحرّر كميتها من جديد لأن قيدها عُكس. لا يُسمح بتجاوز المتبقي
+ * ولا بصنف خارج الأمر ولا بتكرار الصنف في الفاتورة نفسها.
+ */
+export function planSupplierInvoiceLines(
+  lines: InvoiceableLine[],
+  requested: Array<{ purchaseOrderLineId: string; quantity: number }>,
+): PlannedInvoiceLine[] {
+  if (requested.length === 0) throw new HttpError(422, "الفاتورة تحتاج صنفاً واحداً على الأقل");
+  const byId = new Map(lines.map((line) => [line.id, line]));
+  const seen = new Set<string>();
+
+  return requested.map((request) => {
+    const line = byId.get(request.purchaseOrderLineId);
+    if (!line) throw new HttpError(422, "صنف الفاتورة غير تابع لأمر الشراء");
+    if (seen.has(line.id)) throw new HttpError(422, "الصنف مكرر في الفاتورة");
+    seen.add(line.id);
+
+    const available = Number(line.receivedQuantity) - Number(line.invoicedQuantity);
+    const quantity = Number(request.quantity);
+    if (!Number.isFinite(quantity) || quantity <= EPSILON) {
+      throw new HttpError(422, `كمية غير صالحة لصنف «${line.itemName}»`);
+    }
+    if (!Number.isFinite(available) || quantity > available + EPSILON) {
+      throw new HttpError(
+        422,
+        `الكمية المتبقية القابلة للفوترة لصنف «${line.itemName}» هي ${Math.max(0, available)}`,
+      );
+    }
+    // الخصم يُوزَّع بنسبة الكمية المفوترة حتى لا يتجاوز خصم السطر الأصلي.
+    const ratio = Number(line.quantity) > 0 ? quantity / Number(line.quantity) : 0;
+    return {
+      purchaseOrderLineId: line.id,
+      quantity,
+      productId: line.productId,
+      itemName: line.itemName,
+      itemCode: line.itemCode,
+      description: line.description,
+      unitPrice: Number(line.unitPrice),
+      discountAmount: Number(line.discountAmount) * ratio,
+      taxRate: Number(line.taxRate),
+    };
+  });
+}

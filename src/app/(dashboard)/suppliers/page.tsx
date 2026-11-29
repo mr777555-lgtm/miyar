@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { EmptyState, PageHeading, StatTile } from "@/components/ui/Primitives";
+import { formatCurrency } from "@/lib/utils";
+
+type Payable = { balance: number; invoiceTotal: number; paidTotal: number };
 
 type Supplier = {
   id: string; name: string; nameAr: string | null; vatNumber: string | null;
@@ -22,6 +25,7 @@ export default function SuppliersPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [balances, setBalances] = useState<Record<string, Payable>>({});
 
   const load = useCallback(async () => {
     const res = await fetch("/api/suppliers");
@@ -41,6 +45,14 @@ export default function SuppliersPage() {
     if (!res.ok) return setError(data.error ?? "تعذّر تغيير حالة المورد");
     setNotice(data.supplier.isActive ? `تم تفعيل ${data.supplier.name}` : `تم إيقاف ${data.supplier.name}`);
     await load();
+  }
+
+  async function loadBalance(id: string) {
+    setError("");
+    const res = await fetch(`/api/suppliers/${id}/payables`);
+    const data = await res.json();
+    if (!res.ok) return setError(data.error ?? "تعذّر حساب الذمم");
+    setBalances((current) => ({ ...current, [id]: data.payables }));
   }
 
   async function submit(e: React.FormEvent) {
@@ -79,7 +91,7 @@ export default function SuppliersPage() {
     <div className="space-y-6">
       <PageHeading
         title="الموردون"
-        subtitle="سجل الموردين على مستوى الشركة. الذمم الدائنة ستُشتق لاحقاً من الفواتير وسندات الدفع، لا من رصيد يدوي."
+        subtitle="سجل الموردين على مستوى الشركة. الذمم الدائنة مشتقة من فواتير المورد مطروحاً منها سندات الدفع، ولا رصيد يدوي قابل للتعديل."
         action={<button className="btn-primary" onClick={() => { setShowForm((v) => !v); setNotice(""); }}>{showForm ? "إخفاء النموذج" : "+ مورد جديد"}</button>}
       />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
@@ -111,7 +123,7 @@ export default function SuppliersPage() {
         {items.length === 0 ? <EmptyState title="لا يوجد موردون" hint="أضف أول مورد قبل إنشاء أمر شراء." /> : (
           <table className="w-full min-w-[820px] text-sm">
             <thead className="border-b bg-slate-50 text-[11px] font-bold text-slate-500">
-              <tr><th className="p-3 text-right">المورد</th><th className="p-3 text-right">الرقم الضريبي</th><th className="p-3 text-right">المسؤول</th><th className="p-3 text-right">الهاتف</th><th className="p-3 text-center">الحالة</th></tr>
+              <tr><th className="p-3 text-right">المورد</th><th className="p-3 text-right">الرقم الضريبي</th><th className="p-3 text-right">المسؤول</th><th className="p-3 text-right">الهاتف</th><th className="p-3 text-left">الذمم المشتقة</th><th className="p-3 text-center">الحالة</th></tr>
             </thead>
             <tbody>
               {items.map((s) => (
@@ -120,6 +132,13 @@ export default function SuppliersPage() {
                   <td className="p-3 font-mono text-xs" dir="ltr">{s.vatNumber || "—"}</td>
                   <td className="p-3">{s.contactName || "—"}</td>
                   <td className="p-3 font-mono text-xs" dir="ltr">{s.phone || "—"}</td>
+                  <td className="p-3 text-left">
+                    {balances[s.id] ? (
+                      <span className="font-mono font-bold" dir="ltr">{formatCurrency(balances[s.id].balance)}</span>
+                    ) : (
+                      <button className="font-bold text-brass-700 underline" onClick={() => loadBalance(s.id)}>احسب الرصيد</button>
+                    )}
+                  </td>
                   <td className="p-3 text-center">
                     <span className={s.isActive ? "text-emerald-700" : "text-rose-700"}>{s.isActive ? "نشط" : "موقوف"}</span>
                     <button className="mr-2 font-bold text-brass-700 underline" onClick={() => toggleActive(s)}>

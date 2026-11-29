@@ -29,7 +29,28 @@ export async function GET(_request: Request, { params }: Params) {
       },
     });
     if (!order) return NextResponse.json({ error: "أمر الشراء غير موجود" }, { status: 404 });
-    return NextResponse.json({ purchaseOrder: order });
+    // الكمية المحجوزة بفاتورة مورد مرحّلة؛ تُعرض حتى لا تُفوتر الكمية نفسها مرتين.
+    const invoicedRows = await prisma.supplierInvoiceLine.findMany({
+      where: {
+        supplierInvoice: { tenantId: user.tenantId, status: "POSTED" },
+        purchaseOrderLineId: { in: order.lines.map((line) => line.id) },
+      },
+      select: { purchaseOrderLineId: true, quantity: true },
+    });
+    const invoiced = new Map<string, number>();
+    for (const row of invoicedRows) {
+      const id = row.purchaseOrderLineId;
+      invoiced.set(id, (invoiced.get(id) ?? 0) + Number(row.quantity));
+    }
+    return NextResponse.json({
+      purchaseOrder: {
+        ...order,
+        lines: order.lines.map((line) => ({
+          ...line,
+          invoicedQuantity: invoiced.get(line.id) ?? 0,
+        })),
+      },
+    });
   } catch (error) {
     return apiError(error);
   }

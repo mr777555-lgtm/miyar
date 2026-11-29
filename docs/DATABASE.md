@@ -43,8 +43,11 @@
 | `Supplier` | موردون على مستوى الشركة | `vatNumber` فريد لكل شركة عند وجوده، `isActive` |
 | `PurchaseOrder` | أمر شراء برقم تسلسلي لكل شركة/سنة | `status` (DRAFT → APPROVED → PARTIALLY_RECEIVED → RECEIVED أو CANCELLED)، `receivedAt` |
 | `PurchaseOrderLine` | أصناف الأمر | `quantity`, `receivedQuantity`, `productId` اختياري للأصناف الحرة |
+| `SupplierInvoice` | فاتورة مورد من كميات مستلمة فعلية | رقم `SINV` لكل شركة/سنة، `status` (POSTED/CANCELLED)، `supplierInvoiceId` في السند **فريد** |
+| `SupplierInvoiceLine` | سطور الفاتورة | تربط `purchaseOrderLineId` بكمية مفوترة؛ لا تتجاوز `receivedQuantity - المفوتر سابقاً` |
+| `JournalEntry` | قيد الفاتورة والعكس | `source=PURCHASE_INVOICE`، `supplierInvoiceId`، مدين 1300/5000 + 2250 ودائن 2100 |
 
-الاستلام يزيد `Stock` وينشئ `StockMovement` بنوع `PURCHASE` داخل معاملة واحدة تحت قفل استشاري ومفتاح idempotency. لا تُخزَّن ذمم دائنة يدوياً؛ ستُشتق لاحقاً من فواتير المورد وسندات الدفع (مؤجّلة).
+الاستلام يزيد `Stock` وينشئ `StockMovement` بنوع `PURCHASE` داخل معاملة واحدة تحت قفل استشاري ومفتاح idempotency. الفاتورة تُنشئ قيداً متوازناً فقط بلا حركة مخزون؛ سند الصرف واحد لكل فاتورة (قيد فريد) يمنع التجاوز، والإلغاء بقيد عكسي بلا حذف. الذمم الدائنة **مشتقة** من الفواتير المرحّلة مطروحاً منها سندات الدفع المرحّلة — لا حقل رصيد يدوي.
 
 ---
 

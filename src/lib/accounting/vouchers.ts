@@ -7,6 +7,7 @@ import type {
 } from "@prisma/client";
 import { prisma } from "../prisma";
 import { logTxEvent, type RequestContext } from "../security/audit";
+import { round2 } from "../utils";
 import { matchesAccountKind } from "./voucher-accounts";
 import {
   reverseLines,
@@ -24,6 +25,8 @@ export type CreateVoucherInput = {
   accountId: string;
   counterAccountId: string;
   customerId?: string | null;
+  supplierId?: string | null;
+  supplierInvoiceId?: string | null;
   partyName: string;
   amount: number;
   method: PaymentMethod;
@@ -36,6 +39,8 @@ export const voucherInclude = {
   account: true,
   counterAccount: true,
   customer: true,
+  supplier: true,
+  supplierInvoice: { select: { id: true, number: true } },
   branch: true,
   createdBy: { select: { id: true, name: true, email: true } },
   journalEntry: {
@@ -78,6 +83,12 @@ export function serializeVoucher(voucher: VoucherWithRelations) {
     customer: voucher.customer
       ? { id: voucher.customer.id, name: voucher.customer.name, nameAr: voucher.customer.nameAr }
       : null,
+    supplierId: voucher.supplierId,
+    supplier: voucher.supplier
+      ? { id: voucher.supplier.id, name: voucher.supplier.name, nameAr: voucher.supplier.nameAr }
+      : null,
+    supplierInvoiceId: voucher.supplierInvoiceId,
+    supplierInvoiceNumber: voucher.supplierInvoice?.number ?? null,
     partyName: voucher.partyName,
     amount: Number(voucher.amount),
     method: voucher.method,
@@ -174,6 +185,34 @@ export async function createVoucherTx(
     input.accountKind,
   );
 
+  if (input.supplierInvoiceId) {
+    if (input.type !== "PAYMENT" || !input.supplierId) {
+      throw new Error("VOUCHER_SUPPLIER_PAYMENT_INVALID");
+    }
+    const counter = await tx.account.findUniqueOrThrow({
+      where: { id: input.counterAccountId },
+      select: { code: true },
+    });
+    if (counter.code !== "2100") throw new Error("VOUCHER_COUNTER_NOT_SUPPLIER");
+
+    // قفل الفاتورة قبل حساب الرصيد المشتق؛ منع دفعين متزامنين يتجاوزان المبلغ.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`supplier-invoice-pay:${input.supplierInvoiceId}`})::bigint)`;
+    const invoice = await tx.supplierInvoice.findFirst({
+      where: { id: input.supplierInvoiceId, tenantId: input.tenantId, status: "POSTED" },
+      select: { id: true, supplierId: true, total: true },
+    });
+    if (!invoice || invoice.supplierId !== input.supplierId) {
+      throw new Error("VOUCHER_SUPPLIER_INVOICE_INVALID");
+    }
+    const paid = await tx.voucher.aggregate({
+      where: { tenantId: input.tenantId, supplierInvoiceId: input.supplierInvoiceId, status: "POSTED" },
+      _sum: { amount: true },
+    });
+    if (round2(Number(paid._sum.amount ?? 0) + Number(input.amount)) > round2(Number(invoice.total)) + 0.01) {
+      throw new Error("VOUCHER_PAYMENT_EXCEEDS_BALANCE");
+    }
+  }
+
   const lines = voucherLines(input.type, {
     accountId: input.accountId,
     counterAccountId: input.counterAccountId,
@@ -227,6 +266,8 @@ export async function createVoucherTx(
       accountId: input.accountId,
       counterAccountId: input.counterAccountId,
       customerId: input.customerId ?? null,
+      supplierId: input.supplierInvoiceId ? input.supplierId ?? null : null,
+      supplierInvoiceId: input.supplierInvoiceId ?? null,
       partyName: input.partyName.trim(),
       amount: lines[0].debit,
       method: input.method,

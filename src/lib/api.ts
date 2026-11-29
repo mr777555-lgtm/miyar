@@ -144,6 +144,21 @@ export function apiError(error: unknown): NextResponse {
         return NextResponse.json({ error: "القيد المحاسبي للسند غير موجود", code: "VOUCHER_JOURNAL_MISSING" }, { status: 409 });
       case "CASH_STATEMENT_INVALID_DATE":
         return NextResponse.json({ error: "نطاق تاريخ الكشف غير صالح", code: "CASH_STATEMENT_INVALID_DATE" }, { status: 422 });
+      case "SUPPLIER_INVOICE_NOT_FOUND":
+        return NextResponse.json({ error: "فاتورة المورد غير موجودة", code: "SUPPLIER_INVOICE_NOT_FOUND" }, { status: 404 });
+      case "SUPPLIER_INVOICE_ALREADY_CANCELLED":
+        return NextResponse.json({ error: "تم إلغاء هذه الفاتورة مسبقاً", code: "SUPPLIER_INVOICE_ALREADY_CANCELLED" }, { status: 409 });
+      case "SUPPLIER_INVOICE_JOURNAL_MISSING":
+      case "CHART_OF_ACCOUNTS_INCOMPLETE":
+        return NextResponse.json({ error: "القيود المحاسبية لهذه الفاتورة غير مكتملة", code: "SUPPLIER_INVOICE_CONFIG" }, { status: 409 });
+      case "SUPPLIER_INVOICE_JOURNAL_UNBALANCED":
+        return NextResponse.json({ error: "قيد الفاتورة غير متوازن — لم تُنشأ الفاتورة", code: "SUPPLIER_INVOICE_JOURNAL_UNBALANCED" }, { status: 422 });
+      case "VOUCHER_SUPPLIER_PAYMENT_INVALID":
+      case "VOUCHER_COUNTER_NOT_SUPPLIER":
+      case "VOUCHER_SUPPLIER_INVOICE_INVALID":
+        return NextResponse.json({ error: "سند الدفع يجب أن يربط حساب مورد بفاتورة مورد مرحّلة", code: "VOUCHER_SUPPLIER_INVALID" }, { status: 422 });
+      case "VOUCHER_PAYMENT_EXCEEDS_BALANCE":
+        return NextResponse.json({ error: "المبلغ يتجاوز رصيد الفاتورة المستحق", code: "VOUCHER_PAYMENT_EXCEEDS_BALANCE" }, { status: 409 });
       case "POS_BRANCH_REQUIRED":
         return NextResponse.json({ error: "المستخدم غير مرتبط بفرع — لا يمكن فتح جلسة كاشير", code: "POS_BRANCH_REQUIRED" }, { status: 422 });
       case "POS_SESSION_SECRET_MISSING":

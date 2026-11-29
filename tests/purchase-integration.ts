@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { PrismaClient } from "@prisma/client";
+import { invoiceBalance } from "../src/lib/accounting/payables";
+import { cancelSupplierInvoiceTx, createSupplierInvoiceTx } from "../src/lib/accounting/supplier-invoices";
+import { createVoucherTx } from "../src/lib/accounting/vouchers";
 import { HttpError } from "../src/lib/errors";
 import { receivePurchaseOrderTx } from "../src/lib/purchase-receipt";
+import type { RequestContext } from "../src/lib/security/audit";
 
 const prisma = new PrismaClient();
 
@@ -89,7 +93,139 @@ async function main() {
   const unchanged = await prisma.stock.findFirstOrThrow({ where: { branchId: branch.id, productId: product.id } });
   assert.equal(Number(unchanged.quantity), Number(before.quantity) + 4, "الاستلام المرفوض لا يغيّر المخزون");
 
-  console.log(`✅ مشتريات: مورد ← أمر ${order.number} ← استلام جزئي/كامل ← مخزون ${Number(before.quantity)} → ${Number(unchanged.quantity)}`);
+  // فاتورة المورد: قيد متوازن بلا تغيير المخزون، ثم سداد واحد والذمم مشتقة
+  const audit: RequestContext = {
+    ip: "127.0.0.1", path: "(integration)", method: "POST", userAgent: "purchase-integration",
+  };
+  const cash = await prisma.account.findFirstOrThrow({ where: { tenantId: tenant.id, code: "1100", isActive: true } });
+  const payable = await prisma.account.findFirstOrThrow({ where: { tenantId: tenant.id, code: "2100", isActive: true } });
+  const stockBeforeInvoice = Number(unchanged.quantity);
+
+  const invoice = await prisma.$transaction((tx) =>
+    createSupplierInvoiceTx(
+      tx,
+      {
+        tenantId: tenant.id,
+        branchId: branch.id,
+        purchaseOrderId: order.id,
+        invoiceDate: new Date().toISOString().slice(0, 10),
+        lines: [
+          { purchaseOrderLineId: stockLine.id, quantity: 4 },
+          { purchaseOrderLineId: freeLine.id, quantity: 2 },
+        ],
+      },
+      audit,
+    ),
+  );
+  assert.ok(invoice.number.startsWith("SINV-"), "رقم فاتورة المورد تسلسلي مستقل");
+  assert.equal(invoice.total, 92, "الفاتورة تُحسب من الأسعار الصافية للسطور لا من إجمالي الأمر");
+  assert.equal(invoice.balance, 92);
+
+  const journal = await prisma.journalEntry.findFirstOrThrow({
+    where: { supplierInvoiceId: invoice.supplierInvoiceId },
+    include: { lines: true },
+  });
+  const debit = journal.lines.reduce((sum, line) => sum + Number(line.debit), 0);
+  const credit = journal.lines.reduce((sum, line) => sum + Number(line.credit), 0);
+  assert.equal(debit.toFixed(2), credit.toFixed(2), "قيد فاتورة المورد متوازن");
+  assert.equal(credit.toFixed(2), invoice.total.toFixed(2));
+  assert.equal(
+    Number((await prisma.stock.findFirstOrThrow({ where: { branchId: branch.id, productId: product.id } })).quantity),
+    stockBeforeInvoice,
+    "الفواتير لا تزيد المخزون — الاستلام وحده فعل ذلك",
+  );
+
+  await assert.rejects(
+    prisma.$transaction((tx) =>
+      createSupplierInvoiceTx(
+        tx,
+        {
+          tenantId: tenant.id, branchId: branch.id, purchaseOrderId: order.id,
+          invoiceDate: new Date().toISOString().slice(0, 10),
+          lines: [{ purchaseOrderLineId: stockLine.id, quantity: 0.5 }],
+        },
+        audit,
+      ),
+    ),
+    (error: unknown) => error instanceof HttpError && error.status === 422,
+    "لا فوترة لكمية تجاوزت الاستلام",
+  );
+
+  const voucher = await prisma.$transaction((tx) =>
+    createVoucherTx(
+      tx,
+      {
+        tenantId: tenant.id, type: "PAYMENT", accountKind: "CASH", branchId: branch.id,
+        date: new Date().toISOString().slice(0, 10),
+        accountId: cash.id, counterAccountId: payable.id,
+        supplierId: supplier.id, supplierInvoiceId: invoice.supplierInvoiceId,
+        partyName: supplier.name, amount: 40, method: "CASH",
+      },
+      audit,
+    ),
+  );
+  assert.equal(voucher.supplierInvoiceId, invoice.supplierInvoiceId, "سند الدفع مرتبط بفاتورة واحدة");
+
+  const readBalance = async () => {
+    const row = await prisma.supplierInvoice.findUniqueOrThrow({ where: { id: invoice.supplierInvoiceId } });
+    const rows = await prisma.voucher.findMany({
+      where: { tenantId: tenant.id, supplierInvoiceId: invoice.supplierInvoiceId },
+      select: { supplierInvoiceId: true, status: true, amount: true },
+    });
+    return invoiceBalance(
+      { id: row.id, supplierId: row.supplierId, status: String(row.status), total: Number(row.total) },
+      rows.map((item) => ({ supplierInvoiceId: item.supplierInvoiceId, status: String(item.status), amount: Number(item.amount) })),
+    );
+  };
+  assert.equal(await readBalance(), 52, "الذمم مشتقة: 92 - 40");
+
+  await assert.rejects(
+    prisma.$transaction((tx) =>
+      createVoucherTx(
+        tx,
+        {
+          tenantId: tenant.id, type: "PAYMENT", accountKind: "CASH", branchId: branch.id,
+          date: new Date().toISOString().slice(0, 10),
+          accountId: cash.id, counterAccountId: payable.id,
+          supplierId: supplier.id, supplierInvoiceId: invoice.supplierInvoiceId,
+          partyName: supplier.name, amount: 60, method: "CASH",
+        },
+        audit,
+      ),
+    ),
+    (error: unknown) => error instanceof Error && error.message === "VOUCHER_PAYMENT_EXCEEDS_BALANCE",
+    "لا دفع يتجاوز الرصيد المشتق",
+  );
+
+  const cancelled = await prisma.$transaction((tx) =>
+    cancelSupplierInvoiceTx(tx, tenant.id, invoice.supplierInvoiceId, "اختبار انحدار", audit),
+  );
+  assert.equal(cancelled.paymentCancelled, true, "إلغاء الفاتورة يعكس سند الدفع أيضاً");
+  assert.ok(cancelled.reversalEntryNumber.startsWith("JE-"), "الإلغاء بقيد عكسي لا بحذف");
+  assert.equal((await prisma.voucher.findUniqueOrThrow({ where: { id: voucher.id } })).status, "CANCELLED");
+  assert.equal(await readBalance(), 0, "الفاتورة الملغاة وسندها الملغي لا يتركان ذمماً");
+  assert.equal(
+    await prisma.journalEntry.count({
+      where: { tenantId: tenant.id, supplierInvoiceId: invoice.supplierInvoiceId, reference: `REV-${invoice.number}` },
+    }),
+    1,
+    "قيد عكسي واحد للفاتورة",
+  );
+
+  const reissued = await prisma.$transaction((tx) =>
+    createSupplierInvoiceTx(
+      tx,
+      {
+        tenantId: tenant.id, branchId: branch.id, purchaseOrderId: order.id,
+        invoiceDate: new Date().toISOString().slice(0, 10),
+        lines: [{ purchaseOrderLineId: stockLine.id, quantity: 1 }],
+      },
+      audit,
+    ),
+  );
+  assert.ok(reissued.number !== invoice.number, "الكمية تحرّرت بعد الإلغاء ويمكن فوترتها من جديد");
+
+  console.log(`✅ مشتريات: مورد ← أمر ${order.number} ← استلام ← مخزون ${Number(before.quantity)} → ${Number(unchanged.quantity)} ← فاتورة ${invoice.number} ← سداد ← إلغاء عكسي`);
 }
 
 main()
