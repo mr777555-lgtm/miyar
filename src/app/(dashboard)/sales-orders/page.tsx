@@ -19,6 +19,13 @@ type OrderListItem = {
 
 type Seller = { name: string; nameAr: string | null; vatNumber: string; crNumber: string | null; address: string };
 
+/** مفتاح لكل محاولة إرسال — يعمل حتى بلا Secure Context على POS المحلي. */
+const attemptKey = (prefix: string) => {
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  return `${prefix}-${[...bytes].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+};
+
 type OrderDetail = {
   id: string; number: string; status: string; orderDate: string; deliveryDate: string | null;
   paymentMethod: string; notes: string | null; stockReserved: boolean;
@@ -86,7 +93,11 @@ export default function SalesOrdersPage() {
     const res = await fetch(`/api/sales-orders/${id}/invoice`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ paymentMethod, ...(quantities ? { quantities } : {}) }),
+      body: JSON.stringify({
+        paymentMethod,
+        idempotencyKey: attemptKey("order-invoice"),
+        ...(quantities ? { quantities } : {}),
+      }),
     });
     const data = await res.json();
     if (!res.ok) setError(data.error ?? "تعذّر إصدار الفاتورة");

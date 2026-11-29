@@ -1,22 +1,26 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/api";
-import { buildCashStatement } from "@/lib/accounting/cash-statement";
+import { buildCashStatement, parseCashDay } from "@/lib/accounting/cash-statement";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
 import { documentNumber } from "@/lib/sequence";
 import { logTxEvent } from "@/lib/security/audit";
+import { riyadhDateKey } from "@/lib/utils";
 
 const daySchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine((value) => {
-    const date = new Date(`${value}T00:00:00.000Z`);
-    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+    try {
+      return parseCashDay(value) !== undefined;
+    } catch {
+      return false;
+    }
   });
 
 const dateSchema = z.object({ date: daySchema.optional() });
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => riyadhDateKey();
 
 function requireBranch(branchId: string | null): string {
   if (!branchId) throw new Error("POS_BRANCH_REQUIRED");

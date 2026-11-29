@@ -25,9 +25,24 @@ export type AuditRow = {
   userAgent: string | null;
 };
 
+/** تعقيم القيم النصية داخل الكائنات قبل تسلسلها JSON، لا بداية الخلية فقط. */
+function sanitizeNested(value: unknown): unknown {
+  if (typeof value === "string") return /^[=+\-@]/.test(value) ? `'${value}` : value;
+  if (Array.isArray(value)) return value.map(sanitizeNested);
+  if (value && typeof value === "object") {
+    const proto = Object.getPrototypeOf(value);
+    if (proto === Object.prototype || proto === null) {
+      return Object.fromEntries(
+        Object.entries(value as Record<string, unknown>).map(([key, nested]) => [key, sanitizeNested(nested)]),
+      );
+    }
+  }
+  return value;
+}
+
 function cell(value: unknown): string {
   if (value === null || value === undefined) return "";
-  const raw = typeof value === "object" ? JSON.stringify(value) : String(value);
+  const raw = typeof value === "object" ? JSON.stringify(sanitizeNested(value)) : String(value);
   // سطر واحد لكل صف، بلا حقن صيغ في جداول CSV
   const text = raw.replace(/[\r\n\t]+/g, " ").replace(/"/g, '""').slice(0, 4000);
   const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;

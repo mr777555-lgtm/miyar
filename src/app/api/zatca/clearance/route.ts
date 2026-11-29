@@ -7,7 +7,7 @@ import { submitInvoiceToZatca } from "@/lib/zatca/submit";
 const schema = z.object({ invoiceId: z.string().uuid() });
 
 /**
- * POST /api/zatca/clearance — نفس منطق الإرسال مع فرض التخليص.
+ * POST /api/zatca/clearance — نفس منطق الإرسال؛ المرحلة تُشتق من نوع الفاتورة في الخادم.
  * يستدعي المنطق المشترك مباشرةً بدل إعادة الطلب إلى /api/zatca/reporting داخلياً،
  * لأن الطلب الداخلي كان يفتقد ترويسة Origin فيمنعه فحص CSRF في الوسيط.
  */
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 422 });
     }
 
-    const outcome = await submitInvoiceToZatca(user, parsed.data.invoiceId, true);
+    const outcome = await submitInvoiceToZatca(user, parsed.data.invoiceId);
     if (!outcome.ok) {
       return NextResponse.json({ error: outcome.error }, { status: outcome.status });
     }

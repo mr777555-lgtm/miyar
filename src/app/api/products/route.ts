@@ -8,6 +8,12 @@ import { requireAuth } from "@/lib/rbac";
 import { paginationMeta, parsePaging } from "@/lib/pagination";
 import { assertOwned } from "@/lib/tenant";
 
+/** حروف الأرقام العربية/الفارسية تُطبع أحياناً من لوحة المفاتيح بدل 0-9. */
+const latinDigits = (value: string) => value.replace(/[٠-٩۰-۹]/g, (digit) => {
+  const code = digit.charCodeAt(0);
+  return String.fromCharCode((code >= 0x06f0 ? code - 0x06f0 : code - 0x0660) + 0x30);
+});
+
 const productSchema = z.object({
   name: z.string().min(1),
   nameAr: z.string().optional(),
@@ -25,7 +31,7 @@ export async function GET(request: Request) {
     const user = await requireAuth(undefined, { capability: "products.view" });
     const params = new URL(request.url).searchParams;
     const paging = parsePaging(params, 200, 500);
-    const q = (params.get("q") ?? "").trim().slice(0, 120);
+    const q = latinDigits((params.get("q") ?? "").trim().slice(0, 120));
     const rawBranchId = params.get("branchId");
     if (rawBranchId && !z.string().uuid().safeParse(rawBranchId).success) {
       return NextResponse.json({ error: "معرّف الفرع غير صالح" }, { status: 422 });
@@ -36,16 +42,18 @@ export async function GET(request: Request) {
       user.isPlatformAdmin ||
       (await hasCapability(user.tenantId, user.role, "products.manage", user.branchId)) ||
       (await hasCapability(user.tenantId, user.role, "accounting.view", user.branchId));
+    // حرف واحد لا يبرر مسحاً كاملاً للمنتجات؛ الباركود/SKU يطابقان بالبداية.
+    const search = q.length >= 2 ? q : "";
     const where = {
       tenantId: user.tenantId,
       isActive: true,
-      ...(q
+      ...(search
         ? {
             OR: [
-              { name: { contains: q, mode: "insensitive" as const } },
-              { nameAr: { contains: q, mode: "insensitive" as const } },
-              { sku: { contains: q, mode: "insensitive" as const } },
-              { barcode: { contains: q, mode: "insensitive" as const } },
+              { name: { contains: search, mode: "insensitive" as const } },
+              { nameAr: { contains: search, mode: "insensitive" as const } },
+              { sku: { startsWith: search, mode: "insensitive" as const } },
+              { barcode: { startsWith: search, mode: "insensitive" as const } },
             ],
           }
         : {}),

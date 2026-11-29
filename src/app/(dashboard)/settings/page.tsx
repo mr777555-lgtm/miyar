@@ -51,11 +51,11 @@ export default function SettingsPage() {
     setMessage("تم حفظ شهادة المطابقة بنجاح ✅");
   }
 
-  async function submit(invoiceId: string, clearance: boolean) {
+  async function submit(invoiceId: string) {
     const res = await fetch("/api/zatca/reporting", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ invoiceId, clearance }),
+      body: JSON.stringify({ invoiceId }),
     });
     const data = await res.json();
     if (res.ok) setMessage("تم الإرسال بنجاح ✅");
@@ -110,24 +110,19 @@ export default function SettingsPage() {
 
       <div className="card">
         <h2 className="font-semibold">إرسال فاتورة إلى ZATCA</h2>
-        <p className="mt-1 text-sm text-slate-500">أدخل معرّف الفاتورة لاختبار الإبلاغ أو التخليص.</p>
+        <p className="mt-1 text-sm text-slate-500">أدخل معرّف الفاتورة؛ تُحدد مرحلة الإبلاغ أو التخليص تلقائياً من نوعها.</p>
         <SubmitForm onSubmit={submit} />
       </div>
     </div>
   );
 }
 
-function SubmitForm({ onSubmit }: { onSubmit: (id: string, clearance: boolean) => void }) {
+function SubmitForm({ onSubmit }: { onSubmit: (id: string) => void }) {
   const [id, setId] = useState("");
-  const [clearance, setClearance] = useState(false);
   return (
     <div className="mt-3 flex flex-wrap gap-2">
       <input className="input max-w-sm" placeholder="معرّف الفاتورة (UUID)" value={id} onChange={(e) => setId(e.target.value)} />
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={clearance} onChange={(e) => setClearance(e.target.checked)} />
-        تخليص (B2B)
-      </label>
-      <button className="btn-primary" onClick={() => onSubmit(id, clearance)} disabled={!id}>إرسال</button>
+      <button className="btn-primary" onClick={() => onSubmit(id)} disabled={!id}>إرسال</button>
     </div>
   );
 }

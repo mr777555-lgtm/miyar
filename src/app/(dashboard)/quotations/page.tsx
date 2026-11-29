@@ -70,7 +70,14 @@ export default function QuotationsPage() {
 
   async function convert(id: string) {
     setBusy(id + "convert"); setError("");
-    const res = await fetch(`/api/quotations/${id}/convert`, { method: "POST" });
+    const bytes = new Uint8Array(12);
+    crypto.getRandomValues(bytes);
+    const key = `quotation-convert-${[...bytes].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+    const res = await fetch(`/api/quotations/${id}/convert`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ idempotencyKey: key }),
+    });
     const data = await res.json();
     if (!res.ok) setError(data.error ?? "تعذّر التحويل");
     else {

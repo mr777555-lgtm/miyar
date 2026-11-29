@@ -37,6 +37,27 @@ function authHeaders(token: string): Record<string, string> {
   };
 }
 
+/**
+ * لا نستنتج القبول من HTTP 2xx وحده: بعض استجابات البوابة تكون تحذيراً أو رفضاً
+ * بمحتوى JSON. القبول يُسجَّل فقط عند تأكيد صريح في الاستجابة.
+ */
+export function acceptanceConfirmed(httpOk: boolean, body: string): boolean {
+  if (!httpOk) return false;
+  try {
+    const parsed: unknown = JSON.parse(body);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
+    const data = parsed as Record<string, unknown>;
+    const value = data.accepted ?? data.status ?? data.result ?? data.code;
+    if (typeof value === "boolean") return value;
+    const status = String(value ?? "").trim().toUpperCase();
+    if (["ACCEPTED", "REPORTED", "CLEARED", "SUCCESS", "OK", "PASS", "TRUE"].includes(status)) return true;
+    return false;
+  } catch {
+    // نص غير JSON: لا نُعلن قبولاً لم نتحقق منه.
+    return false;
+  }
+}
+
 async function post(baseUrl: string, path: string, token: string, payload: unknown): Promise<SubmitResult> {
   const res = await fetch(`${baseUrl.replace(/\/$/, "")}${path}`, {
     method: "POST",
@@ -49,7 +70,7 @@ async function post(baseUrl: string, path: string, token: string, payload: unkno
     ok: res.ok,
     status: res.status,
     body,
-    accepted: res.status >= 200 && res.status < 300,
+    accepted: acceptanceConfirmed(res.ok, body),
   };
 }
 

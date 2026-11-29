@@ -5,6 +5,7 @@ import { readIdempotencyKey, withIdempotency } from "@/lib/idempotency";
 import { documentNumber } from "@/lib/sequence";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
+import { riyadhDateKey } from "@/lib/utils";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -31,6 +32,9 @@ export async function POST(request: Request, { params }: Params) {
         if (!quote) throw new HttpError(404, "عرض السعر غير موجود");
         if (["CANCELLED", "REJECTED", "EXPIRED", "CONVERTED"].includes(quote.status)) {
           throw new HttpError(409, "لا يمكن تحويل عرض سعر بهذه الحالة");
+        }
+        if (riyadhDateKey(quote.validUntil) < riyadhDateKey()) {
+          throw new HttpError(409, "انتهت صلاحية عرض السعر");
         }
 
         const year = new Date().getFullYear();

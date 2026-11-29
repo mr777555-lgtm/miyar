@@ -20,6 +20,7 @@ import {
   type QueuedSale,
   type QueueSyncResult,
 } from "@/lib/pos/offline-queue";
+import { effectiveVatRate } from "@/lib/pos/vat";
 import { formatCurrency } from "@/lib/utils";
 
 type Product = {
@@ -28,7 +29,25 @@ type Product = {
   nameAr: string | null;
   salePrice: string;
   barcode: string | null;
+  sku?: string | null;
+  vatRate?: number | string | null;
+  vatIncluded?: boolean;
 };
+
+const rateOf = (product: Product): number => effectiveVatRate(product.vatRate);
+const round2 = (value: number) => Math.round(value * 100) / 100;
+/** سعر الصافي المرسل للخادم: يُستخرج من السعر الشامل عند vatIncluded وإلا يُترك كما هو. */
+const netUnitPrice = (product: Product): number => {
+  const price = Number(product.salePrice);
+  return product.vatIncluded ? round2(price / (1 + rateOf(product))) : price;
+};
+/** معرّف وتكرار يعمل حتى على POS عبر HTTP داخل الشبكة المحلية (بلا Secure Context). */
+function idempotencyKey(prefix: string): string {
+  if (typeof crypto.randomUUID === "function") return `${prefix}-${crypto.randomUUID()}`;
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return `${prefix}-${[...bytes].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
 
 type CartItem = { product: Product; quantity: number };
 export default function POSPage() {
@@ -110,12 +129,14 @@ export default function POSPage() {
     const controller = new AbortController();
     const timer = setTimeout(() => {
       const q = query.trim();
+      // لا مسح كامل للخادم أثناء كتابة حرف واحد، ولا تُعرض نتائج الاستعلام السابق.
+      if (q.length === 1) { setProducts([]); return; }
       const url = `/api/products?limit=200${q ? `&q=${encodeURIComponent(q)}` : ""}`;
       fetch(url, { signal: controller.signal })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => { if (d) setProducts(d.products ?? []); })
         .catch((e) => { if (e?.name !== "AbortError") setError("تعذّر تحميل المنتجات"); });
-    }, 150);
+    }, 300);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [query]);
 
@@ -127,17 +148,17 @@ export default function POSPage() {
     );
   }, [products, query]);
 
-  // أسعار المنتجات شاملة الضريبة، لذا نستخرج الضريبة بنفس منطق محرك ZATCA
-  const vatRate = 0.15;
+  // المورد الوحيد للحقيقة هو Product.vatIncluded: إن كان السعر شاملاً نستخرج الصافي،
+  // وإن كان غير شامل نضيف الضريبة بمعدل الصنف — بنفس منطق محرك المستندات.
   const totals = cart.reduce((acc, item) => {
-    const gross = Math.round(Number(item.product.salePrice) * item.quantity * 100) / 100;
-    const net = Math.round((gross / (1 + vatRate)) * 100) / 100;
-    acc.total += gross;
-    acc.vat += Math.round((gross - net) * 100) / 100;
+    const rate = rateOf(item.product);
+    const net = round2(netUnitPrice(item.product) * item.quantity);
+    acc.total = round2(acc.total + round2(net * (1 + rate)));
+    acc.vat = round2(acc.vat + round2(net * rate));
     return acc;
   }, { total: 0, vat: 0 });
-  const total = Math.round(totals.total * 100) / 100;
-  const vat = Math.round(totals.vat * 100) / 100;
+  const total = totals.total;
+  const vat = totals.vat;
 
   async function showResult(data: InvoiceResult) {
     setResult(data);
@@ -153,14 +174,23 @@ export default function POSPage() {
     });
   }
 
-  function onSearchKey(e: React.KeyboardEvent<HTMLInputElement>) {
+  async function onSearchKey(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key !== "Enter" || !query.trim()) return;
+    e.preventDefault();
     const q = query.trim().toLowerCase();
-    const exact = products.find((p) => p.barcode?.toLowerCase() === q);
-    const chosen = exact ?? filtered[0];
+    // الماسح يضغط Enter مباشرة بعد الكتابة؛ نطلب الخادم الآن بدل انتظار debounce أو قائمة قديمة.
+    const results = await fetch(`/api/products?limit=20&q=${encodeURIComponent(q)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    const fresh: Product[] = results?.products ?? [];
+    const exact = [...fresh, ...products].find(
+      (p) => p.barcode?.toLowerCase() === q || p.sku?.toLowerCase?.() === q,
+    );
+    const chosen = exact ?? fresh[0] ?? filtered[0];
     if (chosen) {
       add(chosen);
       setQuery("");
+      setProducts(fresh.length ? fresh : products);
     }
   }
 
@@ -173,27 +203,28 @@ export default function POSPage() {
     const payload: InvoicePayload = {
       type: "SIMPLIFIED",
       paymentMethod,
-      pricesIncludeVat: true,
+      // نرسل أسعار صافية دائماً حتى لا يتوقف معنى السعر على علم vatIncluded العام.
+      pricesIncludeVat: false,
       lines: cart.map((i) => ({
         productId: i.product.id,
         name: i.product.nameAr ?? i.product.name,
         code: i.product.barcode,
         quantity: i.quantity,
-        unitPrice: Number(i.product.salePrice),
-        taxRate: 0.15,
+        unitPrice: netUnitPrice(i.product),
+        taxRate: rateOf(i.product),
       })),
     };
-    const key = `sale-${crypto.randomUUID()}`;
+    const key = idempotencyKey("sale");
+    let data: InvoiceResult;
 
     try {
       if (!online) throw new Error("OFFLINE");
-      const data = await postInvoice(payload, key);
-      await showResult(data);
-      setCart([]);
+      data = await postInvoice(payload, key);
     } catch (e) {
       if (e instanceof InvoicePostError) {
         // رفض الخادم (4xx/5xx): لا يُخزَّن كبيع غير متصل، ولا تُفرَّغ السلة
         setError(`لم تُصدر الفاتورة (${e.httpStatus ?? "?"}): ${e.message}. راجع البيانات ثم أعد المحاولة.`);
+        setLoading(false);
         return;
       }
       try {
@@ -204,9 +235,18 @@ export default function POSPage() {
       } catch {
         setError("تعذّر حفظ العملية محليًا؛ تأكد من مساحة التخزين ثم أعد المحاولة");
       }
-    } finally {
       setLoading(false);
+      return;
     }
+
+    // الفاتورة أُنجزت فعلاً: أي فشل في عرض QR لا يجب أن يحوّلها إلى عملية طابور.
+    setCart([]);
+    try {
+      await showResult(data);
+    } catch {
+      setNotice("أُصدرت الفاتورة، لكن تعذّر عرض رمز QR؛ يمكنك طباعتها من الفواتير.");
+    }
+    setLoading(false);
   }
 
   function syncNow() { void syncOfflineQueue(); }
@@ -292,7 +332,7 @@ export default function POSPage() {
         </div>
 
         <div className="space-y-1 border-t pt-3 text-sm">
-          <div className="flex justify-between"><span>الضريبة (15%)</span><span>{formatCurrency(vat)}</span></div>
+          <div className="flex justify-between"><span>الضريبة</span><span>{formatCurrency(vat)}</span></div>
           <div className="flex justify-between font-bold"><span>الإجمالي</span><span>{formatCurrency(total)}</span></div>
         </div>
 

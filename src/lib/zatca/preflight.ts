@@ -20,7 +20,8 @@ export interface CertificateForCheck {
   isActive: boolean;
   expiresAt: Date | null;
   csid: string | null;
-  privateKey: string | null;
+  /** علم فقط: لا يمرّ نص المفتاح الخاص عبر مسارات القراءة/الفحص. */
+  hasPrivateKey: boolean;
   environment: string;
 }
 
@@ -103,8 +104,8 @@ export function certificateChecks(
     {
       id: "signing",
       label: "مفتاح التوقيع الرقمي",
-      status: certificate.privateKey ? "pass" : "warn",
-      detail: certificate.privateKey
+      status: certificate.hasPrivateKey ? "pass" : "warn",
+      detail: certificate.hasPrivateKey
         ? "متاح للتوقيع — مخزّن مشفّرًا في قاعدة البيانات"
         : "غير متاح — لن يمكن توقيع XML",
     },
@@ -117,8 +118,15 @@ export function certificateChecks(
   ];
 }
 
-/** التحقق من تسلسل ICV وربط التجزئة (PIH) — يكشف أي فجوة أو تلاعب */
-export function chainChecks(invoices: ChainInvoice[], firstHash: string): ReadinessCheck[] {
+/**
+ * التحقق من تسلسل ICV وربط التجزئة (PIH) — يكشف أي فجوة أو تلاعب.
+ * عند فحص نافذة أخيرة فقط لا يُشترط أن تبدأ من تجزئة التأسيس؛ يُفحص الربط داخلها فقط.
+ */
+export function chainChecks(
+  invoices: ChainInvoice[],
+  firstHash: string,
+  startsAtGenesis = true,
+): ReadinessCheck[] {
   if (invoices.length === 0) {
     return [{ id: "chain", label: "سلسلة التجزئة (PIH)", status: "pass", detail: "لا توجد فواتير بعد — السلسلة تبدأ من الصفر" }];
   }
@@ -126,8 +134,10 @@ export function chainChecks(invoices: ChainInvoice[], firstHash: string): Readin
   let gaps = 0;
   let broken = 0;
   for (let i = 0; i < invoices.length; i += 1) {
-    const expectedPrev = i === 0 ? firstHash : invoices[i - 1].invoiceHash;
+    // في النافذة المقطوعة لا نعرف السابق الحقيقي لأول سطر؛ نتحقق من الروابط اللاحقة فقط.
     if (i > 0 && invoices[i].icv !== invoices[i - 1].icv + 1) gaps += 1;
+    if (i === 0 && !startsAtGenesis) continue;
+    const expectedPrev = i === 0 ? firstHash : invoices[i - 1].invoiceHash;
     if (!invoices[i].invoiceHash || invoices[i].previousHash !== expectedPrev) broken += 1;
   }
 

@@ -64,7 +64,8 @@ export async function PATCH(request: Request, { params }: Params) {
       }
 
       const delta = reservationDelta(order.status, next);
-      if (delta !== 0 && order.stockReserved) {
+      // التأكيد أول مرة يجب أن يحجز فعلياً؛ لا يشترط أن يكون stockReserved مفعّلاً مسبقاً.
+      if (delta !== 0 && (delta === 1 || order.stockReserved)) {
         await adjustReserved(
           tx,
           order.tenantId,

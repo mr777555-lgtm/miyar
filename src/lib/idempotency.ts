@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 
 /**
@@ -14,7 +15,9 @@ import type { Prisma } from "@prisma/client";
  * لا يجب أن تُعيد نتيجة العملية الأولى عبر مسار آخر.
  */
 export function scopedIdempotencyKey(operation: string, key: string): string {
-  return `${operation}:${key}`;
+  const scoped = `${operation}:${key}`;
+  // عمود التخزين VarChar(120)؛ البادئة قد تزيد الطول، فنجزّئ عند اللزوم مع بقاء فصل العمليات.
+  return scoped.length <= 120 ? scoped : createHash("sha256").update(scoped).digest("hex");
 }
 
 export async function withIdempotency<T extends object>(

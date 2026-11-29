@@ -57,7 +57,7 @@ const hash2 = computeInvoiceHash(xml);
 assert.equal(hash1, hash2);
 assert.match(hash1, /^[A-Za-z0-9+/]{43}=$/); // SHA-256 → 44 chars base64
 assert.ok(xml.includes('name="020"'));
-assert.ok(xml.includes("<cbc:InvoiceTypeCode name=\"020\">389</cbc:InvoiceTypeCode>"));
+assert.match(xml, /<cbc:InvoiceTypeCode name="020" listID="UNCL1001">389<\/cbc:InvoiceTypeCode>/);
 console.log("✅ XML/Hash:", hash1);
 
 const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });

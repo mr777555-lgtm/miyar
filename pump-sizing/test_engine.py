@@ -1,8 +1,6 @@
 """اختبارات تحقق متكررة لمحرك مِعْيار الهندسي (بدون Streamlit)."""
 from __future__ import annotations
 
-import re
-
 import pandas as pd
 
 import sizing_engine as se

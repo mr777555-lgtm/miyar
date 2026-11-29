@@ -36,7 +36,8 @@ export interface PaymentGateway {
 }
 
 function webhookSecret(): string {
-  const secret = process.env.PAYMENT_WEBHOOK_SECRET || process.env.NEXTAUTH_SECRET;
+  // سر Webhook مستقل عن سر الجلسة: لا يُ reused توقيع الدفع في مصادقة المستخدمين.
+  const secret = process.env.PAYMENT_WEBHOOK_SECRET;
   if (!secret) throw new Error("PAYMENT_SECRET_MISSING");
   return secret;
 }

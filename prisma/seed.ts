@@ -140,6 +140,7 @@ async function main() {
     { code: "2000", name: "الالتزامات", nameAr: "الالتزامات", type: AccountType.LIABILITY, nature: AccountNature.CREDIT },
     { code: "2100", name: "الموردون", nameAr: "الدائنون (الموردون)", type: AccountType.LIABILITY, nature: AccountNature.CREDIT },
     { code: "2200", name: "ضريبة القيمة المضافة المستحقة", nameAr: "ضريبة القيمة المضافة المستحقة", type: AccountType.LIABILITY, nature: AccountNature.CREDIT },
+    { code: "2250", name: "ضريبة القيمة المضافة المدخلات", nameAr: "ضريبة القيمة المضافة المدخلات", type: AccountType.ASSET, nature: AccountNature.DEBIT },
     { code: "3000", name: "حقوق الملكية", nameAr: "حقوق الملكية", type: AccountType.EQUITY, nature: AccountNature.CREDIT },
     { code: "4000", name: "الإيرادات", nameAr: "المبيعات", type: AccountType.REVENUE, nature: AccountNature.CREDIT },
     { code: "5000", name: "المصروفات", nameAr: "المصروفات", type: AccountType.EXPENSE, nature: AccountNature.DEBIT },

@@ -104,8 +104,13 @@ function main() {
     closing: 275,
   });
 
-  assert.equal(parseCashDay("2026-11-23")?.toISOString(), "2026-11-23T00:00:00.000Z");
-  assert.equal(parseCashDay("2026-11-23", true)?.toISOString(), "2026-11-23T23:59:59.999Z");
+  // حدود يوم العمل بتوقيت الرياض (+03:00) لا بتوقيت UTC.
+  const cashDayStart = parseCashDay("2026-11-23")!;
+  const cashDayEnd = parseCashDay("2026-11-23", true)!;
+  assert.equal(cashDayStart.toISOString(), "2026-11-22T21:00:00.000Z");
+  assert.equal(cashDayEnd.toISOString(), "2026-11-23T20:59:59.999Z");
+  assert.ok(new Date("2026-11-23T01:30:00+03:00") >= cashDayStart);
+  assert.ok(new Date("2026-11-23T01:30:00+03:00") <= cashDayEnd);
   assert.throws(() => parseCashDay("23-11-2026"), /CASH_STATEMENT_INVALID_DATE/);
   assert.throws(() => parseCashDay("2026-02-30"), /CASH_STATEMENT_INVALID_DATE/);
 

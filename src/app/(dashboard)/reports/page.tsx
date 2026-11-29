@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ReportsPage() {
   const user = await requireAuth(["ADMIN", "ACCOUNTANT"]);
-  const [daily, topLines, products] = await Promise.all([
+  const [daily, topLines] = await Promise.all([
     prisma.invoice.groupBy({
       by: ["issueDate"],
       where: { tenantId: user.tenantId, status: { in: ["ISSUED", "REPORTED", "CLEARED"] } },
@@ -17,16 +17,23 @@ export default async function ReportsPage() {
     }),
     prisma.invoiceLine.groupBy({
       by: ["productId"],
-      where: { invoice: { tenantId: user.tenantId }, productId: { not: null } },
+      where: {
+        productId: { not: null },
+        invoice: { tenantId: user.tenantId, status: { in: ["ISSUED", "REPORTED", "CLEARED"] } },
+      },
       _sum: { quantity: true, lineTotal: true },
       orderBy: { _sum: { lineTotal: "desc" } },
       take: 5,
     }),
-    prisma.product.findMany({
-      where: { tenantId: user.tenantId },
-      select: { id: true, name: true, nameAr: true },
-    }),
   ]);
+  const productIds = [...new Set(topLines.map((line) => line.productId).filter((id): id is string => Boolean(id)))];
+  const products = productIds.length
+    ? await prisma.product.findMany({
+        where: { tenantId: user.tenantId, id: { in: productIds } },
+        select: { id: true, name: true, nameAr: true },
+        take: productIds.length,
+      })
+    : [];
 
   const productNames = new Map(products.map((p) => [p.id, p.nameAr ?? p.name]));
   const maxDaily = Math.max(1, ...daily.map((d) => Number(d._sum.totalIncludingVat ?? 0)));

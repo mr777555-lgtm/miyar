@@ -66,6 +66,7 @@ async function mainAsync() {
   assert.ok(patch.includes("canTransition(order.status, next)"));
   assert.ok(patch.includes("pg_advisory_xact_lock"));
   assert.ok(patch.includes("order.invoices.length > 0"));
+  assert.ok(patch.includes("delta === 1 || order.stockReserved"), "أول تأكيد يجب أن يحجز المخزون فعلياً");
 
   const idem = await source("src/lib/idempotency.ts");
   assert.ok(idem.includes("pg_advisory_xact_lock(hashtext("));

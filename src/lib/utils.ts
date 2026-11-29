@@ -27,3 +27,22 @@ export function formatDateAr(value: Date | string): string {
     day: "2-digit",
   }).format(new Date(value));
 }
+
+export function formatDateTimeAr(value: Date | string): string {
+  return new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
+/** يوم العمل بتوقيت الرياض (YYYY-MM-DD) — لا يُستخدم UTC لبداية/نهاية يوم POS. */
+export function riyadhDateKey(value: Date | string = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Riyadh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(value));
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}

@@ -10,13 +10,15 @@ async function main() {
     get: (name: string) => (name === "x-forwarded-for" ? value : null),
   });
 
-  // النشر المحلي: Next.js يضع عنوان المقبس في XFF كقيمة واحدة
-  assert.equal(clientIp(headersFor("127.0.0.1")), "127.0.0.1");
-  assert.equal(clientIp(headersFor("::ffff:192.168.8.42")), "192.168.8.42");
-  assert.equal(clientIp(headersFor("192.168.8.42")), "192.168.8.42");
+  // خلف بروكسي موثوق واحد: السلسلة [العميل، البروكسي] → نأخذ العميل لا البروكسي.
+  assert.equal(clientIp(headersFor("192.168.8.42, 127.0.0.1")), "192.168.8.42");
+  assert.equal(clientIp(headersFor("::ffff:192.168.8.42, 10.0.0.1")), "192.168.8.42");
 
-  // سلسلة متعددة مع قفزة واحدة موثوقة = تلاعب بالترويسة → فشل مغلق
-  assert.equal(clientIp(headersFor("1.2.3.4, 5.6.7.8")), "unknown");
+  // قيمة واحدة مع قفزة موثوقة تعني تزويراً مباشراً للترويسة → فشل مغلق.
+  assert.equal(clientIp(headersFor("127.0.0.1")), "unknown");
+  assert.equal(clientIp(headersFor("192.168.8.42")), "unknown");
+  assert.equal(clientIp(headersFor("1.2.3.4, 5.6.7.8, 9.9.9.9")), "5.6.7.8");
+  assert.equal(clientIp(headersFor("<script>, 10.0.0.1")), "unknown");
   assert.equal(clientIp(headersFor("")), "unknown");
 
   // قواعد العنوان تعمل فعلياً عند توفر IP حقيقي

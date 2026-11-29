@@ -39,8 +39,14 @@ export function calculateDocument(lines: DocLineInput[], defaultVatRate: number)
     const quantity = Number(line.quantity);
     const unitPrice = Number(line.unitPrice);
     const taxRate = Number(line.taxRate ?? defaultVatRate);
-    const discount = Number(line.discountAmount ?? 0);
-    const net = round2(quantity * unitPrice - discount);
+    const discountInput = Number(line.discountAmount ?? 0);
+    if (![quantity, unitPrice, taxRate, discountInput].every(Number.isFinite)) {
+      throw new Error("DOCUMENT_INVALID_NUMBER");
+    }
+    const gross = round2(quantity * unitPrice);
+    // الخصم لا يتجاوز قيمة السطر؛ وإلا ظهر صافٍ وضريبة سالبان في المستند.
+    const discount = Math.min(Math.max(0, discountInput), gross);
+    const net = round2(gross - discount);
     const tax = round2(net * taxRate);
 
     return {

@@ -7,13 +7,14 @@ export const dynamic = "force-dynamic";
 
 export default async function SecurityPage() {
   const user = await requireAuth();
-  if (user.role !== "ADMIN") {
+  // بوابة الصفحة مطابقة للـ API: كل طلبات المركز محصورة بمتحكم المنصة، فلا نعرضها لغيره.
+  if (!user.isPlatformAdmin) {
     await logRequestEvent({
       type: "FORBIDDEN",
       severity: "warning",
       detail: `محاولة فتح مركز الأمان بصلاحية ${user.role}`,
       source: "api",
-    });
+    }, { required: true });
     redirect("/dashboard");
   }
   return <SecurityCenter />;

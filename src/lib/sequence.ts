@@ -35,37 +35,41 @@ async function highestExisting(
   year: number | string,
 ): Promise<number> {
   const prefix = `${PREFIX[kind]}-${year}-`;
-  let numbers: string[] = [];
+  // الأرقام محشوة بـ padStart(5)، فالترتيب النصي التنازلي يعطي أعلى رقم مباشرة.
+  // findFirst يستفيد من الفهرس الفريد ولا يحتاج قراءة كل المستندات أثناء حجز القفل.
+  let last: string | undefined;
   if (kind === "quotation") {
-    numbers = (await tx.quotation.findMany({
+    last = (await tx.quotation.findFirst({
       where: { tenantId, number: { startsWith: prefix } },
+      orderBy: { number: "desc" },
       select: { number: true },
-    })).map((row) => row.number);
+    }))?.number;
   } else if (kind === "salesOrder") {
-    numbers = (await tx.salesOrder.findMany({
+    last = (await tx.salesOrder.findFirst({
       where: { tenantId, number: { startsWith: prefix } },
+      orderBy: { number: "desc" },
       select: { number: true },
-    })).map((row) => row.number);
+    }))?.number;
   } else if (kind === "invoice") {
-    numbers = (await tx.invoice.findMany({
+    last = (await tx.invoice.findFirst({
       where: { tenantId, invoiceNumber: { startsWith: prefix } },
+      orderBy: { invoiceNumber: "desc" },
       select: { invoiceNumber: true },
-    })).map((row) => row.invoiceNumber);
+    }))?.invoiceNumber;
   } else if (kind === "posSession") {
-    numbers = (await tx.posSession.findMany({
+    last = (await tx.posSession.findFirst({
       where: { tenantId, number: { startsWith: prefix } },
+      orderBy: { number: "desc" },
       select: { number: true },
-    })).map((row) => row.number);
+    }))?.number;
   } else {
-    numbers = (await tx.journalEntry.findMany({
+    last = (await tx.journalEntry.findFirst({
       where: { tenantId, entryNumber: { startsWith: prefix } },
+      orderBy: { entryNumber: "desc" },
       select: { entryNumber: true },
-    })).map((row) => row.entryNumber);
+    }))?.entryNumber;
   }
-  return numbers.reduce((max, value) => {
-    const parsed = Number(value.slice(prefix.length));
-    return Number.isFinite(parsed) ? Math.max(max, parsed) : max;
-  }, 0);
+  return last ? Number(last.slice(prefix.length)) || 0 : 0;
 }
 
 export async function nextSequence(

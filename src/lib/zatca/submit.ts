@@ -4,7 +4,11 @@ import { logTxEvent, requestContext } from "@/lib/security/audit";
 import { clearInvoice, reportInvoice } from "@/lib/zatca/client";
 import { publicZatcaResult, type PublicZatcaResult } from "@/lib/zatca/redact";
 import { openZatcaSecret } from "@/lib/zatca/secrets";
-import { submissionDecision, submissionOutcomeStatus } from "@/lib/zatca/submission-guard";
+import {
+  submissionDecision,
+  submissionOutcomeStatus,
+  submissionStageFor,
+} from "@/lib/zatca/submission-guard";
 
 export type InvoiceSubmissionOutcome =
   | { ok: true; result: PublicZatcaResult }
@@ -21,7 +25,6 @@ export type InvoiceSubmissionOutcome =
 export async function submitInvoiceToZatca(
   user: SessionUser,
   invoiceId: string,
-  clearanceOverride?: boolean,
 ): Promise<InvoiceSubmissionOutcome> {
   const invoice = await prisma.invoice.findFirst({
     where: { id: invoiceId, tenantId: user.tenantId },
@@ -52,8 +55,9 @@ export async function submitInvoiceToZatca(
     return { ok: false, status: 409, error: "لا توجد شهادة ZATCA صالحة لهذا الفرع" };
   }
 
-  const useClearance = clearanceOverride ?? invoice.type.startsWith("STANDARD");
-  const stage = useClearance ? "CLEARANCE" : "REPORTING";
+  // مرحلة ZATCA تُشتق من نوع الفاتورة على الخادم فقط، لا من مدخلات العميل.
+  const stage = submissionStageFor(invoice.type);
+  const useClearance = stage === "CLEARANCE";
   const xml = invoice.signedXml ?? invoice.xmlContent;
   const config = {
     baseUrl: tenant.zatcaApiBase ?? process.env.ZATCA_API_BASE ?? "",

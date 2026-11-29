@@ -11,7 +11,7 @@ const ingestSecret = process.env.FIREWALL_INGEST_SECRET;
 if (!ingestSecret) throw new Error("FIREWALL_INGEST_SECRET is required");
 
 /** عدد بروكسيات reversed موثوقة تضيف عنوان العميل إلى X-Forwarded-For */
-const TRUST_PROXY_HOPS = Number(process.env.TRUST_PROXY_HOPS ?? "0");
+const TRUST_PROXY_HOPS = Math.max(0, Math.floor(Number(process.env.TRUST_PROXY_HOPS ?? "0") || 0));
 
 export const FIREWALL = {
   enabled: (process.env.FIREWALL_ENABLED ?? "true") !== "false",
@@ -35,9 +35,15 @@ export function parseIpList(value?: string | null): string[] {
 }
 
 /**
- * استخراج عنوان العميل من X-Forwarded-For فقط، وبعدد قفزات موثوقة معلوم.
+ * استخراج عنوان العميل من X-Forwarded-For فقط عند وجود بروكسيات موثوقة معلومة.
  * لا تُقرأ cf-connecting-ip / x-real-ip من عميل عشوائي لأنها قابلة للتزوير.
- * عند TRUST_PROXY_HOPS=0 نفشل مغلقًا بـ "unknown" (اتصال مباشر بلا وكيل موثوق).
+ *
+ * قواعد صارمة:
+ * - TRUST_PROXY_HOPS=0 (الافتراضي): تجاهل XFF تماماً وإرجاع "unknown"؛ هذا هو النشر المباشر المحلي.
+ * - عند ضبطه بـ N، يجب أن تحتوي السلسلة على N+1 قيمة على الأقل، ويُؤخذ العميل من
+ *   اليمين بعلامة N (آخر قيمة هي عنوان البروكسي الذي ألصقها). أي قيمة واحدة مع N>=1
+ *   تعني أن عميلاً مباشراً زوّر الترويسة → فشل مغلق بدل تصديقها.
+ * - يجب ألا يُضبط هذا المتغير إلا خلف بروكسي يعيد كتابة XFF ولا يمرّر قيمة العميل.
  */
 export function clientIp(headers: HeaderBag): string {
   if (TRUST_PROXY_HOPS <= 0) return "unknown";
@@ -45,11 +51,10 @@ export function clientIp(headers: HeaderBag): string {
     .split(",")
     .map((x) => x.trim())
     .filter(Boolean);
-  // في النشر المحلي (بلا بروكسي) يضيف Next.js عنوان المقبس إلى XFF قيمة واحدة.
-  // أي سلسلة متعددة مع قفزة واحدة موثوقة تعني أن العميل تلاعب بالترويسة → فشل مغلق.
-  if (TRUST_PROXY_HOPS === 1 && chain.length !== 1) return "unknown";
-  const index = chain.length - TRUST_PROXY_HOPS;
-  const ip = index >= 0 ? chain[index] : "";
+  if (chain.length < TRUST_PROXY_HOPS + 1) return "unknown";
+  const ip = chain[chain.length - TRUST_PROXY_HOPS - 1] ?? "";
+  // رفض القيم غير العنوانية قبل استخدامها في قواعد الحظر/التحديد.
+  if (!/^[0-9a-fA-F:.]+$/.test(ip) || ip.length > 45) return "unknown";
   const normalized = ip.replace(/^::ffff:/, "");
   if (normalized === "::1" || normalized === "0:0:0:0:0:0:0:1") return "127.0.0.1";
   return normalized || "unknown";

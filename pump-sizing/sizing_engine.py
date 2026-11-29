@@ -15,7 +15,6 @@
 from __future__ import annotations
 
 import math
-import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -1684,8 +1683,8 @@ def make_pdf(r: SizingResult, panel_text: str = "") -> bytes | None:
         from reportlab.lib.units import mm
         from reportlab.pdfbase import pdfmetrics
         from reportlab.pdfbase.ttfonts import TTFont
-        from reportlab.platypus import (KeepTogether, PageBreak, Paragraph, SimpleDocTemplate,
-                                        Spacer, Table, TableStyle)
+        from reportlab.platypus import (Paragraph, SimpleDocTemplate, Spacer, Table,
+                                        TableStyle)
         from arabic_reshaper import reshape
         from bidi.algorithm import get_display
     except ImportError:

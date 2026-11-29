@@ -57,12 +57,6 @@ const emptyForm = {
   status: "TRIAL",
 };
 
-const statusLabel: Record<string, string> = {
-  TRIAL: "تجريبية",
-  ACTIVE: "نشطة",
-  SUSPENDED: "موقوفة",
-};
-
 function isSubscriptionUsable(tenant: Tenant): boolean {
   const sub = tenant.subscription;
   if (!sub || sub.status !== "ACTIVE") return false;

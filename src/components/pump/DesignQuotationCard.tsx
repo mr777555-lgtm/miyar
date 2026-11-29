@@ -124,7 +124,11 @@ export function DesignQuotationCard({ section }: { section?: string }) {
     try {
       const response = await fetch("/api/quotations", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          // منع التحويل المزدوج على الخادم، لا في هذا المتصفح فقط.
+          "idempotency-key": `design-${run.quoteNo.slice(0, 100)}`,
+        },
         body: JSON.stringify({
           customerId,
           issueDate: localDay(0),

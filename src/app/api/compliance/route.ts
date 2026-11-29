@@ -3,7 +3,6 @@ import { apiError } from "@/lib/api";
 import { requireAuth } from "@/lib/rbac";
 import { FIRST_INVOICE_HASH } from "@/lib/zatca/hash";
 import { certificateChecks, chainChecks, sellerChecks } from "@/lib/zatca/preflight";
-import { openZatcaSecret } from "@/lib/zatca/secrets";
 import { prisma } from "@/lib/prisma";
 
 /** GET /api/compliance — فحص جاهزية ZATCA وسلامة سلسلة التجزئة */
@@ -51,13 +50,20 @@ export async function GET() {
 
     const checks = [
       ...sellerChecks(tenant),
+      // لا نفك تشفير المفتاح الخاص في مسار قراءة؛ يكفي علم وجوده دون إرساله للمتصفح.
       ...certificateChecks(
         certificate
-          ? { ...certificate, privateKey: openZatcaSecret(certificate.privateKey) }
+          ? {
+              isActive: certificate.isActive,
+              expiresAt: certificate.expiresAt,
+              csid: certificate.csid,
+              hasPrivateKey: Boolean(certificate.privateKey),
+              environment: certificate.environment,
+            }
           : null,
         tenant.zatcaEnvironment,
       ),
-      ...chainChecks(orderedInvoices, FIRST_INVOICE_HASH),
+      ...chainChecks(orderedInvoices, FIRST_INVOICE_HASH, invoiceCount <= orderedInvoices.length),
     ];
 
     const last = orderedInvoices[orderedInvoices.length - 1];
@@ -69,6 +75,8 @@ export async function GET() {
         icv: counter?.lastValue ?? 0,
         invoiceCount,
         chainWindow: orderedInvoices.length, // آخر 1000 فاتورة فقط تُفحص سلسلتها محلياً
+        chainScope: invoiceCount <= orderedInvoices.length ? "complete" : "last-1000-window",
+        chainCheck: "فحص روابط محلي داخل النافذة — ليس تحققاً من صحة التوقيع لدى ZATCA",
         signedCount,
         submittedCount: submissions,
         clearedCount,

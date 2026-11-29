@@ -4,6 +4,12 @@
  * المرفوض فقط (REJECTED) هو الذي يسمح بمحاولة جديدة.
  */
 export type SubmissionDecision = "ALLOW" | "ALREADY" | "IN_DOUBT";
+export type SubmissionStage = "REPORTING" | "CLEARANCE";
+
+/** المرحلة تُشتق دائماً من نوع الفاتورة المخزّن، لا من أي حقل يرسله العميل. */
+export function submissionStageFor(invoiceType: string): SubmissionStage {
+  return invoiceType.startsWith("STANDARD") ? "CLEARANCE" : "REPORTING";
+}
 
 export function submissionDecision(
   rows: ReadonlyArray<{ status?: string | null }>,

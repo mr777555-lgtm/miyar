@@ -2,8 +2,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { buildCashStatement } from "@/lib/accounting/cash-statement";
+import { parseRange, defaultRange } from "@/lib/analytics";
 import { requireAuth } from "@/lib/rbac";
 import { assertOwned } from "@/lib/tenant";
+import { riyadhDateKey } from "@/lib/utils";
 
 const daySchema = z
   .string()
@@ -46,7 +48,18 @@ export async function GET(request: Request) {
       user: [filters.userId],
     });
 
-    const statement = await buildCashStatement(user.tenantId, filters);
+    // غياب النافذة لا يعني كل التاريخ؛ افتراض 90 يوماً بحد أقصى 366 يوماً.
+    const fallback = defaultRange(riyadhDateKey());
+    const range = parseRange(filters.from ?? fallback.from, filters.to ?? fallback.to, 366);
+    if (!range) {
+      return NextResponse.json({ error: "نافذة التاريخ غير صالحة" }, { status: 422 });
+    }
+
+    const statement = await buildCashStatement(user.tenantId, {
+      ...filters,
+      from: range.from.toISOString().slice(0, 10),
+      to: range.to.toISOString().slice(0, 10),
+    });
     return NextResponse.json(statement);
   } catch (error) {
     return apiError(error);

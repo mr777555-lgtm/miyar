@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
 import { HttpError } from "@/lib/errors";
-import { calculatePayroll, leaveDays, parseDay, parseMonth, workdays } from "@/lib/hr/payroll";
+import { calculatePayroll, parseMonth, workdays } from "@/lib/hr/payroll";
 import { payrollRunSchema } from "@/lib/hr/schemas";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     }
 
     const totalWorkdays = workdays(range.start, range.endExclusive);
-    const [employees, grouped, approved] = await Promise.all([
+    const [employees, grouped, approved, leaveAttendance] = await Promise.all([
       prisma.employee.findMany({
         where: { tenantId: user.tenantId, status: "ACTIVE" },
         orderBy: { employeeNumber: "asc" },
@@ -65,6 +65,10 @@ export async function POST(request: Request) {
         },
         select: { employeeId: true, startDate: true, endDate: true },
       }),
+      prisma.attendanceRecord.findMany({
+        where: { tenantId: user.tenantId, status: "LEAVE", date: { gte: range.start, lt: range.endExclusive } },
+        select: { employeeId: true, date: true },
+      }),
     ]);
 
     const counts = new Map<string, { present: number; absent: number; leave: number }>();
@@ -72,18 +76,33 @@ export async function POST(request: Request) {
       const entry = counts.get(row.employeeId) ?? { present: 0, absent: 0, leave: 0 };
       if (row.status === "PRESENT" || row.status === "LATE") entry.present += row._count._all;
       if (row.status === "ABSENT") entry.absent += row._count._all;
-      if (row.status === "LEAVE") entry.leave += row._count._all;
       counts.set(row.employeeId, entry);
     }
+    // التاريخ هو المفتاح: أي يوم له طلب إجازة معتمد لا يُحسب ثانيةً من الحضور.
+    const approvedDates = new Map<string, Set<string>>();
     const leaveByEmployee = new Map<string, number>();
+    const lastDay = new Date(range.endExclusive.getTime() - 86_400_000).toISOString().slice(0, 10);
     for (const item of approved) {
       const startISO = item.startDate.toISOString().slice(0, 10);
       const endISO = item.endDate.toISOString().slice(0, 10);
       const clippedStart = startISO < month + "-01" ? month + "-01" : startISO;
-      const lastDay = new Date(range.endExclusive.getTime() - 86_400_000).toISOString().slice(0, 10);
       const clippedEnd = endISO > lastDay ? lastDay : endISO;
-      const days = leaveDays(clippedStart, clippedEnd);
-      leaveByEmployee.set(item.employeeId, (leaveByEmployee.get(item.employeeId) ?? 0) + days);
+      if (clippedStart > clippedEnd) continue;
+      const dates = approvedDates.get(item.employeeId) ?? new Set<string>();
+      for (
+        const day = new Date(`${clippedStart}T00:00:00Z`), end = new Date(`${clippedEnd}T00:00:00Z`);
+        day <= end;
+        day.setUTCDate(day.getUTCDate() + 1)
+      ) dates.add(day.toISOString().slice(0, 10));
+      approvedDates.set(item.employeeId, dates);
+    }
+    for (const [employeeId, dates] of approvedDates) leaveByEmployee.set(employeeId, dates.size);
+    for (const row of leaveAttendance) {
+      const day = row.date.toISOString().slice(0, 10);
+      if (approvedDates.get(row.employeeId)?.has(day)) continue;
+      const entry = counts.get(row.employeeId) ?? { present: 0, absent: 0, leave: 0 };
+      entry.leave += 1;
+      counts.set(row.employeeId, entry);
     }
 
     const lines = employees.map((employee) => {

@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
 import { parseRange } from "@/lib/analytics";
+import { mergeLatest } from "@/lib/audit-merge";
 import { paginationMeta } from "@/lib/pagination";
 import { requireAuth, requirePlatformAdmin } from "@/lib/rbac";
-import { auditCsv, type AuditRow } from "@/lib/security/audit-log";
+import { auditCsv } from "@/lib/security/audit-log";
 import { logRequestEvent } from "@/lib/security/audit";
 import { prisma } from "@/lib/prisma";
 
@@ -62,9 +63,9 @@ export async function GET(request: Request) {
       prisma.securityEvent.count({ where: eventsWhere }),
     ]);
 
-    const rows: AuditRow[] = [
-      ...structured.map((row) => ({ ...row, changes: row.changes })),
-      ...events.map((event) => ({
+    const rows = mergeLatest(
+      structured.map((row) => ({ ...row, changes: row.changes })),
+      events.map((event) => ({
         id: event.id,
         createdAt: event.createdAt,
         tenantId: event.tenantId ?? user.tenantId,
@@ -76,9 +77,8 @@ export async function GET(request: Request) {
         ipAddress: event.ip,
         userAgent: event.userAgent,
       })),
-    ]
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-      .slice(0, MAX_ROWS);
+      MAX_ROWS,
+    );
 
     await logRequestEvent({
       type: "AUDIT_EXPORTED",

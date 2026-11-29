@@ -1,5 +1,4 @@
 import type { Prisma } from "@prisma/client";
-import { prisma } from "../prisma";
 
 export interface AutoJournalInput {
   tenantId: string;
@@ -15,7 +14,7 @@ export interface AutoJournalInput {
 
 /**
  * قيد محاسبي آلي للفاتورة:
- *  مدين: النقدية (1100) أو العملاء (1200) = الإجمالي
+ *  مدين: النقدية والبنوك (1100) = الإجمالي (الفاتورة تُسجَّل مدفوعة بالكامل)
  *  دائن: المبيعات (4000) = الصافي
  *  دائن: ضريبة القيمة المضافة المستحقة (2200) = الضريبة
  */
@@ -23,14 +22,18 @@ export async function createInvoiceJournalEntry(
   tx: Prisma.TransactionClient,
   input: AutoJournalInput
 ) {
+  // البطاقة والتحويل تُسجَّل مدفوعة فوراً في سجل الفاتورة؛ إبقاؤها مديناً على العملاء
+  // يُضخّم أرصدة المدينين ويُخفي حصيلة البطاقة/البنك عن الكشف.
+  if (Math.abs(input.netAmount + input.vatAmount - input.total) > 0.01) {
+    throw new Error("INVOICE_JOURNAL_UNBALANCED");
+  }
   const codes = await tx.account.findMany({
-    where: { tenantId: input.tenantId, code: { in: ["1100", "1200", "2200", "4000"] } },
+    where: { tenantId: input.tenantId, code: { in: ["1100", "2200", "4000"] } },
     select: { id: true, code: true },
   });
   const byCode = new Map(codes.map((a) => [a.code, a.id]));
-  const debitCode = input.paymentMethod === "CASH" ? "1100" : "1200";
 
-  const debitAccount = byCode.get(debitCode);
+  const debitAccount = byCode.get("1100");
   const revenueAccount = byCode.get("4000");
   const vatAccount = byCode.get("2200");
   if (!debitAccount || !revenueAccount || !vatAccount) {

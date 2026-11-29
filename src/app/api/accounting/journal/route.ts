@@ -7,16 +7,27 @@ import { logTxAudit } from "@/lib/security/audit-log";
 import { logTxEvent, requestContext } from "@/lib/security/audit";
 import { assertOwned } from "@/lib/tenant";
 import { documentNumber } from "@/lib/sequence";
+import { isoDateSchema } from "@/validators/document";
 
+const twoDecimals = (value: number) => Math.abs(Math.round(value * 100) - value * 100) < 1e-6;
 const schema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  date: isoDateSchema,
   description: z.string().optional(),
   lines: z.array(z.object({
     accountId: z.string().uuid(),
-    debit: z.coerce.number().nonnegative().default(0),
-    credit: z.coerce.number().nonnegative().default(0),
+    debit: z.coerce.number().finite().nonnegative().default(0),
+    credit: z.coerce.number().finite().nonnegative().default(0),
     description: z.string().optional(),
   })).min(2),
+}).superRefine((data, ctx) => {
+  data.lines.forEach((line, index) => {
+    if ((line.debit > 0) === (line.credit > 0)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["lines", index], message: "كل سطر إما مدين أو دائن، لا الاثنان معاً ولا فارغ" });
+    }
+    if (!twoDecimals(line.debit) || !twoDecimals(line.credit)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["lines", index], message: "الحد الأقصى منزلتان عشريتان" });
+    }
+  });
 });
 
 export async function GET() {

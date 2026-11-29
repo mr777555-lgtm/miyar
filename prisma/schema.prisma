@@ -629,6 +629,11 @@ model Product {
   @@unique([tenantId, sku])
   @@unique([tenantId, barcode])
   @@index([tenantId, name])
+  // pg_trgm تُدار عبر CREATE EXTENSION في الهجرة؛ الفهارس مُعرَّفة هنا لتفادي انحراف migrate dev.
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Product_name_trgm_idx")
+  @@index([nameAr(ops: raw("gin_trgm_ops"))], type: Gin, map: "Product_nameAr_trgm_idx")
+  @@index([sku(ops: raw("gin_trgm_ops"))], type: Gin, map: "Product_sku_trgm_idx")
+  @@index([barcode(ops: raw("gin_trgm_ops"))], type: Gin, map: "Product_barcode_trgm_idx")
 }
 
 model Stock {
@@ -928,6 +933,8 @@ model Invoice {
   @@index([tenantId, issueDate])
   @@index([tenantId, branchId, icv])
   @@index([tenantId, status])
+  @@index([tenantId, branchId, createdAt])
+  @@index([tenantId, status, issueDate])
   @@index([customerId])
   @@index([invoiceHash])
 }
@@ -965,6 +972,7 @@ model InvoicePayment {
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
   @@index([invoiceId])
+  @@index([paidAt])
 }
 
 // ---------- عداد الفواتير (ICV) ----------
@@ -1083,6 +1091,7 @@ model JournalEntry {
 
   @@unique([tenantId, entryNumber])
   @@index([tenantId, date])
+  @@index([tenantId, status, date])
   @@index([invoiceId])
 }
 
@@ -1253,6 +1262,8 @@ model AuditLog {
   user   User?  @relation(fields: [userId], references: [id])
 
   @@index([tenantId, createdAt])
+  @@index([tenantId, action, createdAt])
+  @@index([tenantId, entity, createdAt])
   @@index([userId])
 }
 
@@ -1402,6 +1413,7 @@ model SecurityEvent {
   createdAt DateTime @default(now())
 
   @@index([type, createdAt])
+  @@index([type, source, createdAt])
   @@index([createdAt])
   @@index([tenantId, createdAt])
 }

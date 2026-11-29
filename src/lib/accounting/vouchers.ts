@@ -282,13 +282,16 @@ export async function cancelVoucherTx(
   });
   if (claimed.count !== 1) throw new Error("VOUCHER_ALREADY_CANCELLED");
 
-  const year = existing.date.getUTCFullYear();
+  // العكس قيد جديد بتاريخ الإلغاء: تأريخه بتاريخ السند الأصلي يغيّر فترات مغلقة
+  // ويجعل كشف الفترة لا يتطابق مع دفتر القيود.
+  const cancelledAt = new Date();
+  const year = cancelledAt.getUTCFullYear();
   const sequence = await nextDocumentSequence(tx, tenantId, `JV-${year}`);
   const reversal = await tx.journalEntry.create({
     data: {
       tenantId,
       entryNumber: voucherJournalNumber(year, sequence),
-      date: existing.date,
+      date: cancelledAt,
       description: `عكس سند ${existing.number}${reason?.trim() ? ` — ${reason.trim()}` : ""}`,
       source: "PAYMENT",
       reference: `REV-${existing.number}`,

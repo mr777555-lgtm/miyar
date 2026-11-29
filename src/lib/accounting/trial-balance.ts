@@ -30,7 +30,8 @@ export async function getTrialBalance(
       orderBy: { code: "asc" },
       select: { id: true, code: true, name: true, nameAr: true, nature: true },
     }),
-    prisma.journalEntryLine.findMany({
+    prisma.journalEntryLine.groupBy({
+      by: ["accountId"],
       where: {
         entry: {
           tenantId,
@@ -40,16 +41,16 @@ export async function getTrialBalance(
             : {}),
         },
       },
-      select: { accountId: true, debit: true, credit: true },
+      _sum: { debit: true, credit: true },
     }),
   ]);
 
   const totals = new Map<string, { debit: number; credit: number }>();
   for (const line of lines) {
-    const current = totals.get(line.accountId) ?? { debit: 0, credit: 0 };
-    current.debit += Number(line.debit);
-    current.credit += Number(line.credit);
-    totals.set(line.accountId, current);
+    totals.set(line.accountId, {
+      debit: Number(line._sum.debit ?? 0),
+      credit: Number(line._sum.credit ?? 0),
+    });
   }
 
   const rows: TrialBalanceRow[] = accounts.map((account) => {
@@ -64,7 +65,8 @@ export async function getTrialBalance(
       nature: account.nature,
       debit,
       credit,
-      balance: Math.round((debit - credit) * 100) / 100,
+      // الإشارة حسب طبيعة الحساب: الإيرادات/الالتزامات رصيدها الدائن موجب.
+      balance: Math.round((account.nature === "CREDIT" ? credit - debit : debit - credit) * 100) / 100,
     };
   });
 

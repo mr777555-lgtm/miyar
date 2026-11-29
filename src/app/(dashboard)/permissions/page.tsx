@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { roleLabel } from "@/lib/roles";
+import { formatDateTimeAr } from "@/lib/utils";
 
 type CapabilityDef = { key: string; label: string; group: string };
 type RoleMatrix = {
@@ -208,7 +209,7 @@ export default function PermissionsPage() {
                 <h2 className="font-semibold">{roleLabel(activeRole)}</h2>
                 <p className="mt-1 text-[11px] text-slate-500">
                   {current?.customized
-                    ? `مخصّصة — آخر تعديل ${current.updatedAt ? new Date(current.updatedAt).toLocaleString("ar-SA") : "—"}`
+                    ? `مخصّصة — آخر تعديل ${current.updatedAt ? formatDateTimeAr(current.updatedAt) : "—"}`
                     : branchId ? "لا قيود فرعية — تُستخدم مصفوفة الشركة" : "القيم الافتراضية (لم تضبطها بعد)"}
                 </p>
               </div>

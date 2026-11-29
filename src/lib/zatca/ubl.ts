@@ -118,6 +118,7 @@ function partyBlock(prefix: "AccountingSupplierParty" | "AccountingCustomerParty
         </cac:PostalAddress>
         <cac:PartyLegalEntity>
           <cbc:RegistrationName>${esc(party.name)}</cbc:RegistrationName>
+          ${party.crNumber ? `<cbc:CompanyID schemeID="CRN">${esc(party.crNumber)}</cbc:CompanyID>` : ""}
         </cac:PartyLegalEntity>
       </cac:Party>
     </cac:${prefix}>`;
@@ -136,7 +137,7 @@ function lineBlock(line: UBLLine, index: number): string {
           <cbc:Name>${esc(line.name)}</cbc:Name>
           ${line.code ? `<cac:StandardItemIdentification><cbc:ID schemeID="0160">${esc(line.code)}</cbc:ID></cac:StandardItemIdentification>` : ""}
           <cac:ClassifiedTaxCategory>
-            <cbc:ID>S</cbc:ID>
+            <cbc:ID>${taxRate === 0 ? "Z" : "S"}</cbc:ID>
             <cbc:Percent>${percent(taxRate)}</cbc:Percent>
             <cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme>
           </cac:ClassifiedTaxCategory>
@@ -168,7 +169,7 @@ function taxSubtotalBlocks(input: UBLInvoiceInput, currency: string): string {
         <cbc:TaxableAmount currencyID="${currency}">${num(group.taxable)}</cbc:TaxableAmount>
         <cbc:TaxAmount currencyID="${currency}">${num(group.tax)}</cbc:TaxAmount>
         <cac:TaxCategory>
-          <cbc:ID>S</cbc:ID>
+          <cbc:ID>${group.rate === 0 ? "Z" : "S"}</cbc:ID>
           <cbc:Percent>${percent(group.rate)}</cbc:Percent>
           <cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme>
         </cac:TaxCategory>
@@ -190,7 +191,7 @@ export function buildInvoiceXml(input: UBLInvoiceInput): string {
   <cbc:UUID>${esc(input.uuid)}</cbc:UUID>
   <cbc:IssueDate>${esc(input.issueDate)}</cbc:IssueDate>
   <cbc:IssueTime>${esc(input.issueTime)}</cbc:IssueTime>
-  <cbc:InvoiceTypeCode name="${type.name}">${type.code}</cbc:InvoiceTypeCode>
+  <cbc:InvoiceTypeCode name="${type.name}" listID="UNCL1001">${type.code}</cbc:InvoiceTypeCode>
   <cbc:Note>${esc(input.note ?? "")}</cbc:Note>
   <cbc:DocumentCurrencyCode>${esc(currency)}</cbc:DocumentCurrencyCode>
 
@@ -212,6 +213,13 @@ export function buildInvoiceXml(input: UBLInvoiceInput): string {
 
   ${partyBlock("AccountingSupplierParty", input.seller)}
   ${partyBlock("AccountingCustomerParty", input.buyer)}
+
+  ${Number(input.discountAmount ?? 0) > 0 ? `
+  <cac:AllowanceCharge>
+    <cbc:ChargeIndicator>false</cbc:ChargeIndicator>
+    <cbc:AllowanceChargeReason>خصم</cbc:AllowanceChargeReason>
+    <cbc:Amount currencyID="${currency}">${num(input.discountAmount ?? 0)}</cbc:Amount>
+  </cac:AllowanceCharge>` : ""}
 
   <cac:TaxTotal>
     <cbc:TaxAmount currencyID="${currency}">${num(input.vatAmount)}</cbc:TaxAmount>

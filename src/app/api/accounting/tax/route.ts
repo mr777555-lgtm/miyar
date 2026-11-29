@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { buildTaxDeclarationDraft } from "@/lib/accounting/tax";
+import { parseRange } from "@/lib/analytics";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
 
@@ -25,7 +26,9 @@ export async function GET(request: Request) {
       });
       return NextResponse.json({ declarations });
     }
-    const draft = await buildTaxDeclarationDraft(user.tenantId, new Date(from), new Date(to));
+    const range = parseRange(from, to, 366);
+    if (!range) return NextResponse.json({ error: "نافذة التاريخ غير صالحة" }, { status: 422 });
+    const draft = await buildTaxDeclarationDraft(user.tenantId, range.from, range.to);
     return NextResponse.json(draft);
   } catch (error) {
     return apiError(error);
@@ -39,12 +42,14 @@ export async function POST(request: Request) {
     if (!parsed.success) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 422 });
 
     const { periodLabel, from, to, submit } = parsed.data;
+    const range = parseRange(from, to, 366);
+    if (!range) return NextResponse.json({ error: "نافذة التاريخ غير صالحة" }, { status: 422 });
     const period = await prisma.fiscalPeriod.findFirst({
       where: { tenantId: user.tenantId, startDate: { lte: new Date(from) }, endDate: { gte: new Date(to) } },
     });
     if (!period) throw new Error("لا توجد فترة مالية تغطي هذا النطاق");
 
-    const draft = await buildTaxDeclarationDraft(user.tenantId, new Date(from), new Date(to));
+    const draft = await buildTaxDeclarationDraft(user.tenantId, range.from, range.to);
     const declaration = await prisma.taxDeclaration.upsert({
       where: { tenantId_periodLabel: { tenantId: user.tenantId, periodLabel } },
       update: {

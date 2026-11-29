@@ -151,8 +151,16 @@ async function dbDelete(key: string): Promise<void> {
   });
 }
 
-export function listQueue(): Promise<QueuedSale[]> {
-  return dbAll();
+export async function listQueue(): Promise<QueuedSale[]> {
+  const rows = await dbAll();
+  // أي عملية توقفت أثناء الإرسال (إغلاق صفحة/تعليق شبكة) تعود إلى الطابور بدل البقاء syncing للأبد.
+  let resumed = false;
+  for (const sale of rows) {
+    if (sale.status !== "syncing") continue;
+    await dbPut({ ...sale, status: "pending", lastError: "استُؤنفت بعد توقف الإرسال" });
+    resumed = true;
+  }
+  return resumed ? dbAll() : rows;
 }
 
 export async function enqueueSale(sale: QueuedSale): Promise<QueuedSale[]> {
@@ -175,6 +183,7 @@ export async function postInvoice(payload: InvoicePayload, key: string): Promise
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ ...payload, idempotencyKey: key }),
+    signal: AbortSignal.timeout(20000),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

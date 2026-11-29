@@ -156,6 +156,8 @@ async function issueInvoiceTx(
     issueDate: now.date,
     issueTime: now.time,
     type: input.type,
+    // B2B (STANDARD) يُرسل لمسار التخليص؛ B2C (SIMPLIFIED) للإبلاغ. يُشتق من النوع لا من العميل.
+    profile: input.type === "STANDARD" ? "clearing:1.0" : "reporting:1.0",
     currency: tenant.currency,
     note: input.notes,
     seller: {
@@ -303,23 +305,30 @@ async function issueInvoiceTx(
     source: "accounting",
   });
 
+  // خريطة واحدة بدل find لكل سطر، وتجميع الكميات قبل الكتابة (لا N+1 ولا حركات مكررة).
+  const stockByProduct = new Map(stockRows.map((row) => [row.productId, row]));
+  const saleQuantities = new Map<string, number>();
   for (const line of mappedLines) {
-    if (!line.productId) continue;
-    const stock = stockRows.find((row) => row.productId === line.productId);
-    if (!stock) continue; // صنف غير متتبَّع مخزنياً: لا خصم ولا حركة وهمية
+    if (!line.productId || !stockByProduct.has(line.productId)) continue; // صنف غير متتبَّع مخزنياً
+    saleQuantities.set(line.productId, (saleQuantities.get(line.productId) ?? 0) + line.quantity);
+  }
+  for (const [productId, quantity] of saleQuantities) {
+    const stock = stockByProduct.get(productId)!;
     await tx.stock.update({
       where: { id: stock.id },
-      data: { quantity: { decrement: line.quantity } },
+      data: { quantity: { decrement: quantity } },
     });
-    await tx.stockMovement.create({
-      data: {
+  }
+  if (saleQuantities.size) {
+    await tx.stockMovement.createMany({
+      data: [...saleQuantities].map(([productId, quantity]) => ({
         tenantId: tenant.id,
         branchId: branch.id,
-        productId: line.productId,
+        productId,
         type: "SALE",
-        quantity: -line.quantity,
+        quantity: -quantity,
         reference: invoiceNumber,
-      },
+      })),
     });
   }
 

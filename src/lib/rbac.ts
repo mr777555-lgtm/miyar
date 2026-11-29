@@ -5,7 +5,7 @@ import { authOptions } from "./auth";
 import { hasCapability, type CapabilityKey } from "./capabilities";
 import { ROLE_LEVEL } from "./roles";
 import { prisma } from "./prisma";
-import { logRequestEvent, requestContext } from "./security/audit";
+import { logRequestEvent } from "./security/audit";
 import { clientIp, ipAllowed } from "./security/edge";
 
 export function hasRole(current: UserRole, required: UserRole | UserRole[]): boolean {
@@ -34,28 +34,42 @@ export function requirePlatformAdmin(user: SessionUser): void {
   if (!user.isPlatformAdmin) throw new Error("PLATFORM_ADMIN_ONLY");
 }
 
-/** قواعد الحظر المخزنة في قاعدة البيانات — تكمل فحص الـ Edge (الذي لا يصل إلى DB) */
-async function enforceIpRules(): Promise<void> {
+/**
+ * قواعد IP المخزنة في DB — تُطبَّق بعد معرفة الشركة النشطة حتى لا تتجاوز قاعدة
+ * خاصة بشركة واحدة بقية الشركات. القواعد التي بلا tenantId عامة للمنصة.
+ */
+async function enforceIpRules(tenantId: string): Promise<void> {
   try {
     const h = await headers();
     const ip = clientIp(h);
+    // بلا عنوان موثوق (النشر المباشر) لا يمكن تطبيق قواعد IP؛ نفشل مغلقاً بعدم الثقة بالترويسة.
     if (ip === "unknown") return;
-    const blocks = await prisma.firewallRule.findMany({
-      where: { enabled: true, kind: "IP_BLOCK" },
-      select: { value: true },
+    const rules = await prisma.firewallRule.findMany({
+      where: {
+        enabled: true,
+        kind: { in: ["IP_BLOCK", "IP_ALLOW"] },
+        OR: [{ tenantId }, { tenantId: null }],
+      },
+      select: { kind: true, value: true },
     });
-    if (blocks.length === 0) return;
-    if (ip !== "unknown" && blocks.length && !ipAllowed(ip, [], [], blocks.map((b) => b.value))) {
-      await logRequestEvent({
-        type: "IP_BLOCKED",
-        severity: "critical",
-        detail: `عنوان محظور بقاعدة ديناميكية: ${ip}`,
-        source: "api",
-      });
+    const blocks = rules.filter((rule) => rule.kind === "IP_BLOCK").map((rule) => rule.value);
+    const allows = rules.filter((rule) => rule.kind === "IP_ALLOW").map((rule) => rule.value);
+    if (!ipAllowed(ip, allows, [], blocks)) {
+      await logRequestEvent(
+        {
+          type: "IP_BLOCKED",
+          severity: "critical",
+          detail: `عنوان محظور أو غير مسموح بقاعدة ديناميكية: ${ip}`,
+          source: "api",
+          tenantId,
+        },
+        { required: true },
+      );
       throw new Error("IP_BLOCKED");
     }
   } catch (error) {
     if (error instanceof Error && error.message === "IP_BLOCKED") throw error;
+    if (error instanceof Error && error.message === "AUDIT_LOG_FAILED") throw error;
     /* غياب سياق الطلب أثناء البناء لا يمنع الوصول */
   }
 }
@@ -65,8 +79,6 @@ export async function requireAuth(
   required?: UserRole | UserRole[],
   options: AuthOptions = {},
 ): Promise<SessionUser> {
-  await enforceIpRules();
-
   const session = await getServerSession(authOptions);
   if (!session?.user) {
     await logRequestEvent({ type: "UNAUTHORIZED", severity: "info", detail: "طلب بدون جلسة", source: "api" });
@@ -121,9 +133,11 @@ export async function requireAuth(
       detail: `محاولة عمل خارج شركة مُخوَّل بها: ${user.id}`,
       source: "api",
       tenantId: user.tenantId,
-    });
+    }, { required: true });
     throw new Error("FORBIDDEN");
   }
+
+  await enforceIpRules(activeTenantId);
 
   // الفرع يجب أن يتبع الشركة النشطة — لا نثق بفرع الشركة الأساسية عند التبديل
   let branchId = user.branchId;

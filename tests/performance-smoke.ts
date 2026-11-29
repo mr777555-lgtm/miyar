@@ -37,7 +37,8 @@ function main() {
     assert.equal(commit.includes(pattern), false, `استعلام N+1 ما زال في الاستيراد: ${pattern}`);
   }
   assert.match(commit, /buildImportIndex/);
-  assert.match(commit, /registerStock\(index, product\.id, row\.quantity\)/);
+  assert.match(commit, /planStockChanges\(plan\.products, initialStocks\)/);
+  assert.match(commit, /applyImportBatch\(/);
 
   for (const path of ["src/app/api/products/route.ts", "src/app/api/inventory/route.ts", "src/app/api/users/route.ts"]) {
     const file = source(path);

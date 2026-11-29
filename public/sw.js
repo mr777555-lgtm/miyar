@@ -62,3 +62,16 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
+
+// Background Sync يُحرّك الطابور داخل نافذة التطبيق؛ العامل لا يلمس الجلسة ولا ردود API.
+self.addEventListener("sync", (event) => {
+  if (event.tag !== "miyaar-queue-sync") return;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true })
+      .then((clients) => {
+        for (const client of clients) {
+          client.postMessage({ type: "miyaar:sync-queue" });
+        }
+      }),
+  );
+});

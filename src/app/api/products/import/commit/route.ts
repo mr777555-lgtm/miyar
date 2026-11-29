@@ -1,14 +1,13 @@
-import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/api";
 import {
-  buildImportIndex,
-  findExistingProducts,
-  indexedProductId,
-  registerProduct,
-  registerStock,
-} from "@/lib/import-index";
+  applyImportBatch,
+  planImportChunk,
+  planStockChanges,
+  remapRacedProducts,
+} from "@/lib/import-batch";
+import { buildImportIndex, findExistingProducts } from "@/lib/import-index";
 import {
   IMPORT_COMMIT_CHUNK,
   IMPORT_MAX_ROWS,
@@ -17,7 +16,7 @@ import {
 } from "@/lib/import-limits";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
-import { logTxEvent, requestContext } from "@/lib/security/audit";
+import { logSecurityEvent, logTxEvent, requestContext } from "@/lib/security/audit";
 
 export const runtime = "nodejs";
 
@@ -43,16 +42,8 @@ const importSchema = z.object({
   rows: z.array(rowSchema).min(1).max(IMPORT_MAX_ROWS),
 });
 
-type ImportRow = z.infer<typeof rowSchema>;
 type ChunkReport = { created: number; updated: number; stockUpdated: number; errors: string[] };
-
-/** رسائل صف ثابتة: لا يُعاد نص استثناء Prisma إلى المتصفح. */
-function rowError(error: unknown): string {
-  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-    return "رمز الصنف أو الباركود مكرر";
-  }
-  return "تعذّر حفظ الصف";
-}
+const chunkLabel = (start: number, length: number) => `${start + 1}-${start + length}`;
 
 export async function POST(request: Request) {
   try {
@@ -79,134 +70,119 @@ export async function POST(request: Request) {
       errors: [],
       chunks: 0,
     };
+    let complete = true;
 
     // الدفعات تحفظ التقدّم وتجنّب معاملة ضخمة تتجاوز مهلة Prisma في الملفات الكبيرة.
     // الصفوف المكررة عبر الدفعات تُرَى من قاعدة البيانات في الدفعة التالية.
     for (let start = 0; start < rows.length; start += IMPORT_COMMIT_CHUNK) {
       const chunk = rows.slice(start, start + IMPORT_COMMIT_CHUNK);
-      const chunkReport = await prisma.$transaction(
-        async (tx): Promise<ChunkReport> => {
-          let created = 0;
-          let updated = 0;
-          let stockUpdated = 0;
-          const errors: string[] = [];
+      const label = chunkLabel(start, chunk.length);
+      let chunkReport: ChunkReport;
+      try {
+        chunkReport = await prisma.$transaction(
+          async (tx): Promise<ChunkReport> => {
+            const errors: string[] = [];
+            const skus = [...new Set(chunk.map((r) => r.sku).filter(Boolean))] as string[];
+            const barcodes = [...new Set(chunk.map((r) => r.barcode).filter(Boolean))] as string[];
+            const categoryCodes = [...new Set(chunk.map((r) => r.category.slice(0, 60)).filter(Boolean))];
 
-          const skus = [...new Set(chunk.map((r) => r.sku).filter(Boolean))] as string[];
-          const barcodes = [...new Set(chunk.map((r) => r.barcode).filter(Boolean))] as string[];
-          const categoryCodes = [...new Set(chunk.map((r) => r.category.slice(0, 60)).filter(Boolean))];
-          const existingProducts = await findExistingProducts(tx, user.tenantId, skus, barcodes);
-          const existingCategories = categoryCodes.length
-            ? await tx.category.findMany({
-                where: { tenantId: user.tenantId, code: { in: categoryCodes } },
-                select: { id: true, code: true },
-              })
-            : [];
-          const seed = buildImportIndex(existingProducts, existingCategories, []);
-          const knownProductIds = [...new Set([...seed.products.values()])];
-          const stocks = knownProductIds.length
-            ? await tx.stock.findMany({
-                where: { tenantId: user.tenantId, branchId, productId: { in: knownProductIds } },
-                select: { productId: true, quantity: true },
-              })
-            : [];
-          const index = buildImportIndex(existingProducts, existingCategories, stocks);
+            const existingProducts = await findExistingProducts(tx, user.tenantId, skus, barcodes);
+            const existingCategories = categoryCodes.length
+              ? await tx.category.findMany({
+                  where: { tenantId: user.tenantId, code: { in: categoryCodes } },
+                  select: { id: true, code: true },
+                })
+              : [];
 
-          for (let i = 0; i < chunk.length; i++) {
-            const row: ImportRow = chunk[i];
-            try {
-              const foundId = indexedProductId(index, row.sku, row.barcode);
-
-              let categoryId: string | null = null;
-              if (row.category) {
-                const code = row.category.slice(0, 60);
-                const existingCategoryId = index.categories.get(code);
-                if (existingCategoryId) {
-                  categoryId = existingCategoryId;
-                } else {
-                  const category = await tx.category.create({
-                    data: { tenantId: user.tenantId, name: row.category, nameAr: row.category, code },
-                    select: { id: true },
-                  });
-                  index.categories.set(code, category.id);
-                  categoryId = category.id;
-                }
-              }
-
-              const data = {
-                name: row.name,
-                nameAr: row.nameAr || null,
-                categoryId,
-                salePrice: row.salePrice,
-                purchasePrice: row.purchasePrice ?? 0,
-                vatRate: row.vatRate,
-                unit: row.unit,
-                reorderLevel: row.reorderLevel,
-                description: row.description || null,
-              };
-
-              const select = { id: true, sku: true, barcode: true } as const;
-              const product = foundId
-                ? await tx.product.update({ where: { id: foundId }, data, select })
-                : await tx.product.create({
-                    data: {
-                      tenantId: user.tenantId,
-                      sku: row.sku || null,
-                      barcode: row.barcode || null,
-                      ...data,
-                    },
-                    select,
-                  });
-              if (foundId) updated++;
-              else created++;
-              registerProduct(index, product);
-
-              const where = { branchId_productId: { branchId, productId: product.id } };
-              const priorQuantity = index.stocks.get(product.id);
-              await tx.stock.upsert({
-                where,
-                update: { quantity: row.quantity },
-                create: {
-                  tenantId: user.tenantId,
-                  branchId,
-                  productId: product.id,
-                  quantity: row.quantity,
-                  reserved: 0,
-                },
-              });
-              registerStock(index, product.id, row.quantity); // صفوف مكررة في نفس الملف ترى الرصيد المحدَّث
-              const delta = row.quantity - (priorQuantity ?? 0);
-              if (delta !== 0) {
-                await tx.stockMovement.create({
-                  data: {
-                    tenantId: user.tenantId,
-                    branchId,
-                    productId: product.id,
-                    type: priorQuantity !== undefined ? "ADJUSTMENT" : "OPENING",
-                    quantity: delta,
-                    unitCost: row.purchasePrice ?? null,
-                    reference: "IMPORT",
-                    note: `استيراد أصناف${row.sku ? ` — ${row.sku}` : ""}`,
-                  },
-                });
-              }
-              stockUpdated++;
-            } catch (error) {
-              errors.push(`الصف ${start + i + 1}: ${rowError(error)}`);
+            // الفئات الجديدة للدفعة كاملة في استعلام واحد بدل create لكل صف.
+            const knownCodes = new Set(existingCategories.map((category) => category.code));
+            const missingCodes = categoryCodes.filter((code) => !knownCodes.has(code));
+            const displayNames = new Map<string, string>();
+            for (const row of chunk) {
+              const code = row.category.slice(0, 60);
+              if (code && !displayNames.has(code)) displayNames.set(code, row.category);
             }
-          }
+            if (missingCodes.length) {
+              await tx.category.createMany({
+                data: missingCodes.map((code) => ({
+                  tenantId: user.tenantId,
+                  name: displayNames.get(code) ?? code,
+                  nameAr: displayNames.get(code) ?? code,
+                  code,
+                })),
+                skipDuplicates: true,
+              });
+            }
+            const categories = missingCodes.length
+              ? await tx.category.findMany({
+                  where: { tenantId: user.tenantId, code: { in: missingCodes } },
+                  select: { id: true, code: true },
+                })
+              : [];
+            const index = buildImportIndex(existingProducts, [...existingCategories, ...categories], []);
 
-          await logTxEvent(tx, {
-            ...auditCtx,
-            type: "PRODUCT_IMPORT",
-            severity: errors.length ? "warning" : "info",
-            tenantId: user.tenantId,
-            detail: `استيراد صفوف ${start + 1}-${start + chunk.length} | جديد ${created} | محدَّث ${updated} | أخطاء ${errors.length}`,
-            source: "import",
-          });
-          return { created, updated, stockUpdated, errors };
-        },
-        { maxWait: IMPORT_TX_MAX_WAIT_MS, timeout: IMPORT_TX_TIMEOUT_MS },
-      );
+            const plan = planImportChunk(chunk, index);
+
+            if (plan.newProducts.length) {
+              await tx.product.createMany({
+                data: plan.newProducts.map((product) => ({
+                  id: product.id,
+                  tenantId: user.tenantId,
+                  sku: product.sku || null,
+                  barcode: product.barcode || null,
+                  ...product.patch,
+                })),
+                skipDuplicates: true,
+              });
+              // أي منتج أنشأه طلب موازٍ بنفس الرمز يُحلَّ إلى معرّفه الحقيقي قبل ربط المخزون.
+              const newSkus = [...new Set(plan.newProducts.map((p) => p.sku).filter(Boolean))] as string[];
+              const newBarcodes = [...new Set(plan.newProducts.map((p) => p.barcode).filter(Boolean))] as string[];
+              const resolved = await findExistingProducts(tx, user.tenantId, newSkus, newBarcodes);
+              remapRacedProducts(plan, index, resolved);
+            }
+
+            const productIds = [...new Set(plan.products.map((product) => product.id))];
+            const stocks = productIds.length
+              ? await tx.stock.findMany({
+                  where: { tenantId: user.tenantId, branchId, productId: { in: productIds } },
+                  select: { productId: true, quantity: true },
+                })
+              : [];
+            const initialStocks = new Map(stocks.map((row) => [row.productId, Number(row.quantity)]));
+            const stockPlan = planStockChanges(plan.products, initialStocks);
+            await applyImportBatch(tx, user.tenantId, branchId, plan, stockPlan, true);
+
+            await logTxEvent(tx, {
+              ...auditCtx,
+              type: "PRODUCT_IMPORT",
+              severity: errors.length ? "warning" : "info",
+              tenantId: user.tenantId,
+              detail: `استيراد صفوف ${label} | جديد ${plan.newProducts.length} | محدَّث ${plan.updates.length} | أخطاء ${errors.length}`,
+              source: "import",
+            });
+            return {
+              created: plan.newProducts.length,
+              updated: plan.updates.length,
+              stockUpdated: productIds.length,
+              errors,
+            };
+          },
+          { maxWait: IMPORT_TX_MAX_WAIT_MS, timeout: IMPORT_TX_TIMEOUT_MS },
+        );
+      } catch (error) {
+        complete = false;
+        const message = error instanceof Error ? error.message : "خطأ غير معروف";
+        report.errors.push(`فشلت الدفعة ${label}: ${message}`);
+        await logSecurityEvent({
+          ...auditCtx,
+          type: "PRODUCT_IMPORT",
+          severity: "critical",
+          tenantId: user.tenantId,
+          detail: `فشل استيراد صفوف ${label}: ${message}`,
+          source: "import",
+        });
+        break;
+      }
 
       report.created += chunkReport.created;
       report.updated += chunkReport.updated;
@@ -215,7 +191,7 @@ export async function POST(request: Request) {
       report.chunks++;
     }
 
-    return NextResponse.json({ ok: true, ...report });
+    return NextResponse.json({ ok: complete, complete, ...report });
   } catch (error) {
     return apiError(error);
   }

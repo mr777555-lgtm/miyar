@@ -16,16 +16,23 @@ export function findStockShortage(
   rows: StockAvailability[],
   respectReservation: boolean,
 ): StockShortage | null {
+  // تجميع الكميات قبل المقارنة: تكرار الصنف في أكثر من سطر لا يجب أن يتجاوز الرصيد.
+  const requested = new Map<string, number>();
   for (const item of items) {
     if (!item.productId || item.quantity <= 0) continue;
-    const row = rows.find((r) => r.productId === item.productId);
+    requested.set(item.productId, (requested.get(item.productId) ?? 0) + item.quantity);
+  }
+
+  const byProduct = new Map(rows.map((row) => [row.productId, row]));
+  for (const [productId, quantity] of requested) {
+    const row = byProduct.get(productId);
     if (!row) continue;
     const available = Math.max(
       0,
       Number(row.quantity) - (respectReservation ? Number(row.reserved) : 0),
     );
-    if (available + 0.000001 < item.quantity) {
-      return { productId: item.productId, available, requested: item.quantity };
+    if (available + 0.000001 < quantity) {
+      return { productId, available, requested: quantity };
     }
   }
   return null;
@@ -64,14 +71,34 @@ export async function adjustReserved(
   items: Array<{ productId: string | null; quantity: number }>,
   direction: 1 | -1,
 ) {
+  const ids = [...new Set(
+    items.filter((item) => item.productId && item.quantity > 0).map((item) => item.productId as string),
+  )];
+  if (!ids.length) return;
+  // استعلام واحد وخريطة، ثم تحديث مشروط ذري لكل منتج مختلف مرة واحدة.
+  // UPDATE ... WHERE يمنع فقدان تحديث متزامن، ويمنع الحجز فوق الرصيد أو تحريراً سالباً.
+  const rows = await tx.stock.findMany({
+    where: { tenantId, branchId, productId: { in: ids } },
+    select: { id: true, productId: true },
+  });
+  const byProduct = new Map(rows.map((row) => [row.productId, row.id]));
+  const deltas = new Map<string, number>();
   for (const item of items) {
     if (!item.productId || item.quantity <= 0) continue;
-    const stock = await tx.stock.findFirst({
-      where: { tenantId, branchId, productId: item.productId },
-      select: { id: true, reserved: true },
-    });
-    if (!stock) continue;
-    const next = Math.max(0, Number(stock.reserved) + direction * item.quantity);
-    await tx.stock.update({ where: { id: stock.id }, data: { reserved: next } });
+    deltas.set(item.productId, (deltas.get(item.productId) ?? 0) + direction * item.quantity);
+  }
+  for (const [productId, delta] of deltas) {
+    const stockId = byProduct.get(productId);
+    if (!stockId) throw new HttpError(409, "INSUFFICIENT_STOCK");
+    const affected = await tx.$executeRaw`
+      UPDATE "Stock"
+      SET "reserved" = "reserved" + ${delta}::numeric, "updatedAt" = NOW()
+      WHERE "id" = ${stockId}::uuid
+        AND "tenantId" = ${tenantId}::uuid
+        AND "branchId" = ${branchId}::uuid
+        AND "reserved" + ${delta}::numeric >= 0
+        AND "reserved" + ${delta}::numeric <= "quantity"
+    `;
+    if (affected !== 1) throw new HttpError(409, direction === 1 ? "INSUFFICIENT_STOCK" : "INVALID_RELEASE");
   }
 }

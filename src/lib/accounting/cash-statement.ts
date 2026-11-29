@@ -67,16 +67,17 @@ function toNumber(value: NumericLike): number {
   return 0;
 }
 
-/** تحويل يوم صالح `YYYY-MM-DD` إلى طابع UTC. `endOfDay=true` يعني آخر لحظة في اليوم. */
+/** تحويل يوم عمل صالح `YYYY-MM-DD` إلى حدود UTC بتوقيت الرياض (+03:00) بلا DST. */
 export function parseCashDay(value: string | undefined, endOfDay = false): Date | undefined {
   if (!value) return undefined;
   if (!DAY_PATTERN.test(value)) throw new Error("CASH_STATEMENT_INVALID_DATE");
-  const time = endOfDay ? "23:59:59.999" : "00:00:00.000";
-  const date = new Date(`${value}T${time}Z`);
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
-    throw new Error("CASH_STATEMENT_INVALID_DATE");
-  }
-  return date;
+  const [year, month, day] = value.split("-").map(Number);
+  const check = new Date(0);
+  check.setUTCFullYear(year, month - 1, day);
+  check.setUTCHours(12, 0, 0, 0);
+  if (check.toISOString().slice(0, 10) !== value) throw new Error("CASH_STATEMENT_INVALID_DATE");
+  const time = endOfDay ? "23:59:59.999+03:00" : "00:00:00.000+03:00";
+  return new Date(`${value}T${time}`);
 }
 
 /**
@@ -133,14 +134,18 @@ function voucherWhere(
   tenantId: string,
   filters: CashStatementFilters,
   range: DateRange = {},
+  status: "POSTED" | "CANCELLED" = "POSTED",
 ): Prisma.VoucherWhereInput {
   return {
     tenantId,
-    status: "POSTED",
+    status,
     ...(filters.branchId ? { branchId: filters.branchId } : {}),
     ...(filters.userId ? { createdById: filters.userId } : {}),
     ...(filters.accountKind ? { accountKind: filters.accountKind } : {}),
-    ...(Object.keys(range).length ? { date: range } : {}),
+    // السند الملغي يظهر في الكشف بتاريخ الإلغاء بقيم معكوسة، لا يختفي بلا أثر.
+    ...(Object.keys(range).length
+      ? status === "CANCELLED" ? { cancelledAt: range } : { date: range }
+      : {}),
   };
 }
 
@@ -174,10 +179,11 @@ function voucherGroupSums(
     _sum: { amount: NumericLike };
     _count: { _all: number };
   }>,
+  sign: 1 | -1 = 1,
 ) {
   return groups.reduce(
     (acc, group) => {
-      const amount = toNumber(group._sum.amount);
+      const amount = round2(toNumber(group._sum.amount) * sign);
       if (group.type === "RECEIPT") acc.inflow = round2(acc.inflow + amount);
       if (group.type === "PAYMENT") acc.outflow = round2(acc.outflow + amount);
       acc.count += group._count?._all ?? 0;
@@ -197,16 +203,26 @@ export async function buildCashStatement(
   if (from && to && from > to) throw new Error("CASH_STATEMENT_INVALID_DATE");
 
   const prisma = await loadPrisma();
-  const openingRange: DateRange = from ? { lt: from } : {};
+  // بلا تاريخ بداية لا يوجد رصيد افتتاحي؛ إبقاء النافذة مفتوحة يُحتسب الحركات مرتين.
+  const openingRange: DateRange = from ? { lt: from } : { lt: new Date(0) };
   const periodRange: DateRange = {
     ...(from ? { gte: from } : {}),
     ...(to ? { lte: to } : {}),
   };
 
-  const [openingVouchers, openingPayments, periodVouchers, periodPayments] = await Promise.all([
+  const [
+    openingPosted, openingCancelled, openingPayments,
+    periodPosted, periodCancelled, periodPayments,
+  ] = await Promise.all([
     prisma.voucher.groupBy({
       by: ["type"],
-      where: voucherWhere(tenantId, filters, openingRange),
+      where: voucherWhere(tenantId, filters, openingRange, "POSTED"),
+      _sum: { amount: true },
+      _count: { _all: true },
+    }),
+    prisma.voucher.groupBy({
+      by: ["type"],
+      where: voucherWhere(tenantId, filters, openingRange, "CANCELLED"),
       _sum: { amount: true },
       _count: { _all: true },
     }),
@@ -217,7 +233,13 @@ export async function buildCashStatement(
     }),
     prisma.voucher.groupBy({
       by: ["type"],
-      where: voucherWhere(tenantId, filters, periodRange),
+      where: voucherWhere(tenantId, filters, periodRange, "POSTED"),
+      _sum: { amount: true },
+      _count: { _all: true },
+    }),
+    prisma.voucher.groupBy({
+      by: ["type"],
+      where: voucherWhere(tenantId, filters, periodRange, "CANCELLED"),
       _sum: { amount: true },
       _count: { _all: true },
     }),
@@ -228,8 +250,17 @@ export async function buildCashStatement(
     }),
   ]);
 
-  const openingVoucherTotals = voucherGroupSums(openingVouchers);
-  const periodVoucherTotals = voucherGroupSums(periodVouchers);
+  const combineVoucherSums = (posted: typeof periodPosted, cancelled: typeof periodCancelled) => {
+    const normal = voucherGroupSums(posted);
+    const reversed = voucherGroupSums(cancelled, -1);
+    return {
+      inflow: round2(normal.inflow + reversed.inflow),
+      outflow: round2(normal.outflow + reversed.outflow),
+      count: normal.count + reversed.count,
+    };
+  };
+  const openingVoucherTotals = combineVoucherSums(openingPosted, openingCancelled);
+  const periodVoucherTotals = combineVoucherSums(periodPosted, periodCancelled);
   const openingInvoiceInflow = toNumber(openingPayments._sum.amount);
   const periodInvoiceInflow = toNumber(periodPayments._sum.amount);
 
@@ -243,14 +274,23 @@ export async function buildCashStatement(
     periodVoucherTotals.outflow,
   );
 
-  const [voucherRows, paymentRows] = await Promise.all([
+  const [postedRows, cancelledRows, paymentRows] = await Promise.all([
     prisma.voucher.findMany({
-      where: voucherWhere(tenantId, filters, periodRange),
+      where: voucherWhere(tenantId, filters, periodRange, "POSTED"),
       include: {
         branch: { select: { id: true, name: true, nameAr: true } },
         createdBy: { select: { id: true, name: true } },
       },
       orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+      take: MAX_STATEMENT_ROWS,
+    }),
+    prisma.voucher.findMany({
+      where: voucherWhere(tenantId, filters, periodRange, "CANCELLED"),
+      include: {
+        branch: { select: { id: true, name: true, nameAr: true } },
+        createdBy: { select: { id: true, name: true } },
+      },
+      orderBy: [{ cancelledAt: "asc" }, { createdAt: "asc" }],
       take: MAX_STATEMENT_ROWS,
     }),
     prisma.invoicePayment.findMany({
@@ -272,23 +312,28 @@ export async function buildCashStatement(
     }),
   ]);
 
-  const voucherEntries: CashStatementEntry[] = voucherRows.map((voucher) => {
-    const amount = toNumber(voucher.amount);
-    const direction = cashDirection(voucher.type);
+  const voucherEntries: CashStatementEntry[] = [...postedRows, ...cancelledRows].map((voucher) => {
+    const cancelled = voucher.status === "CANCELLED";
+    const amount = round2(toNumber(voucher.amount) * (cancelled ? -1 : 1));
+    const originalDirection = cashDirection(voucher.type);
+    const direction = cancelled
+      ? originalDirection === "IN" ? "OUT" : "IN"
+      : originalDirection;
+    const effectiveAt = (cancelled ? voucher.cancelledAt : null) ?? voucher.date;
     return {
-      id: voucher.id,
+      id: cancelled ? `${voucher.id}-REV` : voucher.id,
       source: "VOUCHER",
-      reference: voucher.number,
-      date: voucher.date.toISOString().slice(0, 10),
-      at: voucher.date.toISOString(),
+      reference: cancelled ? `REV-${voucher.number}` : voucher.number,
+      date: effectiveAt.toISOString().slice(0, 10),
+      at: effectiveAt.toISOString(),
       accountKind: voucher.accountKind,
-      direction,
-      amount: round2(amount),
-      signedAmount: signedCashAmount(voucher.type, amount),
+      direction: direction as CashStatementEntry["direction"],
+      amount: Math.abs(amount),
+      signedAmount: amount,
       partyName: voucher.partyName,
-      description:
-        voucher.description ||
-        (voucher.type === "RECEIPT" ? "سند قبض" : "سند صرف"),
+      description: cancelled
+        ? `عكس سند ${voucher.number}`
+        : voucher.description || (voucher.type === "RECEIPT" ? "سند قبض" : "سند صرف"),
       branchId: voucher.branchId,
       branchName: voucher.branch?.nameAr ?? voucher.branch?.name ?? null,
       userId: voucher.createdById,
@@ -344,7 +389,7 @@ export async function buildCashStatement(
     entries,
     totalCount,
     truncated:
-      voucherRows.length < periodVoucherTotals.count ||
+      postedRows.length + cancelledRows.length < periodVoucherTotals.count ||
       paymentRows.length < (periodPayments._count?._all ?? 0),
   };
 }

@@ -23,6 +23,9 @@ export async function POST(request: Request, { params }: Params) {
     const { id } = await params;
     const body = await request.json().catch(() => ({}));
     const paymentMethod = body?.paymentMethod ?? "CASH";
+    if (!["CASH", "CARD", "BANK_TRANSFER", "APPLE_PAY", "OTHER"].includes(paymentMethod)) {
+      throw new HttpError(422, "وسيلة الدفع غير صالحة");
+    }
     const idemKey = readIdempotencyKey(body?.idempotencyKey ?? request.headers.get("idempotency-key"));
     const rawQuantities = body?.quantities;
     const requestedQuantities: Record<string, number> =

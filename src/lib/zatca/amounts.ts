@@ -33,10 +33,11 @@ export function calculateInvoiceLineAmounts(input: InvoiceLineAmountInput): Invo
   const quantity = Number(input.quantity);
   const rawUnitPrice = Number(input.unitPrice);
   const taxRate = Number(input.taxRate);
-  const discount = Math.abs(Number(input.discountAmount ?? 0));
   const inclusive = Boolean(input.pricesIncludeVat);
 
   const gross = round2(quantity * rawUnitPrice);
+  // الخصم لا يتجاوز قيمة السطر؛ وإلا ظهرت مبالغ وضريبة سالبة في الفاتورة وQR.
+  const discount = Math.min(Math.abs(Number(input.discountAmount ?? 0)), gross);
   const payable = round2(gross - discount);
   const base = inclusive ? round2(gross / (1 + taxRate)) : gross;
   const net = inclusive ? round2(payable / (1 + taxRate)) : round2(base - discount);

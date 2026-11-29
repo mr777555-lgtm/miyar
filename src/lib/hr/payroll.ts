@@ -107,7 +107,9 @@ export type PayrollExportRow = {
 };
 
 function csvCell(value: string | number): string {
-  const text = String(value);
+  let text = String(value);
+  // حقول الاسم/الرقم قابلة للإدخال من المستخدم؛ منع تفسيرها كصيغة في Excel/Google Sheets.
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 

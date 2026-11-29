@@ -39,7 +39,8 @@ type CloseResult = {
 export default function ClosePosSessionPage() {
   const [data, setData] = useState<CurrentData | null>(null);
   const [result, setResult] = useState<CloseResult | null>(null);
-  const [verified, setVerified] = useState(false);
+  const [verified, setVerified] = useState<boolean | null>(null);
+  const [verifyError, setVerifyError] = useState("");
   const [declared, setDeclared] = useState("");
   const [reason, setReason] = useState("");
   const [password, setPassword] = useState("");
@@ -63,10 +64,15 @@ export default function ClosePosSessionPage() {
 
   useEffect(() => {
     if (!result?.session?.id) return;
+    setVerified(null);
+    setVerifyError("");
     fetch(`/api/pos/sessions/${result.session.id}`)
-      .then((r) => r.json())
+      .then(async (r) => {
+        if (!r.ok) throw new Error("verify failed");
+        return r.json();
+      })
       .then((payload) => setVerified(payload.fingerprintValid === true))
-      .catch(() => {});
+      .catch(() => setVerifyError("تعذّر التحقق من البصمة"));
   }, [result?.session?.id]);
 
   async function openSession() {
@@ -242,7 +248,13 @@ export default function ClosePosSessionPage() {
           <div className="border-t border-slate-200 pt-3">
             <p className="eyebrow">بصمة HMAC-SHA256</p>
             <p className="mt-1 break-all font-mono text-[11px]" dir="ltr">{result.session.fingerprint}</p>
-            <p className="mt-1 text-[11px] text-slate-500">التحقق عند القراءة: {verified ? "سليم ✅" : "جارٍ التحقق…"}</p>
+            <p className="mt-1 text-[11px] text-slate-500">التحقق عند القراءة: {verifyError
+              ? verifyError
+              : verified === null
+                ? "جارٍ التحقق…"
+                : verified
+                  ? "سليم ✅"
+                  : "البصمة غير سليمة ⚠️"}</p>
           </div>
           <div className="no-print flex gap-2">
             <button className="btn-primary" type="button" onClick={() => window.print()}>طباعة الإقرار</button>

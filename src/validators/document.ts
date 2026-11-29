@@ -1,36 +1,64 @@
 import { z } from "zod";
 
+/** تاريخ تقويمي صالح بصيغة YYYY-MM-DD — يمنع Invalid Date والتحويل الصامت (2026-02-30). */
+export const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "التاريخ يجب أن يكون YYYY-MM-DD").refine((value) => {
+  const [year, month, day] = value.split("-").map(Number);
+  // Date.UTC(two-digit-year) يعامل السنة 0026 كـ 1926؛ setUTCFullYear يتجنب ذلك.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  date.setUTCHours(0, 0, 0, 0);
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}, "تاريخ غير صالح");
+
 export const documentLineSchema = z.object({
   productId: z.string().uuid().optional().nullable(),
   itemName: z.string().min(1, "اسم الصنف مطلوب"),
   itemCode: z.string().optional().nullable(),
   description: z.string().optional().nullable(),
-  quantity: z.coerce.number().positive("الكمية يجب أن تكون أكبر من صفر"),
-  unitPrice: z.coerce.number().nonnegative(),
-  discountAmount: z.coerce.number().nonnegative().optional(),
-  taxRate: z.coerce.number().min(0).max(1).optional(),
+  quantity: z.coerce.number().finite().positive("الكمية يجب أن تكون أكبر من صفر"),
+  unitPrice: z.coerce.number().finite().nonnegative(),
+  discountAmount: z.coerce.number().finite().nonnegative().optional(),
+  taxRate: z.coerce.number().finite().min(0).max(1).optional(),
 });
 
 export const createQuotationSchema = z.object({
   customerId: z.string().uuid(),
-  issueDate: z.string().min(10),
-  validUntil: z.string().min(10),
+  issueDate: isoDateSchema,
+  validUntil: isoDateSchema,
   reference: z.string().max(120).optional().nullable(),
   notes: z.string().optional().nullable(),
   terms: z.string().optional().nullable(),
   vatRate: z.coerce.number().min(0).max(1).optional(),
-  lines: z.array(documentLineSchema).min(1, "المستند يحتاج صنفًا واحدًا على الأقل"),
+  lines: z.array(documentLineSchema).min(1, "المستند يحتاج صنفًا واحدًا على الأقل").max(200, "عدد الأصناف يتجاوز الحد المسموح"),
+}).superRefine((data, ctx) => {
+  if (data.validUntil < data.issueDate) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["validUntil"], message: "تاريخ الصلاحية يجب أن يكون بعد تاريخ الإصدار" });
+  }
+  data.lines.forEach((line, index) => {
+    if ((line.discountAmount ?? 0) > line.quantity * line.unitPrice) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["lines", index, "discountAmount"], message: "الخصم لا يتجاوز قيمة الصنف" });
+    }
+  });
 });
 
 export const createSalesOrderSchema = z.object({
   customerId: z.string().uuid(),
   quotationId: z.string().uuid().optional().nullable(),
-  orderDate: z.string().min(10),
-  deliveryDate: z.string().min(10).optional().nullable(),
+  orderDate: isoDateSchema,
+  deliveryDate: isoDateSchema.optional().nullable(),
   paymentMethod: z.enum(["CASH", "CARD", "BANK_TRANSFER", "APPLE_PAY", "OTHER"]).optional(),
   notes: z.string().optional().nullable(),
   vatRate: z.coerce.number().min(0).max(1).optional(),
-  lines: z.array(documentLineSchema).min(1, "المستند يحتاج صنفًا واحدًا على الأقل"),
+  lines: z.array(documentLineSchema).min(1, "المستند يحتاج صنفًا واحدًا على الأقل").max(200, "عدد الأصناف يتجاوز الحد المسموح"),
+}).superRefine((data, ctx) => {
+  if (data.deliveryDate && data.deliveryDate < data.orderDate) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["deliveryDate"], message: "تاريخ التسليم يجب أن يكون بعد تاريخ الطلب" });
+  }
+  data.lines.forEach((line, index) => {
+    if ((line.discountAmount ?? 0) > line.quantity * line.unitPrice) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["lines", index, "discountAmount"], message: "الخصم لا يتجاوز قيمة الصنف" });
+    }
+  });
 });
 
 export const documentStatusSchema = z.object({

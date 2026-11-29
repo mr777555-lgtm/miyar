@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { formatDateAr } from "@/lib/utils";
 
 type Tenant = { id: string; nameAr: string | null; name: string; vatNumber: string; status: string };
 type Subscription = {
@@ -124,7 +125,7 @@ export default function SubscriptionPage() {
               <div className="border border-slate-200 p-3">
                 <dt className="text-slate-500">ينتهي في</dt>
                 <dd className="mt-1 font-mono font-bold" dir="ltr">
-                  {sub?.expiresAt ? new Date(sub.expiresAt).toLocaleDateString("ar-SA") : "—"}
+                  {sub?.expiresAt ? formatDateAr(sub.expiresAt) : "—"}
                 </dd>
               </div>
             </dl>

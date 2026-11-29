@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { Pager } from "@/components/ui/Pager";
-import { formatCurrency } from "@/lib/utils";
 
 type Stock = {
   id: string; quantity: string;
