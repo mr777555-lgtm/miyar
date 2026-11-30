@@ -16,7 +16,12 @@ export async function GET(_request: Request, { params }: Params) {
       where: { id, tenantId: user.tenantId },
       include: {
         customer: true,
-        tenant: { select: { name: true, nameAr: true, vatNumber: true, crNumber: true, address: true } },
+        tenant: {
+          select: {
+            name: true, nameAr: true, vatNumber: true, crNumber: true, address: true,
+            phone: true, email: true, city: true, region: true,
+          },
+        },
         lines: { orderBy: { lineNumber: "asc" } },
       },
     });

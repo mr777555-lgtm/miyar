@@ -14,7 +14,7 @@
 الملف `miyar.exe` في جذر المشروع هو مشغّل بالأيقونة الجديدة، لا مثبّت مستقل: يستدعي
 `scripts\start-miyaar.cmd` عند النقر مرتين، و`scripts\stop-miyaar.cmd` بالأمر `miyar.exe --stop`.
 لا يضمّن Node.js ولا PostgreSQL؛ يجب أن تكون الحزم و`runtime\pg` جاهزة أولاً. إعادة البناء:
-`npm run build:launcher` (يستخدم `csc.exe` من .NET Framework 4.x ويضمّن `public/icons/favicon.ico`).
+`npm run icons:generate` ثم `npm run build:launcher` (يستخدم `csc.exe` من .NET Framework 4.x ويضمّن `public/icons/favicon.ico` المولَّد محلياً من `scripts/generate-icons.mjs`). تغيير الأيقونة يستوجب إبطال ذاكرة العامل الخدمي؛ تم ذلك برفع `miyar-shell-v3`.
 
 ## المتغيرات المطلوبة قبل التشغيل
 

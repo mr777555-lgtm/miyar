@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { DocumentForm } from "@/components/documents/DocumentForm";
-import { DocumentSheet } from "@/components/documents/DocumentSheet";
+import { QuotationSheet } from "@/components/documents/QuotationSheet";
 import { EmptyState, PageHeading, StatTile, StatusPill } from "@/components/ui/Primitives";
 import { quotationStatusLabel, statusToneOf } from "@/lib/document-view";
-import { quotationToDocument } from "@/lib/document-print";
+import { quotationToSheet } from "@/lib/quotation-sheet";
+import { DEFAULT_UI_THEME, type UiTheme } from "@/lib/theme";
 import { formatCurrency, formatDateAr } from "@/lib/utils";
 
 type QuoteListItem = {
@@ -16,16 +17,21 @@ type QuoteListItem = {
   _count: { lines: number };
 };
 
-type Seller = { name: string; nameAr: string | null; vatNumber: string; crNumber: string | null; address: string };
+type Seller = {
+  name: string; nameAr: string | null; vatNumber: string; crNumber: string | null; address: string;
+  phone?: string | null; email?: string | null; city?: string | null; region?: string | null;
+};
 
 type QuoteDetail = {
   id: string; number: string; status: string; issueDate: string; validUntil: string;
   reference: string | null; notes: string | null; terms: string | null;
+  documentCurrency?: string; fxRateToSar?: string; fxSource?: string | null; fxEffectiveDate?: string | null;
   subtotal: string; discountAmount: string; vatRate: string; vatAmount: string; total: string;
   tenant: Seller;
   customer: {
     name: string; nameAr: string | null; vatNumber: string | null;
     crNumber: string | null; address: string | null; phone: string | null;
+    email?: string | null; city?: string | null;
   };
   lines: Array<{
     itemName: string; itemCode: string | null; description: string | null;
@@ -37,6 +43,7 @@ type QuoteDetail = {
 export default function QuotationsPage() {
   const [items, setItems] = useState<QuoteListItem[]>([]);
   const [detail, setDetail] = useState<QuoteDetail | null>(null);
+  const [theme, setTheme] = useState<UiTheme>({ ...DEFAULT_UI_THEME });
   const [showForm, setShowForm] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -51,9 +58,13 @@ export default function QuotationsPage() {
 
   async function openDetail(id: string) {
     setError("");
-    const res = await fetch(`/api/quotations/${id}`);
+    const [res, themeRes] = await Promise.all([
+      fetch(`/api/quotations/${id}`),
+      fetch("/api/settings/theme"),
+    ]);
     if (!res.ok) return setError("تعذّر تحميل عرض السعر");
     setDetail((await res.json()).quotation);
+    if (themeRes.ok) setTheme(await themeRes.json());
   }
 
   async function changeStatus(id: string, status: string) {
@@ -189,11 +200,11 @@ export default function QuotationsPage() {
             </div>
           </div>
           <div className="rounded-2xl bg-slate-100 p-3 sm:p-6">
-            <DocumentSheet data={quotationToDocument({
+            <QuotationSheet data={quotationToSheet({
               ...detail,
               lines: detail.lines,
               customer: detail.customer,
-            }, detail.tenant)} />
+            }, detail.tenant, theme)} />
           </div>
         </section>
       )}

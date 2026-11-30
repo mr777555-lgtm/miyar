@@ -1,7 +1,7 @@
 /* مِعْيار — عامل خدمي مخصّص للواجهة دون اتصال.
  * قواعد صارمة: لا تخزين لردود API أو صفحات تحتوي جلسة/بيانات حساسة.
  */
-const CACHE = "miyar-shell-v2";
+const CACHE = "miyar-shell-v3";
 const SHELL = ["/offline.html", "/icons/favicon.ico", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png"];
 
 self.addEventListener("install", (event) => {

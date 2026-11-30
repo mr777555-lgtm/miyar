@@ -22,7 +22,7 @@ async function main() {
   // العامل الخدمي: لا يخزّن API ولا صفحات الجلسة، ويعرض فقط قشرة ثابتة.
   assert.match(sw, /url\.pathname\.startsWith\("\/api\/"\)/);
   assert.match(sw, /url\.pathname\.startsWith\("\/_next\/data\/"\)/);
-  assert.match(sw, /CACHE = "miyar-shell-v2"/);
+  assert.match(sw, /CACHE = "miyar-shell-v3"/);
   assert.match(sw, /\/offline\.html/);
   assert.match(sw, /\/icons\/favicon\.ico/);
   assert.match(sw, /\/icons\/icon-maskable-512\.png/);
