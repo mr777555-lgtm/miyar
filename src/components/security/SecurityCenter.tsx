@@ -165,7 +165,7 @@ export function SecurityCenter() {
         }
       />
 
-      {error && <p className="border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
+      {error && <p className="border border-danger-300 bg-danger-50 px-4 py-3 text-sm text-danger-700">{error}</p>}
 
       {data && (
         <>
@@ -179,7 +179,7 @@ export function SecurityCenter() {
           <div className="card p-5">
             <div className="mb-4 flex items-center justify-between border-b border-ink-900/10 pb-3">
               <h2 className="font-display text-lg font-bold text-ink-900">حالة الحماية</h2>
-              <span className={data.config.enabled ? "stamp" : "border border-rose-300 px-2 py-1 text-[11px] text-rose-600"}>
+              <span className={data.config.enabled ? "stamp" : "border border-danger-300 px-2 py-1 text-[11px] text-danger-600"}>
                 {data.config.enabled ? "الجدار مفعّل" : "الجدار معطّل"}
               </span>
             </div>
@@ -248,7 +248,7 @@ export function SecurityCenter() {
                 <div className="divide-y divide-ink-900/10">
                   {data.rules.map((rule) => (
                     <div key={rule.id} className="flex items-center gap-3 px-5 py-3">
-                      <span className={`font-mono text-[10px] ${rule.kind === "IP_BLOCK" ? "text-rose-600" : "text-emerald-600"}`}>
+                      <span className={`font-mono text-[10px] ${rule.kind === "IP_BLOCK" ? "text-danger-600" : "text-success-600"}`}>
                         {rule.kind === "IP_BLOCK" ? "BLOCK" : "ALLOW"}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -265,7 +265,7 @@ export function SecurityCenter() {
                       </button>
                       <button
                         type="button"
-                        className="border border-rose-200 px-2 py-1 text-[10px] font-bold text-rose-600 hover:bg-rose-50"
+                        className="border border-danger-200 px-2 py-1 text-[10px] font-bold text-danger-600 hover:bg-danger-50"
                         onClick={() => void changeRule(rule.id, "delete")}
                         disabled={busy}
                       >
@@ -336,7 +336,7 @@ function Spec({ label, value }: { label: string; value: string }) {
 }
 
 function severityClass(severity: string) {
-  if (severity === "critical") return "font-bold text-rose-600";
-  if (severity === "warning") return "font-bold text-amber-600";
+  if (severity === "critical") return "font-bold text-danger-600";
+  if (severity === "warning") return "font-bold text-warning-600";
   return "font-bold text-ink-700";
 }

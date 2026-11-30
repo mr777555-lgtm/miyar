@@ -263,21 +263,21 @@ export default function POSPage() {
           <h1 className="text-2xl font-bold">شاشة نقاط البيع</h1>
           <div className="flex flex-wrap items-center gap-2">
             <Link href="/pos/close" className="btn-soft !py-1.5 !text-[11px]">ختام الجلسة</Link>
-            <div className={`rounded-full px-3 py-1 text-xs font-bold ${online ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+            <div className={`rounded-full px-3 py-1 text-xs font-bold ${online ? "bg-success-50 text-success-700" : "bg-warning-50 text-warning-700"}`}>
               {online ? "● متصل" : "● بدون اتصال — وضع الطابور"}
             </div>
           </div>
         </div>
 
         {readiness && (readiness.fail > 0 || readiness.warn > 0) && (
-          <Link href="/compliance" className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
+          <Link href="/compliance" className="flex items-center justify-between rounded-xl border border-warning-200 bg-warning-50 px-4 py-2.5 text-xs text-warning-800">
             <span>
               فحص الامتثال: {readiness.fail} مشكلة، {readiness.warn} تنبيه — راجعها قبل الإصدار
             </span>
             <span className="font-bold">عرض التفاصيل ←</span>
           </Link>
         )}
-        {notice && <p className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm text-brand-800">{notice}</p>}
+        {notice && <p className="rounded-xl border border-link-200 bg-link-50 p-3 text-sm text-link-800">{notice}</p>}
         {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
         <div className="relative">
@@ -296,7 +296,7 @@ export default function POSPage() {
           {filtered.map((p) => (
             <button key={p.id} onClick={() => add(p)} className="card text-right transition hover:border-brand-400">
               <p className="font-semibold">{p.nameAr ?? p.name}</p>
-              <p className="mt-1 text-sm text-brand-700">{formatCurrency(Number(p.salePrice))}</p>
+              <p className="mt-1 text-sm text-link-700">{formatCurrency(Number(p.salePrice))}</p>
               {p.barcode && <p className="mt-1 font-mono text-[10px] text-slate-400" dir="ltr">{p.barcode}</p>}
             </button>
           ))}
@@ -324,7 +324,7 @@ export default function POSPage() {
             <button
               key={m}
               onClick={() => setPaymentMethod(m)}
-              className={`rounded-lg border px-3 py-1.5 ${paymentMethod === m ? "border-brand-500 bg-brand-50 text-brand-700" : ""}`}
+              className={`rounded-lg border px-3 py-1.5 ${paymentMethod === m ? "border-link-500 bg-link-50 text-link-700" : ""}`}
             >
               {m === "CASH" ? "نقدي" : "بطاقة"}
             </button>
@@ -344,15 +344,15 @@ export default function POSPage() {
         </p>
 
         {queue.length > 0 && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+          <div className="rounded-xl border border-warning-200 bg-warning-50 p-3 text-xs text-warning-800">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-bold">طابور الانتظار ({queue.length})</span>
               <div className="flex gap-1">
-                <button onClick={syncNow} disabled={flushing || !online} className="rounded-md bg-amber-600 px-2 py-1 text-white disabled:opacity-40">
+                <button onClick={syncNow} disabled={flushing || !online} className="rounded-md bg-warning-600 px-2 py-1 text-white disabled:opacity-40">
                   {flushing ? "جارٍ..." : "مزامنة الآن"}
                 </button>
                 {queue.some((s) => s.status === "failed") && (
-                  <button onClick={retryFailed} disabled={!online} className="rounded-md border border-amber-600 px-2 py-1 disabled:opacity-40">
+                  <button onClick={retryFailed} disabled={!online} className="rounded-md border border-warning-600 px-2 py-1 disabled:opacity-40">
                     إعادة المحاولة
                   </button>
                 )}
@@ -360,12 +360,12 @@ export default function POSPage() {
             </div>
             <div className="mt-2 space-y-1">
               {queue.slice(0, 5).map((s) => (
-                <div key={s.key} className="border-t border-amber-200 pt-1">
+                <div key={s.key} className="border-t border-warning-200 pt-1">
                   <div className="flex justify-between">
                     <span dir="ltr">{s.createdAt.slice(11, 19)}</span>
                     <span>{s.label}</span>
                   </div>
-                  <div className="flex justify-between gap-2 text-[10px] text-amber-700">
+                  <div className="flex justify-between gap-2 text-[10px] text-warning-700">
                     <span>
                       {s.status === "failed" ? "مرفوض — يراجعه المحاسب" : s.status === "syncing" ? "جارٍ الإرسال" : "بانتظار المزامنة"}
                       {" · "}{remainingLabel(s.dueAt)}
@@ -380,13 +380,13 @@ export default function POSPage() {
         )}
 
         {result && (
-          <div className="rounded-xl border border-brand-200 bg-brand-50 p-4 text-center">
-            <p className="text-sm font-semibold text-brand-800">{result.invoiceNumber}</p>
-            <p className="mt-1 text-[10px] text-brand-700">أُصدر — بانتظار الإرسال إلى FATOORA (ليس «مُخلَّصاً» بعد)</p>
+          <div className="rounded-xl border border-link-200 bg-link-50 p-4 text-center">
+            <p className="text-sm font-semibold text-link-800">{result.invoiceNumber}</p>
+            <p className="mt-1 text-[10px] text-link-700">أُصدر — بانتظار الإرسال إلى FATOORA (ليس «مُخلَّصاً» بعد)</p>
             {qrImage && <img src={qrImage} alt="QR" className="mx-auto my-3" />}
             <p className="break-all text-[10px] text-slate-500">{result.invoiceHash}</p>
             <a
-              className="mt-2 inline-block text-sm text-brand-700 underline"
+              className="mt-2 inline-block text-sm text-link-700 underline"
               href={`/api/invoices/${result.invoiceId}/xml`}
             >
               تحميل XML

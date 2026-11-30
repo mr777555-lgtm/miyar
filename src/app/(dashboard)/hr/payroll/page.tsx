@@ -86,7 +86,7 @@ export default function PayrollPage() {
         </button>
         {workdays !== null && <span className="text-xs text-slate-500"><span dir="ltr">{workdays}</span> يوم عمل</span>}
         {error && <p className="w-full text-sm text-red-600">{error}</p>}
-        {status && <p className="w-full text-sm text-brand-700">{status}</p>}
+        {status && <p className="w-full text-sm text-link-700">{status}</p>}
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">

@@ -239,10 +239,10 @@ export default function RecurringInvoicesPage() {
         <StatTile label="مستحقة" value={due} />
         <StatTile label="طلبات بانتظار الإصدار" value={pendingRuns} />
       </div>
-      {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700">{error}</p>}
+      {error && <p className="rounded-xl bg-danger-50 px-4 py-3 text-sm font-bold text-danger-700">{error}</p>}
       {notice && (
-        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">
-          <span>✅ {notice}</span><button onClick={() => setNotice("")} className="text-emerald-600">✕</button>
+        <div className="flex items-center justify-between rounded-xl border border-success-200 bg-success-50 px-4 py-3 text-sm font-bold text-success-800">
+          <span>✅ {notice}</span><button onClick={() => setNotice("")} className="text-success-600">✕</button>
         </div>
       )}
 
@@ -342,7 +342,7 @@ export default function RecurringInvoicesPage() {
                   <td className="p-2"><input className="input !w-24" type="number" min="0" step="0.01" dir="ltr" value={line.discountAmount} onChange={(e) => setLines(lines.map((l, i) => i === index ? { ...l, discountAmount: Number(e.target.value) } : l))} /></td>
                   <td className="p-2"><input className="input !w-20" type="number" min="0" max="1" step="0.01" dir="ltr" value={line.taxRate} onChange={(e) => setLines(lines.map((l, i) => i === index ? { ...l, taxRate: Number(e.target.value) } : l))} /></td>
                   <td className="p-2 text-left">
-                    <button className="text-rose-600" onClick={() => setLines(lines.length === 1 ? [blankLine()] : lines.filter((_, i) => i !== index))}>✕</button>
+                    <button className="text-danger-600" onClick={() => setLines(lines.length === 1 ? [blankLine()] : lines.filter((_, i) => i !== index))}>✕</button>
                   </td>
                 </tr>
               ))}
@@ -381,10 +381,10 @@ export default function RecurringInvoicesPage() {
                   <td className="p-3 text-left">
                     <div className="flex flex-wrap justify-end gap-2">
                       {(template.approvalStatus !== "APPROVED" || template.status === "PAUSED") && (
-                        <button className="font-bold text-emerald-700 underline" disabled={Boolean(busy)} onClick={() => templateAction(template.id, "APPROVE")}>اعتماد</button>
+                        <button className="font-bold text-success-700 underline" disabled={Boolean(busy)} onClick={() => templateAction(template.id, "APPROVE")}>اعتماد</button>
                       )}
                       {template.approvalStatus !== "APPROVED" && (
-                        <button className="font-bold text-rose-700 underline" disabled={Boolean(busy)} onClick={() => templateAction(template.id, "REJECT")}>رفض</button>
+                        <button className="font-bold text-danger-700 underline" disabled={Boolean(busy)} onClick={() => templateAction(template.id, "REJECT")}>رفض</button>
                       )}
                       {template.status === "ACTIVE" && (
                         <button className="font-bold text-slate-600 underline" disabled={Boolean(busy)} onClick={() => templateAction(template.id, "PAUSED")}>إيقاف</button>
@@ -396,7 +396,7 @@ export default function RecurringInvoicesPage() {
                         <button className="font-bold text-brass-700 underline" disabled={Boolean(busy)} onClick={() => requestRun(template.id)}>طلب إصدار</button>
                       )}
                       {!["CANCELLED", "COMPLETED"].includes(template.status) && (
-                        <button className="font-bold text-rose-700 underline" disabled={Boolean(busy)} onClick={() => templateAction(template.id, "CANCELLED")}>إلغاء</button>
+                        <button className="font-bold text-danger-700 underline" disabled={Boolean(busy)} onClick={() => templateAction(template.id, "CANCELLED")}>إلغاء</button>
                       )}
                     </div>
                   </td>
@@ -431,7 +431,7 @@ export default function RecurringInvoicesPage() {
               </tbody>
             </table>
           </div>
-          {selected.rejectionReason && <p className="mt-3 text-sm text-rose-700">سبب الرفض: {selected.rejectionReason}</p>}
+          {selected.rejectionReason && <p className="mt-3 text-sm text-danger-700">سبب الرفض: {selected.rejectionReason}</p>}
         </section>
       )}
 
@@ -460,11 +460,11 @@ export default function RecurringInvoicesPage() {
                     <td className="p-3 text-left">
                       {run.status === "PENDING_APPROVAL" && (
                         <div className="flex justify-end gap-2">
-                          <button className="font-bold text-emerald-700 underline" disabled={Boolean(busy)} onClick={() => runAction(run.id, "APPROVE")}>اعتماد وإصدار</button>
-                          <button className="font-bold text-rose-700 underline" disabled={Boolean(busy)} onClick={() => runAction(run.id, "REJECT")}>رفض</button>
+                          <button className="font-bold text-success-700 underline" disabled={Boolean(busy)} onClick={() => runAction(run.id, "APPROVE")}>اعتماد وإصدار</button>
+                          <button className="font-bold text-danger-700 underline" disabled={Boolean(busy)} onClick={() => runAction(run.id, "REJECT")}>رفض</button>
                         </div>
                       )}
-                      {run.rejectionReason && <span className="text-xs text-rose-700">{run.rejectionReason}</span>}
+                      {run.rejectionReason && <span className="text-xs text-danger-700">{run.rejectionReason}</span>}
                     </td>
                   </tr>
                 );

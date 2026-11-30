@@ -191,10 +191,10 @@ export default function SupplierInvoicesPage() {
         <StatTile label="مرحّلة" value={posted} accent />
         <StatTile label="ملغاة" value={invoices.length - posted} />
       </div>
-      {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700">{error}</p>}
+      {error && <p className="rounded-xl bg-danger-50 px-4 py-3 text-sm font-bold text-danger-700">{error}</p>}
       {notice && (
-        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">
-          <span>✅ {notice}</span><button onClick={() => setNotice("")} className="text-emerald-600">✕</button>
+        <div className="flex items-center justify-between rounded-xl border border-success-200 bg-success-50 px-4 py-3 text-sm font-bold text-success-800">
+          <span>✅ {notice}</span><button onClick={() => setNotice("")} className="text-success-600">✕</button>
         </div>
       )}
 
@@ -299,7 +299,7 @@ export default function SupplierInvoicesPage() {
               </p>
             </div>
             {detail.status === "POSTED" && (
-              <button className="btn border border-rose-200 text-rose-700" disabled={Boolean(busy)} onClick={cancel}>
+              <button className="btn border border-danger-200 text-danger-700" disabled={Boolean(busy)} onClick={cancel}>
                 {busy === "cancel" ? "…" : "إلغاء بقيد عكسي"}
               </button>
             )}

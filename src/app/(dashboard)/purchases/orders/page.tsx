@@ -127,13 +127,13 @@ export default function PurchaseOrdersPage() {
         <StatTile label="استلام جزئي" value={count("PARTIALLY_RECEIVED")} />
         <StatTile label="مكتملة" value={count("RECEIVED")} />
       </div>
-      {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700">{error}</p>}
+      {error && <p className="rounded-xl bg-danger-50 px-4 py-3 text-sm font-bold text-danger-700">{error}</p>}
       {notice && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success-200 bg-success-50 px-4 py-3 text-sm text-success-800">
           <span className="font-bold">✅ {notice.text}</span>
           <div className="flex items-center gap-3">
             {notice.href && <Link className="font-bold underline" href={notice.href}>{notice.label}</Link>}
-            <button onClick={() => setNotice(null)} className="text-emerald-600">✕</button>
+            <button onClick={() => setNotice(null)} className="text-success-600">✕</button>
           </div>
         </div>
       )}
@@ -186,7 +186,7 @@ export default function PurchaseOrdersPage() {
             </div>
             <div className="flex flex-wrap gap-2">
               {detail.status === "DRAFT" && <button className="btn-primary" disabled={Boolean(busy)} onClick={() => changeStatus(detail.id, "APPROVED")}>{busy === detail.id + "APPROVED" ? "…" : "اعتماد"}</button>}
-              {(detail.status === "DRAFT" || detail.status === "APPROVED") && <button className="btn border border-rose-200 text-rose-700" disabled={Boolean(busy)} onClick={() => changeStatus(detail.id, "CANCELLED")}>إلغاء</button>}
+              {(detail.status === "DRAFT" || detail.status === "APPROVED") && <button className="btn border border-danger-200 text-danger-700" disabled={Boolean(busy)} onClick={() => changeStatus(detail.id, "CANCELLED")}>إلغاء</button>}
               {(detail.status === "APPROVED" || detail.status === "PARTIALLY_RECEIVED") && <button className="btn-primary" disabled={Boolean(busy)} onClick={() => receive(detail.id)}>{busy === detail.id + "receive" ? "…" : "تسجيل الاستلام"}</button>}
             </div>
           </div>

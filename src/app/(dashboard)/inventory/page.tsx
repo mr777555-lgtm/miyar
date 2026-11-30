@@ -71,7 +71,7 @@ export default function InventoryPage() {
                 <tr key={s.id} className="border-b last:border-0">
                   <td className="p-2 font-medium">{s.product.nameAr ?? s.product.name}</td>
                   <td className="p-2">{s.branch.name}</td>
-                  <td className={`p-2 font-semibold ${qty <= min && min > 0 ? "text-red-600" : "text-brand-700"}`}>{qty}</td>
+                  <td className={`p-2 font-semibold ${qty <= min && min > 0 ? "text-red-600" : "text-link-700"}`}>{qty}</td>
                   <td className="p-2 text-slate-500">{min}</td>
                 </tr>
               );

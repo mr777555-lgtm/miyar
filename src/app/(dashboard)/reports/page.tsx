@@ -74,7 +74,7 @@ export default async function ReportsPage() {
               <tr key={line.productId ?? ""} className="border-b last:border-0">
                 <td className="p-2">{productNames.get(line.productId ?? "") ?? "—"}</td>
                 <td className="p-2">{Number(line._sum.quantity ?? 0)}</td>
-                <td className="p-2 text-brand-700">{formatCurrency(Number(line._sum.lineTotal ?? 0))}</td>
+                <td className="p-2 text-link-700">{formatCurrency(Number(line._sum.lineTotal ?? 0))}</td>
               </tr>
             ))}
           </tbody>

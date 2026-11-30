@@ -92,7 +92,7 @@ async function main() {
   assert.ok(runApproval.includes("approveRecurringRunTx(") && runApproval.includes('"recurringRun.approve"'));
   const api = await source("src/lib/api.ts");
   assert.ok(api.includes("RECURRING_SEPARATION_OF_DUTIES") && api.includes("RECURRING_NOT_DUE"));
-  const nav = await source("src/components/layout/SidebarNav.tsx");
+  const nav = await source("src/lib/navigation.ts");
   assert.ok(nav.includes('href: "/recurring-invoices"'));
   const page = await source("src/app/(dashboard)/recurring-invoices/page.tsx");
   assert.ok(page.includes("قالب معتمد مسبقاً") && page.includes("اعتماد وإصدار"));

@@ -332,7 +332,7 @@ export function DocumentForm({
                   </td>
                   <td className="p-2">
                     <input
-                      className={`input !px-1 text-center ${Number(line.quantity) > 0 ? "" : "!border-rose-400 !ring-2 !ring-rose-100"}`}
+                      className={`input !px-1 text-center ${Number(line.quantity) > 0 ? "" : "!border-danger-400 !ring-2 !ring-danger-100"}`}
                       type="number" min="0" step="0.01" inputMode="decimal" dir="ltr"
                       value={line.quantity}
                       onChange={(e) => updateLine(line.key, { quantity: e.target.value })}
@@ -349,7 +349,7 @@ export function DocumentForm({
                   </td>
                   <td className="p-2 text-left font-mono text-[11px] font-bold tabular-nums text-ink-900" dir="ltr">{formatCurrency(round2(net + tax))}</td>
                   <td className="p-2">
-                    <button type="button" className="border border-transparent p-1.5 text-ink-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600" onClick={() => setLines((p) => p.filter((x) => x.key !== line.key))} title="حذف السطر">✕</button>
+                    <button type="button" className="border border-transparent p-1.5 text-ink-400 hover:border-danger-200 hover:bg-danger-50 hover:text-danger-600" onClick={() => setLines((p) => p.filter((x) => x.key !== line.key))} title="حذف السطر">✕</button>
                   </td>
                 </tr>
               );
@@ -395,7 +395,7 @@ export function DocumentForm({
         </div>
       </div>
 
-      {error && <p className="border-r-2 border-rose-500 bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700">{error}</p>}
+      {error && <p className="border-r-2 border-danger-500 bg-danger-50 px-3 py-2 text-sm font-bold text-danger-700">{error}</p>}
       <div className="flex justify-end">
         <button className="btn-primary px-8" disabled={saving}>
           {saving ? "جارٍ الإنشاء…" : isQuote ? "إنشاء عرض السعر" : isPurchase ? "إنشاء أمر الشراء" : "إنشاء أمر البيع"}

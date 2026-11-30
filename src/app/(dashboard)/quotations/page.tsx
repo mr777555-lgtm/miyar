@@ -120,16 +120,16 @@ export default function QuotationsPage() {
       </div>
 
       {notice && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success-200 bg-success-50 px-4 py-3 text-sm text-success-800">
           <span className="font-bold">✅ {notice.text}</span>
           <div className="flex items-center gap-3">
             {notice.href && <Link className="font-bold underline" href={notice.href}>{notice.label}</Link>}
             <Link className="font-bold underline" href="/sales-orders">فتح أوامر البيع</Link>
-            <button onClick={() => setNotice(null)} className="text-emerald-600">✕</button>
+            <button onClick={() => setNotice(null)} className="text-success-600">✕</button>
           </div>
         </div>
       )}
-      {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700">{error}</p>}
+      {error && <p className="rounded-xl bg-danger-50 px-4 py-3 text-sm font-bold text-danger-700">{error}</p>}
 
       {showForm && (
         <section className="card !p-6">
@@ -165,16 +165,16 @@ export default function QuotationsPage() {
                 <td className="p-3 text-slate-500">{formatDateAr(q.validUntil)}</td>
                 <td className="p-3 text-center text-slate-500">{q._count.lines}</td>
                 <td className="p-3"><StatusPill label={quotationStatusLabel[q.status as keyof typeof quotationStatusLabel] ?? q.status} tone={statusToneOf(q.status)} /></td>
-                <td className="p-3 text-left font-bold text-brand-700" dir="ltr">{formatCurrency(Number(q.total))}</td>
+                <td className="p-3 text-left font-bold text-link-700" dir="ltr">{formatCurrency(Number(q.total))}</td>
                 <td className="p-3 text-left">
                   <div className="flex flex-wrap justify-end gap-2 text-[11px] font-bold">
-                    <button className="text-slate-600 hover:text-brand-700" onClick={() => openDetail(q.id)}>عرض</button>
-                    <Link className="text-slate-600 hover:text-brand-700" href={`/quotations/${q.id}/print`}>طباعة</Link>
+                    <button className="text-slate-600 hover:text-link-700" onClick={() => openDetail(q.id)}>عرض</button>
+                    <Link className="text-slate-600 hover:text-link-700" href={`/quotations/${q.id}/print`}>طباعة</Link>
                     {q.status === "DRAFT" && (
-                      <button disabled={busy === q.id + "SENT"} className="text-sky-700 hover:underline" onClick={() => changeStatus(q.id, "SENT")}>إرسال</button>
+                      <button disabled={busy === q.id + "SENT"} className="text-link-700 hover:underline" onClick={() => changeStatus(q.id, "SENT")}>إرسال</button>
                     )}
                     {q.status === "SENT" && (
-                      <button disabled={busy === q.id + "ACCEPTED"} className="text-emerald-700 hover:underline" onClick={() => changeStatus(q.id, "ACCEPTED")}>قبول</button>
+                      <button disabled={busy === q.id + "ACCEPTED"} className="text-success-700 hover:underline" onClick={() => changeStatus(q.id, "ACCEPTED")}>قبول</button>
                     )}
                     {!["CONVERTED", "CANCELLED", "REJECTED", "EXPIRED"].includes(q.status) && (
                       <button disabled={busy === q.id + "convert"} className="rounded-md bg-brand-600 px-2 py-1 text-white hover:bg-brand-700 disabled:opacity-50" onClick={() => convert(q.id)}>تحويل لأمر بيع</button>
@@ -193,7 +193,7 @@ export default function QuotationsPage() {
       {detail && (
         <section className="space-y-4">
           <div className="no-print flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-extrabold text-slate-800">معاينة عرض السعر · <span className="font-mono text-brand-700" dir="ltr">{detail.number}</span></h2>
+            <h2 className="text-lg font-extrabold text-slate-800">معاينة عرض السعر · <span className="font-mono text-link-700" dir="ltr">{detail.number}</span></h2>
             <div className="flex gap-2">
               <Link className="btn border border-slate-200 bg-white text-slate-600" href={`/quotations/${detail.id}/print`}>طباعة A4 / حراري</Link>
               <button className="btn border border-slate-200 bg-white text-slate-500" onClick={() => setDetail(null)}>إغلاق</button>

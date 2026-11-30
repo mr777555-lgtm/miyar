@@ -99,8 +99,8 @@ export default function SubscriptionPage() {
         </p>
       </div>
 
-      {message && <p className="rounded border border-brand-300 bg-brand-50 p-3 text-sm text-brand-800">{message}</p>}
-      {error && <p className="rounded border border-rose-300 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+      {message && <p className="rounded border border-link-300 bg-link-50 p-3 text-sm text-link-800">{message}</p>}
+      {error && <p className="rounded border border-danger-300 bg-danger-50 p-3 text-sm text-danger-700">{error}</p>}
 
       {data && (
         <>
@@ -152,7 +152,7 @@ export default function SubscriptionPage() {
           {data.credentials.length > 0 && (
             <section className="card space-y-3">
               <h2 className="font-semibold">حسابات الشركة</h2>
-              <p className="rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+              <p className="rounded border border-warning-300 bg-warning-50 p-3 text-xs text-warning-900">
                 احفظ هذه البيانات الآن في مكان آمن. من يملكها يستطيع الدخول بصلاحيات الدور الموضح،
                 ويمكنك تغييرها أو إيقافها من شاشة الصلاحيات.
               </p>
@@ -189,7 +189,7 @@ export default function SubscriptionPage() {
             ))}
           </section>
 
-          <ul className="list-inside list-disc space-y-1 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+          <ul className="list-inside list-disc space-y-1 rounded border border-warning-300 bg-warning-50 p-3 text-xs text-warning-900">
             {data.warnings.map((warning) => <li key={warning}>{warning}</li>)}
           </ul>
         </>

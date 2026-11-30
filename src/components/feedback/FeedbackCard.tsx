@@ -108,7 +108,7 @@ export function FeedbackCard() {
         سؤالان ونسبة التوصية؛ أهداف داخلية مستمدة من منهجية G2 وليست تقييماً خارجياً أو اعتماداً رسمياً.
       </p>
 
-      {error && <p className="mt-3 border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
+      {error && <p className="mt-3 border border-danger-300 bg-danger-50 px-3 py-2 text-xs text-danger-700">{error}</p>}
 
       {summary && (
         <div className="mt-4 grid gap-2 border-y border-ink-900/10 py-4 text-xs sm:grid-cols-4">
@@ -120,7 +120,7 @@ export function FeedbackCard() {
       )}
 
       {submitted ? (
-        <p className="mt-4 text-sm font-bold text-emerald-700">
+        <p className="mt-4 text-sm font-bold text-success-700">
           شكراً لك؛ سُجّل تقييمك لهذه الدورة. يمكنك التقييم مجدداً بعد 90 يوماً.
         </p>
       ) : (

@@ -221,7 +221,7 @@ export default function CashStatementPage() {
         </div>
       </div>
 
-      {error && <p className="text-sm font-bold text-rose-600">{error}</p>}
+      {error && <p className="text-sm font-bold text-danger-600">{error}</p>}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <StatTile label="الرصيد الافتتاحي" value={formatCurrency(statement?.opening ?? 0)} />

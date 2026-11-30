@@ -25,8 +25,8 @@ export function HrTabs() {
             className={cn(
               "border px-3 py-1.5 text-xs font-bold transition",
               active
-                ? "border-brand-700 bg-brand-50 text-brand-700"
-                : "border-ink-900/15 text-slate-600 hover:border-brand-500 hover:text-brand-700",
+                ? "border-brand-700 bg-link-50 text-link-700"
+                : "border-ink-900/15 text-slate-600 hover:border-link-500 hover:text-link-700",
             )}
           >
             {link.label}

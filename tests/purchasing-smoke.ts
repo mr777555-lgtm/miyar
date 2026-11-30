@@ -77,11 +77,12 @@ async function main() {
   assert.ok(core.indexOf("planReceipt(") < core.indexOf("stock.upsert"), "التخطيط قبل أي كتابة مخزون");
   assert.ok(!core.includes("prisma."), "النواة لا تكتب خارج المعاملة المُمرَّرة");
 
-  const nav = await source("src/components/layout/SidebarNav.tsx");
+  const nav = await source("src/lib/navigation.ts");
   assert.ok(nav.includes('label: "المشتريات"'));
   assert.ok(nav.includes('href: "/suppliers", label: "الموردون", icon:'));
   assert.ok(nav.includes('href: "/purchases/orders", label: "أوامر الشراء", icon:'));
-  assert.match(nav, /<nav className="[^"]*\boverflow-y-auto\b/, "لا كسر تمرير القائمة");
+  const sidebar = await source("src/components/layout/SidebarNav.tsx");
+  assert.match(sidebar, /<nav className="[^"]*\boverflow-y-auto\b/, "لا كسر تمرير القائمة");
 
   const form = await source("src/components/documents/DocumentForm.tsx");
   assert.ok(form.includes('kind: "quotation" | "sales-order" | "purchase-order"'));

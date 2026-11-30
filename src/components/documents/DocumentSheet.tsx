@@ -77,10 +77,10 @@ function money(value: number, currency = "SAR") {
 
 const stampTone: Record<StatusTone, string> = {
   neutral: "border-ink-400 text-ink-600",
-  info: "border-sky-600 text-sky-700",
-  success: "border-emerald-600 text-emerald-700",
+  info: "border-link-600 text-link-700",
+  success: "border-success-600 text-success-700",
   warning: "border-brass-500 text-brass-700",
-  danger: "border-rose-600 text-rose-700",
+  danger: "border-danger-600 text-danger-700",
 };
 
 function StatusStamp({ label, tone }: { label: string; tone: StatusTone }) {

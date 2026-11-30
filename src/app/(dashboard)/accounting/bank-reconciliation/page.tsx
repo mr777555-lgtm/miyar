@@ -234,7 +234,7 @@ export default function BankReconciliationPage() {
         </button>
       </header>
 
-      {error && <p className="text-sm font-bold text-rose-600">{error}</p>}
+      {error && <p className="text-sm font-bold text-danger-600">{error}</p>}
 
       {showImport && (
         <section className="card space-y-4">
@@ -293,11 +293,11 @@ export default function BankReconciliationPage() {
             <div className="sheet-frame bg-ink-50/60 p-3 text-xs">
               <p className="rule-label mb-2">نتيجة المعاينة</p>
               {parsed.errors.length > 0 && (
-                <ul className="mb-2 list-disc space-y-1 pe-5 text-rose-600">
+                <ul className="mb-2 list-disc space-y-1 pe-5 text-danger-600">
                   {parsed.errors.slice(0, 10).map((item) => <li key={item.line}>سطر {item.line}: {item.message}</li>)}
                 </ul>
               )}
-              {parsed.warnings.map((warning) => <p key={warning} className="text-amber-700">• {warning}</p>)}
+              {parsed.warnings.map((warning) => <p key={warning} className="text-warning-700">• {warning}</p>)}
               {parsed.rows.length > 0 && (
                 <div className="mt-2 max-h-56 overflow-auto">
                   <table className="w-full text-right">
@@ -372,7 +372,7 @@ export default function BankReconciliationPage() {
               <button type="button" className="btn-soft text-xs" disabled={!editable || busy} onClick={() => void finalize()}>
                 إقرار التسوية
               </button>
-              <button type="button" className="btn-soft text-xs text-rose-600" disabled={detail.status === "CANCELLED" || busy} onClick={() => void cancelStatement()}>
+              <button type="button" className="btn-soft text-xs text-danger-600" disabled={detail.status === "CANCELLED" || busy} onClick={() => void cancelStatement()}>
                 إلغاء الكشف
               </button>
             </div>

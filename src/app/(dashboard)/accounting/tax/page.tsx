@@ -52,7 +52,7 @@ export default function TaxPage() {
             <div className="rounded-xl bg-slate-50 p-4"><p className="text-sm text-slate-500">المشتريات</p><p className="text-xl font-bold">{formatCurrency(draft.totalPurchases)}</p></div>
             <div className="rounded-xl bg-slate-50 p-4"><p className="text-sm text-slate-500">ضريبة المدخلات</p><p className="text-xl font-bold">{formatCurrency(draft.totalPurchasesVat)}</p></div>
           </div>
-          <div className="rounded-xl bg-brand-50 p-4 text-lg font-bold text-brand-800">
+          <div className="rounded-xl bg-link-50 p-4 text-lg font-bold text-link-800">
             صافي الضريبة المستحقة: {formatCurrency(draft.netVatDue)}
           </div>
           <div className="flex gap-2">

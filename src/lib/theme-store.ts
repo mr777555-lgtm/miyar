@@ -11,9 +11,11 @@ export async function getUiTheme(tenantId: string | null | undefined): Promise<U
 }
 
 export async function saveUiTheme(tenantId: string, theme: UiTheme): Promise<void> {
+  // تنظيف أخير قبل الخزن حتى لو تجاوز أي مسار جديد التحقق الموجود في API.
+  const value = JSON.stringify(parseTheme(JSON.stringify(theme)));
   await prisma.setting.upsert({
     where: { tenantId_key: { tenantId, key: THEME_KEY } },
-    create: { tenantId, key: THEME_KEY, category: "general", value: JSON.stringify(theme) },
-    update: { value: JSON.stringify(theme) },
+    create: { tenantId, key: THEME_KEY, category: "general", value },
+    update: { value },
   });
 }

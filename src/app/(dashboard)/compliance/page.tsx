@@ -16,8 +16,8 @@ type Summary = {
 };
 
 const statusStyle: Record<CheckStatus, string> = {
-  pass: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  warn: "bg-amber-50 text-amber-700 border-amber-200",
+  pass: "bg-success-50 text-success-700 border-success-200",
+  warn: "bg-warning-50 text-warning-700 border-warning-200",
   fail: "bg-red-50 text-red-700 border-red-200",
 };
 
@@ -75,8 +75,8 @@ export default function CompliancePage() {
               <h2 className="font-semibold">نتيجة الفحص</h2>
               <div className="flex gap-2 text-xs">
                 {failed > 0 && <span className="rounded-full bg-red-50 px-2 py-1 text-red-700">{failed} مشكلة</span>}
-                {warned > 0 && <span className="rounded-full bg-amber-50 px-2 py-1 text-amber-700">{warned} تنبيه</span>}
-                {failed === 0 && warned === 0 && <span className="rounded-full bg-emerald-50 px-2 py-1 text-emerald-700">الاختبارات المحلية نجحت — جاهزية للاختبار فقط</span>}
+                {warned > 0 && <span className="rounded-full bg-warning-50 px-2 py-1 text-warning-700">{warned} تنبيه</span>}
+                {failed === 0 && warned === 0 && <span className="rounded-full bg-success-50 px-2 py-1 text-success-700">الاختبارات المحلية نجحت — جاهزية للاختبار فقط</span>}
               </div>
             </div>
             <div className="mt-4 grid gap-3 md:grid-cols-2">
@@ -106,7 +106,7 @@ export default function CompliancePage() {
         </>
       )}
 
-      <div className="rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800">
+      <div className="rounded-2xl border border-link-200 bg-link-50 p-4 text-sm text-link-800">
         <p className="font-semibold">وضع انقطاع الإنترنت</p>
         <p className="mt-1 text-xs leading-relaxed">
           تستطيع إصدار فواتير مبسطة (B2C) بدون اتصال؛ تُحفظ محليًا وتُرسل تلقائيًا خلال 24 ساعة من عودة الشبكة،
@@ -121,7 +121,7 @@ function Card({ label, value, tone }: { label: string; value: string; tone?: "go
   return (
     <div className="card">
       <p className="text-sm text-slate-500">{label}</p>
-      <p className={`mt-2 text-xl font-bold ${tone === "bad" ? "text-red-600" : tone === "good" ? "text-emerald-600" : "text-brand-700"}`}>
+      <p className={`mt-2 text-xl font-bold ${tone === "bad" ? "text-red-600" : tone === "good" ? "text-success-600" : "text-link-700"}`}>
         {value}
       </p>
     </div>

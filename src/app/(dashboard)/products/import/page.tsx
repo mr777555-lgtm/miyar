@@ -130,14 +130,14 @@ export default function ProductImportPage() {
         </div>
 
         {isPdf && (
-          <p className="border-r-4 border-amber-400 bg-amber-50 px-3 py-2 text-sm leading-relaxed text-amber-800">
+          <p className="border-r-4 border-warning-400 bg-warning-50 px-3 py-2 text-sm leading-relaxed text-warning-800">
             {PDF_IMPORT_APOLOGY}
           </p>
         )}
 
-        {error && <p className="border-r-4 border-rose-500 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+        {error && <p className="border-r-4 border-danger-500 bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>}
         {warnings.length > 0 && (
-          <ul className="space-y-1 text-xs text-amber-700">
+          <ul className="space-y-1 text-xs text-warning-700">
             {warnings.map((w, i) => <li key={i}>⚠ {w}</li>)}
           </ul>
         )}
@@ -146,12 +146,12 @@ export default function ProductImportPage() {
           <div className="border-t border-ink-900/10 pt-5">
             <div className="flex flex-wrap gap-3 text-sm font-bold">
               <span>الصفوف: {rows.length}</span>
-              <span className="text-emerald-700">صالحة: {valid.length}</span>
-              <span className="text-rose-700">متخطاة: {invalid.length}</span>
+              <span className="text-success-700">صالحة: {valid.length}</span>
+              <span className="text-danger-700">متخطاة: {invalid.length}</span>
               <span className="text-ink-500">المصدر: {source}</span>
             </div>
             {invalid.length > 0 && (
-              <p className="micro mt-2 text-rose-700">
+              <p className="micro mt-2 text-danger-700">
                 الصفوف الناقصة الاسم أو سعر البيع، أو ذات الكمية السالبة، لم تُحفظ. أصلحها في الملف وأعد استيرادها لاحقاً.
                 {" "}أرقامها: {invalid.slice(0, 8).map((r) => r.sourceRow).join("، ")}{invalid.length > 8 ? "…" : ""}
               </p>
@@ -188,7 +188,7 @@ export default function ProductImportPage() {
               {report.chunks !== undefined && <span>دفعات: {report.chunks}</span>}
             </div>
             {report.errors.length > 0 && (
-              <ul className="mt-2 text-xs text-rose-700">{report.errors.map((e, i) => <li key={i}>• {e}</li>)}</ul>
+              <ul className="mt-2 text-xs text-danger-700">{report.errors.map((e, i) => <li key={i}>• {e}</li>)}</ul>
             )}
             <Link href="/inventory" className="btn-soft mt-4 inline-block">عرض المخزون ←</Link>
           </div>

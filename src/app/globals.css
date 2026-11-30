@@ -14,11 +14,13 @@
 
 html {
   direction: rtl;
-  lang: ar;
+  /* حجم الخط العام قابل للضبط من محرر الهوية؛ بقية أحجام Tailwind rem تتبعه. */
+  font-size: var(--ui-font-size, 16px);
 }
 
 body {
   font-family: "IBM Plex Sans Arabic", Cairo, system-ui, sans-serif;
+  line-height: var(--ui-line-height, 1.5);
   @apply text-ink-900 antialiased;
   background-color: rgb(var(--c-paper-100, 248 244 234));
   background-image:
@@ -26,6 +28,11 @@ body {
     linear-gradient(to bottom, rgb(var(--c-ink-900, 15 27 38) / 0.035) 1px, transparent 1px),
     radial-gradient(ellipse at 85% -10%, rgb(var(--c-brass-400, 200 153 55) / 0.10), transparent 45%);
   background-size: 26px 26px, 26px 26px, 100% 100%;
+}
+
+/* لون الروابط الافتراضي قابل للضبط؛ الأصناف الصريحة في المكوّنات تتقدّم عليه. */
+a {
+  color: rgb(var(--c-link-700, 15 41 112));
 }
 
 ::selection {
@@ -37,7 +44,7 @@ body {
   height: 9px;
 }
 ::-webkit-scrollbar-track {
-  background: rgb(var(--c-paper-200, 241 233 215));
+  background: rgb(var(--c-surface-200, 254 253 251));
 }
 ::-webkit-scrollbar-thumb {
   @apply rounded-full bg-ink-300;
@@ -49,7 +56,7 @@ body {
 @layer components {
   /* بطاقة تشبه لوحة مواصفات: زوايا حادة، حد شعري، علامة نحاسية أعلى اليمين */
   .card {
-    @apply relative rounded-sm border border-ink-900/10 bg-paper-50 p-5 shadow-hairline;
+    @apply relative rounded-sm border border-line-200 bg-surface-50 p-5 shadow-hairline;
   }
   .card::before {
     content: "";
@@ -68,17 +75,17 @@ body {
     @apply btn border-b-2 border-b-brass-400 bg-ink-900 text-paper-50 hover:bg-ink-800;
   }
   .btn-soft {
-    @apply btn border-ink-200 bg-paper-50 text-ink-700 hover:border-brass-300 hover:text-brass-700;
+    @apply btn border-line-300 bg-surface-50 text-ink-700 hover:border-brass-300 hover:text-brass-700;
   }
   .input {
-    @apply w-full rounded-sm border border-ink-200 bg-paper-50 px-3 py-2.5 text-sm text-ink-900 outline-none transition placeholder:text-ink-300 focus:border-brass-400 focus:ring-2 focus:ring-brass-100;
+    @apply w-full rounded-sm border border-line-300 bg-surface-50 px-3 py-2.5 text-sm text-ink-900 outline-none transition placeholder:text-ink-300 focus:border-link-500 focus:ring-2 focus:ring-link-100;
   }
   .label {
     @apply mb-1.5 block text-[11px] font-bold tracking-wide text-ink-500;
   }
 
   .page-heading {
-    @apply relative border-b border-ink-900/10 pb-5;
+    @apply relative border-b border-line-200 pb-5;
   }
   .page-heading::after {
     content: "";
@@ -101,16 +108,39 @@ body {
     @apply inline-flex -rotate-2 items-center border-2 border-brass-400 px-2.5 py-1 text-[10px] font-extrabold tracking-wide text-brass-700;
   }
   .sheet-frame {
-    @apply border border-ink-900/15;
+    @apply border border-line-300;
   }
   .rule-label {
-    @apply mb-2 flex items-center gap-2 border-b border-ink-900/10 pb-1.5 text-[11px] font-bold text-ink-600;
+    @apply mb-2 flex items-center gap-2 border-b border-line-200 pb-1.5 text-[11px] font-bold text-ink-600;
   }
   .rule-label::before {
     content: "";
     @apply inline-block h-2 w-2 bg-brass-400;
   }
 }
+
+/* زوايا العناصر قابلة للضبط من محرر الهوية (من حادّة إلى مستديرة). */
+.card,
+.btn,
+.btn-primary,
+.btn-soft,
+.input,
+.stamp {
+  border-radius: var(--ui-radius, 2px);
+}
+
+/* كثافة الواجهة: تُطبَّق فوراً على كل الصفحات عبر data-density من ThemeProvider. */
+[data-density="compact"] .app-main { padding: 12px; }
+[data-density="compact"] .card { padding: 12px; }
+[data-density="compact"] .btn { padding: 6px 12px; }
+[data-density="compact"] .input { padding: 6px 10px; }
+[data-density="compact"] nav { row-gap: 4px; }
+
+[data-density="spacious"] .app-main { padding: 36px 40px; }
+[data-density="spacious"] .card { padding: 28px; }
+[data-density="spacious"] .btn { padding: 12px 20px; }
+[data-density="spacious"] .input { padding: 14px 16px; }
+[data-density="spacious"] nav { row-gap: 12px; }
 
 @media print {
   @page {
@@ -122,6 +152,10 @@ body {
     background: #fff !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+  /* الطباعة ليست ضمن إعادة التصميم: لا يغيّر حجم خط الواجهة مقاسات المستندات. */
+  html {
+    font-size: 16px !important;
   }
   .no-print {
     display: none !important;

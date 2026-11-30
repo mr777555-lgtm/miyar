@@ -23,7 +23,7 @@ export default function TrialBalancePage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">ميزان المراجعة</h1>
-        <span className={`rounded-full px-3 py-1 text-sm ${data.balanced ? "bg-brand-50 text-brand-700" : "bg-red-50 text-red-700"}`}>
+        <span className={`rounded-full px-3 py-1 text-sm ${data.balanced ? "bg-link-50 text-link-700" : "bg-red-50 text-red-700"}`}>
           {data.balanced ? "الميزان متوازن ✅" : "الميزان غير متوازن ⚠️"}
         </span>
       </div>

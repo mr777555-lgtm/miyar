@@ -99,8 +99,8 @@ export default function SuppliersPage() {
         <StatTile label="نشط" value={items.filter((s) => s.isActive).length} accent />
         <StatTile label="برقم ضريبي" value={items.filter((s) => Boolean(s.vatNumber)).length} />
       </div>
-      {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700">{error}</p>}
-      {notice && <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700">✅ {notice}</p>}
+      {error && <p className="rounded-xl bg-danger-50 px-4 py-3 text-sm font-bold text-danger-700">{error}</p>}
+      {notice && <p className="rounded-xl bg-success-50 px-4 py-3 text-sm font-bold text-success-700">✅ {notice}</p>}
 
       {showForm && (
         <section className="card !p-6">
@@ -140,7 +140,7 @@ export default function SuppliersPage() {
                     )}
                   </td>
                   <td className="p-3 text-center">
-                    <span className={s.isActive ? "text-emerald-700" : "text-rose-700"}>{s.isActive ? "نشط" : "موقوف"}</span>
+                    <span className={s.isActive ? "text-success-700" : "text-danger-700"}>{s.isActive ? "نشط" : "موقوف"}</span>
                     <button className="mr-2 font-bold text-brass-700 underline" onClick={() => toggleActive(s)}>
                       {s.isActive ? "إيقاف" : "تفعيل"}
                     </button>

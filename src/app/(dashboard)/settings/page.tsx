@@ -71,7 +71,7 @@ export default function SettingsPage() {
       <section className="card">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-semibold">بيانات الشركة النشطة</h2>
-          <Link href="/companies" className="text-xs font-bold text-brand-700 hover:underline">إدارة الشركات ←</Link>
+          <Link href="/companies" className="text-xs font-bold text-link-700 hover:underline">إدارة الشركات ←</Link>
         </div>
         {company ? (
           <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -104,7 +104,7 @@ export default function SettingsPage() {
           <input className="input" type="password" autoComplete="one-time-code" placeholder="OTP" value={form.otp} onChange={(e) => setForm({ ...form, otp: e.target.value })} required />
         </div>
         <button className="btn-primary">طلب الشهادة</button>
-        {message && <p className="text-sm text-brand-700">{message}</p>}
+        {message && <p className="text-sm text-link-700">{message}</p>}
         {error && <p className="text-sm text-red-600">{error}</p>}
       </form>
 

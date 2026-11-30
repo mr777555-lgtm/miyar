@@ -109,10 +109,10 @@ export default function UsersPage() {
         </a>
       </div>
 
-      {message && <p className="rounded border border-brand-300 bg-brand-50 p-3 text-sm text-brand-800">{message}</p>}
-      {error && <p className="rounded border border-rose-300 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+      {message && <p className="rounded border border-link-300 bg-link-50 p-3 text-sm text-link-800">{message}</p>}
+      {error && <p className="rounded border border-danger-300 bg-danger-50 p-3 text-sm text-danger-700">{error}</p>}
       {newPassword && (
-        <p className="rounded border border-amber-300 bg-amber-50 p-3 font-mono text-xs text-amber-900" dir="ltr">
+        <p className="rounded border border-warning-300 bg-warning-50 p-3 font-mono text-xs text-warning-900" dir="ltr">
           ONE-TIME PASSWORD: {newPassword}
         </p>
       )}
@@ -134,7 +134,7 @@ export default function UsersPage() {
                 <td className="p-2">{row.tenant.nameAr ?? row.tenant.name}</td>
                 <td className="p-2">
                   {row.isPlatformAdmin ? (
-                    <span className="font-bold text-brand-700">متحكم المنصة</span>
+                    <span className="font-bold text-link-700">متحكم المنصة</span>
                   ) : (
                     <select
                       className="input !py-1 !text-xs"
@@ -150,7 +150,7 @@ export default function UsersPage() {
                 </td>
                 <td className="p-2">
                   {row.isPlatformAdmin ? (
-                    <span className="text-brand-700">دائماً نشط</span>
+                    <span className="text-link-700">دائماً نشط</span>
                   ) : (
                     <button
                       type="button"

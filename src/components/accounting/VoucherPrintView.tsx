@@ -30,7 +30,7 @@ export function VoucherPrintView({
       <div className="no-print flex flex-wrap items-center justify-between gap-3 border border-ink-900/15 bg-paper-50 p-3 shadow-hairline">
         <p className="text-sm text-ink-600">
           معاينة السند <span className="font-mono font-bold" dir="ltr">{voucher.number}</span>
-          {voucher.status === "CANCELLED" && <span className="mr-2 font-bold text-rose-600">— ملغي بقيد عكسي</span>}
+          {voucher.status === "CANCELLED" && <span className="mr-2 font-bold text-danger-600">— ملغي بقيد عكسي</span>}
         </p>
         <button type="button" onClick={() => window.print()} className="btn-primary">
           طباعة السند
@@ -52,7 +52,7 @@ export function VoucherPrintView({
               </p>
             </div>
             <div className="text-left">
-              <span className={receipt ? "stamp !border-emerald-500 !text-emerald-700" : "stamp !border-rose-500 !text-rose-700"}>
+              <span className={receipt ? "stamp !border-success-500 !text-success-700" : "stamp !border-danger-500 !text-danger-700"}>
                 {title}
               </span>
               <p className="mt-3 text-xs text-ink-500">رقم السند</p>
@@ -125,7 +125,7 @@ export function VoucherPrintView({
             <div className="border border-ink-900/15 p-4">
               <p className="micro">القيد المحاسبي</p>
               <p className="mt-1 font-mono text-sm font-bold" dir="ltr">{voucher.journalEntry?.entryNumber ?? "—"}</p>
-              {voucher.cancelReason && <p className="mt-1 text-xs text-rose-600">سبب الإلغاء: {voucher.cancelReason}</p>}
+              {voucher.cancelReason && <p className="mt-1 text-xs text-danger-600">سبب الإلغاء: {voucher.cancelReason}</p>}
             </div>
           </section>
 

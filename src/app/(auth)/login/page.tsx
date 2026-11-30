@@ -53,7 +53,7 @@ export default function LoginPage() {
             <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </div>
 
-          {error && <p className="border-r-2 border-rose-500 bg-rose-50 p-3 text-sm font-bold text-rose-700">{error}</p>}
+          {error && <p className="border-r-2 border-danger-500 bg-danger-50 p-3 text-sm font-bold text-danger-700">{error}</p>}
 
           <button className="btn-primary w-full" disabled={loading}>
             {loading ? "جارٍ الدخول..." : "دخول"}

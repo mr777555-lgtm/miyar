@@ -184,8 +184,8 @@ export default function PermissionsPage() {
         )}
       </div>
 
-      {message && <p className="rounded border border-brand-300 bg-brand-50 p-3 text-sm text-brand-800">{message}</p>}
-      {error && <p className="rounded border border-rose-300 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+      {message && <p className="rounded border border-link-300 bg-link-50 p-3 text-sm text-link-800">{message}</p>}
+      {error && <p className="rounded border border-danger-300 bg-danger-50 p-3 text-sm text-danger-700">{error}</p>}
 
       {data && (
         <>
@@ -225,14 +225,14 @@ export default function PermissionsPage() {
 
             {groups.map((group) => (
               <div key={group}>
-                <h3 className="eyebrow mb-2 !text-brand-700">{group}</h3>
+                <h3 className="eyebrow mb-2 !text-link-700">{group}</h3>
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {data.definitions
                     .filter((item) => item.group === group)
                     .map((item) => (
                       <label
                         key={item.key}
-                        className="flex cursor-pointer items-center justify-between gap-3 border border-slate-200 p-3 text-xs hover:border-brand-300"
+                        className="flex cursor-pointer items-center justify-between gap-3 border border-slate-200 p-3 text-xs hover:border-link-300"
                       >
                         <span className="font-bold">{item.label}</span>
                         <input
@@ -252,7 +252,7 @@ export default function PermissionsPage() {
             ))}
           </section>
 
-          <p className="rounded border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+          <p className="rounded border border-warning-300 bg-warning-50 p-3 text-xs leading-relaxed text-warning-900">
             {data.note} صلاحية «مكتب التصميم» تتحكم في ظهور الرابط فقط؛ أداة الضخ تعمل في تطبيق منفصل،
             لذا لا تُعدّ رقابة مالية.
           </p>

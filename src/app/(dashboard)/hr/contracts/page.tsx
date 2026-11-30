@@ -84,7 +84,7 @@ export default function ContractsPage() {
         <input className="input" type="date" dir="ltr" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
         <button className="btn-primary" disabled={busy}>{busy ? "جارٍ الحفظ..." : "إضافة عقد"}</button>
         {error && <p className="text-sm text-red-600 sm:col-span-4">{error}</p>}
-        {message && <p className="text-sm text-brand-700 sm:col-span-4">{message}</p>}
+        {message && <p className="text-sm text-link-700 sm:col-span-4">{message}</p>}
       </form>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">

@@ -16,6 +16,8 @@
 لا يضمّن Node.js ولا PostgreSQL؛ يجب أن تكون الحزم و`runtime\pg` جاهزة أولاً. إعادة البناء:
 `npm run icons:generate` ثم `npm run build:launcher` (يستخدم `csc.exe` من .NET Framework 4.x ويضمّن `public/icons/favicon.ico` المولَّد محلياً من `scripts/generate-icons.mjs`). تغيير الأيقونة يستوجب إبطال ذاكرة العامل الخدمي؛ تم ذلك برفع `miyar-shell-v3`.
 
+المشغّل مُجمَّع كتطبيق GUI (`/target:winexe`) ولا يفتح وحدة تحكم عند النقر مرتين. تظهر نافذة مِعْيار صغيرة فور التشغيل («جارٍ تجهيز التطبيق وفتح المتصفح...»)، والعمليات الابنة مخفية، والمتصفح يُفتح بعد اكتشاف جاهزية المنفذ 3000 بدل انتظار ثابت، ثم تُغلق النافذة. أي رسالة خطأ تظهر في نافذة تنبيه وتُسجَّل في `runtime\launcher.log`؛ بقية السجلات في `runtime\startup.log` و`runtime\app.log` و`runtime\pump.log`.
+
 ## المتغيرات المطلوبة قبل التشغيل
 
 انسخ `.env.example` إلى `.env`، ثم اضبط على الأقل:

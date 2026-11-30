@@ -65,10 +65,10 @@ export default async function InvoicesPage() {
                   <StatusPill label={invoiceStatusLabel[inv.status as keyof typeof invoiceStatusLabel] ?? inv.status} tone={statusToneOf(inv.status)} />
                 </td>
                 <td className="p-3 text-left text-slate-600" dir="ltr">{formatCurrency(Number(inv.vatAmount))}</td>
-                <td className="p-3 text-left font-extrabold text-brand-700" dir="ltr">{formatCurrency(Number(inv.totalIncludingVat))}</td>
+                <td className="p-3 text-left font-extrabold text-link-700" dir="ltr">{formatCurrency(Number(inv.totalIncludingVat))}</td>
                 <td className="p-3 text-left">
                   <div className="flex flex-wrap justify-end gap-2 text-[11px] font-bold">
-                    <Link className="rounded-md bg-brand-50 px-2 py-1 text-brand-700 hover:bg-brand-100" href={`/invoices/${inv.id}/print`}>طباعة</Link>
+                    <Link className="rounded-md bg-link-50 px-2 py-1 text-link-700 hover:bg-link-100" href={`/invoices/${inv.id}/print`}>طباعة</Link>
                     <a className="rounded-md bg-slate-100 px-2 py-1 text-slate-600 hover:bg-slate-200" href={`/api/invoices/${inv.id}/xml`}>XML</a>
                   </div>
                 </td>

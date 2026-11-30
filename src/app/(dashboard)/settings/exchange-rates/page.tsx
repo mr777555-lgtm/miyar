@@ -125,7 +125,7 @@ export default function ExchangeRatesPage() {
         </div>
       </form>
 
-      {error && <p className="border-r-2 border-rose-500 bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700">{error}</p>}
+      {error && <p className="border-r-2 border-danger-500 bg-danger-50 px-3 py-2 text-sm font-bold text-danger-700">{error}</p>}
 
       {rates.length === 0 ? (
         <EmptyState title="لا توجد أسعار مُثبَّتة" hint="أضف سعراً صريحاً قبل استخدام أي عملة غير الريال." />
@@ -152,7 +152,7 @@ export default function ExchangeRatesPage() {
                   <td className="p-2">{row.isActive ? "ساري" : "موقوف"}</td>
                   <td className="p-2 text-center">
                     {row.isActive && (
-                      <button type="button" className="text-xs text-rose-700 underline" onClick={() => void deactivate(row.id)}>
+                      <button type="button" className="text-xs text-danger-700 underline" onClick={() => void deactivate(row.id)}>
                         إيقاف
                       </button>
                     )}

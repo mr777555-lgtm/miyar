@@ -389,7 +389,7 @@ export default function VouchersPage() {
           )}
         </div>
 
-        {error && <p className="text-sm font-bold text-rose-600">{error}</p>}
+        {error && <p className="text-sm font-bold text-danger-600">{error}</p>}
         <button className="btn-primary" disabled={busy || !preview}>
           {busy ? "جارٍ الحفظ..." : `حفظ ${typeLabel[type]}`}
         </button>

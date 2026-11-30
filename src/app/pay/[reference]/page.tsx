@@ -61,12 +61,12 @@ export default function MockCheckoutPage() {
           <h1 className="mt-2 font-display text-2xl font-extrabold">تفعيل اشتراك الشركة</h1>
         </div>
 
-        <div className="rounded border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+        <div className="rounded border border-warning-300 bg-warning-50 p-3 text-xs leading-relaxed text-warning-900">
           هذه صفحة محاكاة محلية: لا تُحوَّل أي أموال، ولا يُتصل بأي بوابة أو جهة خارجية.
           التأكيد هنا ينشئ حسابات الشركة ويفعّلها داخل قاعدة البيانات المحلية فقط.
         </div>
 
-        {error && <p className="rounded border border-rose-300 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+        {error && <p className="rounded border border-danger-300 bg-danger-50 p-3 text-sm text-danger-700">{error}</p>}
 
         {order && (
           <>
@@ -93,7 +93,7 @@ export default function MockCheckoutPage() {
                 {busy ? "جارٍ التفعيل…" : "تأكيد الدفع التجريبي وتفعيل الشركة"}
               </button>
             ) : (
-              <p className="rounded border border-brand-300 bg-brand-50 p-3 text-sm text-brand-800">
+              <p className="rounded border border-link-300 bg-link-50 p-3 text-sm text-link-800">
                 تم تفعيل الشركة ✅
               </p>
             )}

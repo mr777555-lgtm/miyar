@@ -169,15 +169,15 @@ export default function SalesOrdersPage() {
       </div>
 
       {notice && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success-200 bg-success-50 px-4 py-3 text-sm text-success-800">
           <span className="font-bold">✅ {notice.text}</span>
           <div className="flex items-center gap-3">
             {notice.href && <Link className="font-bold underline" href={notice.href}>{notice.label}</Link>}
-            <button onClick={() => setNotice(null)} className="text-emerald-600">✕</button>
+            <button onClick={() => setNotice(null)} className="text-success-600">✕</button>
           </div>
         </div>
       )}
-      {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700">{error}</p>}
+      {error && <p className="rounded-xl bg-danger-50 px-4 py-3 text-sm font-bold text-danger-700">{error}</p>}
 
       {showForm && (
         <section className="card !p-6">
@@ -213,11 +213,11 @@ export default function SalesOrdersPage() {
                 <td className="p-3 font-mono text-[11px] text-slate-500" dir="ltr">{o.quotation?.number ?? "—"}</td>
                 <td className="p-3 text-center text-slate-500">{o._count.invoices}</td>
                 <td className="p-3"><StatusPill label={salesOrderStatusLabel[o.status as keyof typeof salesOrderStatusLabel] ?? o.status} tone={statusToneOf(o.status)} /></td>
-                <td className="p-3 text-left font-bold text-brand-700" dir="ltr">{formatCurrency(Number(o.total))}</td>
+                <td className="p-3 text-left font-bold text-link-700" dir="ltr">{formatCurrency(Number(o.total))}</td>
                 <td className="p-3 text-left">
                   <div className="flex flex-wrap justify-end gap-2 text-[11px] font-bold">
-                    <button className="text-slate-600 hover:text-brand-700" onClick={() => openDetail(o.id)}>عرض</button>
-                    <Link className="text-slate-600 hover:text-brand-700" href={`/sales-orders/${o.id}/print`}>طباعة</Link>
+                    <button className="text-slate-600 hover:text-link-700" onClick={() => openDetail(o.id)}>عرض</button>
+                    <Link className="text-slate-600 hover:text-link-700" href={`/sales-orders/${o.id}/print`}>طباعة</Link>
                     {o.status === "DRAFT" && (
                       <button disabled={busy === o.id + "CONFIRMED"} className="rounded-md bg-brand-600 px-2 py-1 text-white hover:bg-brand-700 disabled:opacity-50" onClick={() => changeStatus(o.id, "CONFIRMED")}>
                         تأكيد وحجز المخزون
@@ -229,10 +229,10 @@ export default function SalesOrdersPage() {
                       </button>
                     )}
                     {o.status === "INVOICED" && (
-                      <button disabled={busy === o.id + "DELIVERED"} className="text-emerald-700 hover:underline" onClick={() => changeStatus(o.id, "DELIVERED")}>تسليم</button>
+                      <button disabled={busy === o.id + "DELIVERED"} className="text-success-700 hover:underline" onClick={() => changeStatus(o.id, "DELIVERED")}>تسليم</button>
                     )}
                     {["DRAFT", "CONFIRMED"].includes(o.status) && (
-                      <button disabled={busy === o.id + "CANCELLED"} className="text-rose-600 hover:underline" onClick={() => changeStatus(o.id, "CANCELLED")}>إلغاء</button>
+                      <button disabled={busy === o.id + "CANCELLED"} className="text-danger-600 hover:underline" onClick={() => changeStatus(o.id, "CANCELLED")}>إلغاء</button>
                     )}
                   </div>
                 </td>
@@ -248,7 +248,7 @@ export default function SalesOrdersPage() {
       {detail && (
         <section className="space-y-4">
           <div className="no-print flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-extrabold text-slate-800">معاينة أمر البيع · <span className="font-mono text-brand-700" dir="ltr">{detail.number}</span></h2>
+            <h2 className="text-lg font-extrabold text-slate-800">معاينة أمر البيع · <span className="font-mono text-link-700" dir="ltr">{detail.number}</span></h2>
             <div className="flex flex-wrap items-center gap-2">
               <select className="input !w-auto !py-2 text-xs" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} title="طريقة الدفع عند الفوترة">
                 {Object.entries(paymentLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -256,7 +256,7 @@ export default function SalesOrdersPage() {
               <Link className="btn border border-slate-200 bg-white text-slate-600" href={`/sales-orders/${detail.id}/print`}>طباعة A4 / حراري</Link>
               {["CONFIRMED", "PARTIALLY_INVOICED"].includes(detail.status) && (
                 <button
-                  className="btn border border-brand-200 bg-white text-brand-700 hover:bg-brand-50"
+                  className="btn border border-link-200 bg-white text-link-700 hover:bg-link-50"
                   disabled={busy === detail.id + "invoice"}
                   onClick={() => invoice(detail.id)}
                 >
@@ -267,10 +267,10 @@ export default function SalesOrdersPage() {
             </div>
           </div>
           {detail.invoices.length > 0 && (
-            <div className="no-print flex flex-wrap items-center gap-3 rounded-xl border border-brand-100 bg-brand-50/50 px-4 py-3 text-xs">
-              <span className="font-bold text-brand-800">الفواتير المرتبطة:</span>
+            <div className="no-print flex flex-wrap items-center gap-3 rounded-xl border border-brand-100 bg-link-50/50 px-4 py-3 text-xs">
+              <span className="font-bold text-link-800">الفواتير المرتبطة:</span>
               {detail.invoices.map((inv) => (
-                <Link key={inv.id} href={`/invoices/${inv.id}/print`} className="font-mono font-bold text-brand-700 underline" dir="ltr">
+                <Link key={inv.id} href={`/invoices/${inv.id}/print`} className="font-mono font-bold text-link-700 underline" dir="ltr">
                   {inv.invoiceNumber} ({formatCurrency(Number(inv.totalIncludingVat))})
                 </Link>
               ))}
@@ -283,7 +283,7 @@ export default function SalesOrdersPage() {
                   <div>
                     <h3 className="text-sm font-extrabold text-slate-800">فوترة جزئية</h3>
                     <p className="text-[11px] text-slate-500">حدّد الكمية المراد فوترتها من كل صنف — الباقي يظل مفتوحًا في أمر البيع.</p>
-                    <p className="mt-1 text-[11px] font-bold text-brand-700">
+                    <p className="mt-1 text-[11px] font-bold text-link-700">
                       إجمالي الفاتورة المُوقَّعة: {formatCurrency(selectionTotal(detail))}
                       <span className="ms-2 font-normal text-slate-400">({Object.keys(selectedQuantities(detail)).length} أصناف)</span>
                     </p>
@@ -335,10 +335,10 @@ export default function SalesOrdersPage() {
                             <td className="p-2 font-semibold">{l.itemName}</td>
                             <td className="p-2 text-center" dir="ltr">{Number(l.quantity).toLocaleString("en-US")}</td>
                             <td className="p-2 text-center text-slate-500" dir="ltr">{Number(l.invoicedQuantity).toLocaleString("en-US")}</td>
-                            <td className="p-2 text-center font-bold text-brand-700" dir="ltr">{remaining.toLocaleString("en-US")}</td>
+                            <td className="p-2 text-center font-bold text-link-700" dir="ltr">{remaining.toLocaleString("en-US")}</td>
                             <td className="p-2">
                               <input
-                                className={`input !py-1.5 text-center ${Number(invoiceQty[l.id]) > remaining + 0.0001 ? "!border-rose-400 !ring-2 !ring-rose-100" : ""}`}
+                                className={`input !py-1.5 text-center ${Number(invoiceQty[l.id]) > remaining + 0.0001 ? "!border-danger-400 !ring-2 !ring-danger-100" : ""}`}
                                 type="number" min="0" max={remaining} step="0.01" inputMode="decimal" dir="ltr"
                                 value={invoiceQty[l.id] ?? ""}
                                 onChange={(e) => setInvoiceQty((p) => ({ ...p, [l.id]: e.target.value }))}

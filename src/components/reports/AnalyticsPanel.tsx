@@ -76,7 +76,7 @@ export function AnalyticsPanel() {
         </form>
       </div>
 
-      {error && <p className="border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+      {error && <p className="border border-danger-300 bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>}
 
       {data && (
         <>

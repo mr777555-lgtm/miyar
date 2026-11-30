@@ -232,8 +232,8 @@ export default function CompaniesPage() {
         </p>
       </div>
 
-      {message && <p className="rounded border border-brand-300 bg-brand-50 p-3 text-sm text-brand-800">{message}</p>}
-      {error && <p className="rounded border border-rose-300 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+      {message && <p className="rounded border border-link-300 bg-link-50 p-3 text-sm text-link-800">{message}</p>}
+      {error && <p className="rounded border border-danger-300 bg-danger-50 p-3 text-sm text-danger-700">{error}</p>}
 
       <section className="card">
         <div className="flex items-center justify-between gap-3">
@@ -246,14 +246,14 @@ export default function CompaniesPage() {
             return (
               <article
                 key={tenant.id}
-                className={`border p-4 ${isActive ? "border-brand-500 bg-brand-50/60" : "border-slate-200 bg-white"}`}
+                className={`border p-4 ${isActive ? "border-link-500 bg-link-50/60" : "border-slate-200 bg-white"}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <h3 className="font-display text-lg font-extrabold">{tenant.nameAr ?? tenant.name}</h3>
                     <p className="text-xs text-slate-500" dir="ltr">{tenant.name}</p>
                   </div>
-                  {isActive && <span className="shrink-0 border border-brand-500 px-2 py-0.5 text-[10px] font-bold text-brand-700">النشطة</span>}
+                  {isActive && <span className="shrink-0 border border-link-500 px-2 py-0.5 text-[10px] font-bold text-link-700">النشطة</span>}
                 </div>
                 <dl className="mt-3 space-y-1 font-mono text-[11px] text-slate-600">
                   <div className="flex justify-between gap-2"><dt>VAT</dt><dd dir="ltr">{tenant.vatNumber}</dd></div>
@@ -262,11 +262,11 @@ export default function CompaniesPage() {
                 </dl>
                 <p className="mt-2 text-xs leading-relaxed text-slate-500">{tenant.address}</p>
                 <div className="mt-2 flex items-center gap-2 text-[11px]">
-                  <span className={isSubscriptionUsable(tenant) ? "font-bold text-emerald-700" : "font-bold text-rose-700"}>
+                  <span className={isSubscriptionUsable(tenant) ? "font-bold text-success-700" : "font-bold text-danger-700"}>
                     الاشتراك: {isSubscriptionUsable(tenant) ? "مفعّل" : tenant.subscription?.status ?? "غير مسجّل"}
                   </span>
                   {!isSubscriptionUsable(tenant) && isAdmin && (
-                    <a className="font-bold text-brand-700 underline" href={`/subscription?tenantId=${encodeURIComponent(tenant.id)}`}>
+                    <a className="font-bold text-link-700 underline" href={`/subscription?tenantId=${encodeURIComponent(tenant.id)}`}>
                       تفعيل
                     </a>
                   )}
@@ -426,13 +426,13 @@ export default function CompaniesPage() {
                     <button type="button" className="btn-soft !py-1 !text-[11px]" onClick={() => download("company.pub", csr.publicKeyPem)}>تنزيل</button>
                   </div>
                   <textarea className="input h-40 font-mono text-[10px]" dir="ltr" readOnly value={csr.publicKeyPem} />
-                  <p className="rounded border border-emerald-300 bg-emerald-50 p-2 text-[11px] leading-relaxed text-emerald-900">
+                  <p className="rounded border border-success-300 bg-success-50 p-2 text-[11px] leading-relaxed text-success-900">
                     المفتاح الخاص لا يظهر هنا ولا يُرسل إلى المتصفح: خزّنه الخادم مشفّراً (AES-256-GCM)،
                     ويربطه بالفرع تلقائياً عند إكمال الـ onboarding، ثم يحذف النسخة المعلّقة.
                   </p>
                 </div>
               </div>
-              <ul className="list-inside list-disc space-y-1 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+              <ul className="list-inside list-disc space-y-1 rounded border border-warning-300 bg-warning-50 p-3 text-xs text-warning-900">
                 {csr.warnings.map((warning) => <li key={warning}>{warning}</li>)}
               </ul>
             </div>

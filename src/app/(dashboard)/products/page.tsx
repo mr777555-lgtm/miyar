@@ -73,7 +73,7 @@ export default function ProductsPage() {
                 <td className="p-2 font-medium">{p.nameAr ?? p.name}</td>
                 <td className="p-2 text-slate-500">{p.sku ?? "—"}</td>
                 <td className="p-2 text-slate-500" dir="ltr">{p.barcode ?? "—"}</td>
-                <td className="p-2 text-brand-700">{formatCurrency(Number(p.salePrice))}</td>
+                <td className="p-2 text-link-700">{formatCurrency(Number(p.salePrice))}</td>
               </tr>
             ))}
           </tbody>

@@ -111,7 +111,7 @@ function main() {
   const access = source("src/lib/accounting/bank-access.ts");
   assert.match(access, /accounting\.reconcile/);
   assert.match(access, /BANK_STATEMENT_BRANCH_REQUIRED/);
-  const nav = source("src/components/layout/SidebarNav.tsx");
+  const nav = source("src/lib/navigation.ts");
   assert.match(nav, /\/accounting\/bank-reconciliation/);
   assert.match(nav, /capability: "accounting\.reconcile"/);
 

@@ -18,12 +18,44 @@ function main() {
   assert.match(build, /\/win32icon:/);
   assert.match(build, /\/out:"%ROOT%\\miyar\.exe"/);
 
+  // الإقلاع بدون نافذة سيرفر: المشغّل GUI، والعمليات الابنة مخفية،
+  // والمتصفح لا يُفتح إلا بعد أن يصبح التطبيق جاهزاً فعلاً.
+  assert.match(build, /\/target:winexe/);
+  assert.match(build, /System\.Windows\.Forms\.dll/);
+  assert.match(build, /System\.Drawing\.dll/);
+  assert.match(source, /CreateNoWindow = true/);
+  // نافذة التطبيق تظهر فوراً بدل نافذة السيرفر، وتُغلق بعد جاهزية المتصفح.
+  assert.match(source, /\[STAThread\]/);
+  assert.match(source, /FormStartPosition\.CenterScreen/);
+  assert.match(source, /ProgressBarStyle\.Marquee/);
+  assert.match(source, /جارٍ تجهيز التطبيق وفتح المتصفح/);
+  assert.match(source, /splash\.Shown/);
+  assert.match(source, /splash\.BeginInvoke/);
+  assert.match(source, /ProcessWindowStyle\.Hidden/);
+  assert.match(source, /launcher\.log/);
+  assert.match(source, /MessageBox\.Show/);
+  const start = read("scripts/start-miyaar.cmd");
+  assert.match(start, /-WindowStyle Hidden/);
+  assert.match(start, /startup\.log/);
+  assert.match(start, /AddSeconds\(45\)/);
+  assert.match(start, /Invoke-WebRequest/);
+  assert.match(start, /Start-Process '%APP_URL%'/);
+  // ')': داخل كتلة cmd يغلق الكتلة مبكراً ويجعل بقية السطر أمراً غير صالح.
+  assert.doesNotMatch(start, /echo[^\r\n]*\([^\r\n]*\)/, "لا أقواس في نصوص echo داخل كتلة الإقلاع");
+  assert.match(read("scripts/run-app.cmd"), /app\.log/);
+  assert.match(read("scripts/run-pump.cmd"), /pump\.log/);
+  const stop = read("scripts/stop-miyaar.cmd");
+  assert.match(stop, /shutdown\.log/);
+  assert.doesNotMatch(stop, /^\s*pause\s*$/m, "لا انتظار إدخال في مشغّل مخفي — وإلا تعلّق --stop");
+
   const exe = resolve(root, "miyar.exe");
   assert.ok(existsSync(exe), "MIYAR_EXE_MISSING");
   const bytes = readFileSync(exe);
   assert.equal(bytes.toString("ascii", 0, 2), "MZ", "NOT_PE_EXECUTABLE");
   const pe = bytes.readUInt32LE(0x3c);
   assert.equal(bytes.toString("ascii", pe, pe + 4), "PE\0\0", "BAD_PE_HEADER");
+  assert.equal(bytes.readUInt16LE(pe + 24), 0x10b, "NOT_PE32");
+  assert.equal(bytes.readUInt16LE(pe + 24 + 68), 2, "NOT_GUI_SUBSYSTEM");
   assert.ok(bytes.length > 16000, "EXE_TOO_SMALL");
 
   if (process.platform === "win32") {

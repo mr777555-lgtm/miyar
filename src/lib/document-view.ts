@@ -5,10 +5,10 @@ export type StatusTone = "neutral" | "info" | "success" | "warning" | "danger";
 
 export const toneClass: Record<StatusTone, string> = {
   neutral: "bg-ink-100 text-ink-600 ring-ink-200",
-  info: "bg-sky-50 text-sky-800 ring-sky-200",
-  success: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+  info: "bg-link-50 text-link-800 ring-link-200",
+  success: "bg-success-50 text-success-800 ring-success-200",
   warning: "bg-brass-50 text-brass-800 ring-brass-200",
-  danger: "bg-rose-50 text-rose-800 ring-rose-200",
+  danger: "bg-danger-50 text-danger-800 ring-danger-200",
 };
 
 export const quotationStatusLabel: Record<QuotationStatus, string> = {

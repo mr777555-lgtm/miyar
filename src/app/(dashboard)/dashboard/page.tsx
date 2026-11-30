@@ -88,7 +88,7 @@ export default async function DashboardPage() {
         <section className="card">
           <p className="rule-label">حالة النظام / SYSTEM STATUS</p>
           <div className="flex items-start gap-3">
-            <span className="mt-1.5 h-2 w-2 shrink-0 bg-emerald-500 shadow-[0_0_8px_#10b981]" />
+            <span className="mt-1.5 h-2 w-2 shrink-0 bg-success-500 shadow-[0_0_8px_#10b981]" />
             <p className="text-sm leading-relaxed text-ink-600">
               النظام يعمل محلياً. {reported} فاتورة أُبلغ عنها أو خُلّصت من أصل {invoices}.
               الأرقام محسوبة على الشركة النشطة فقط.
@@ -107,7 +107,7 @@ export default async function DashboardPage() {
           <section className="card">
             <p className="rule-label">مكتب التصميم / ENGINEERING DESK</p>
             <div className="flex items-center gap-2">
-              <span className={`h-2 w-2 shrink-0 ${pumpReady ? "bg-emerald-500" : "bg-rose-500"}`} />
+              <span className={`h-2 w-2 shrink-0 ${pumpReady ? "bg-success-500" : "bg-danger-500"}`} />
               <p className="text-sm font-bold text-ink-800">
                 {pumpReady ? "خدمة التصميم متاحة داخل مِعْيار" : "خدمة التصميم متوقفة — شغّل scripts\\start-miyaar.cmd"}
               </p>

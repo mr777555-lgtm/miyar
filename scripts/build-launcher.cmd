@@ -15,7 +15,7 @@ if not exist "%ICON%" (
   exit /b 1
 )
 
-"%CSC%" /nologo /target:exe /platform:anycpu /optimize+ /warn:4 /win32icon:"%ICON%" /out:"%ROOT%\miyar.exe" "%ROOT%\scripts\miyar-launcher.cs"
+"%CSC%" /nologo /target:winexe /platform:anycpu /optimize+ /warn:4 /r:System.Windows.Forms.dll /r:System.Drawing.dll /win32icon:"%ICON%" /out:"%ROOT%\miyar.exe" "%ROOT%\scripts\miyar-launcher.cs"
 if errorlevel 1 (
   echo ERROR: Launcher build failed.
   exit /b 1

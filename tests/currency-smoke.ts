@@ -140,7 +140,7 @@ function main() {
   assert.match(docSheet, /currencyNote/);
   assert.match(docSheet, /fxRateToSar/);
 
-  const nav = source("src/components/layout/SidebarNav.tsx");
+  const nav = source("src/lib/navigation.ts");
   assert.match(nav, /\/settings\/exchange-rates/);
   assert.match(nav, /capability: "settings\.manage"/);
 

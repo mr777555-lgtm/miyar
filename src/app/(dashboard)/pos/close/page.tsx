@@ -136,7 +136,7 @@ export default function ClosePosSessionPage() {
         <Link className="btn-soft" href="/pos">العودة لنقاط البيع</Link>
       </div>
 
-      {error && <p className="rounded border border-rose-300 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+      {error && <p className="rounded border border-danger-300 bg-danger-50 p-3 text-sm text-danger-700">{error}</p>}
 
       {!result && data && !data.session && (
         <section className="card space-y-3">
@@ -161,7 +161,7 @@ export default function ClosePosSessionPage() {
           </div>
 
           <div>
-            <h2 className="eyebrow mb-2 !text-brand-700">كشف الصندوق المحسوب</h2>
+            <h2 className="eyebrow mb-2 !text-link-700">كشف الصندوق المحسوب</h2>
             <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 ["الرصيد الافتتاحي", statement.opening],
@@ -232,7 +232,7 @@ export default function ClosePosSessionPage() {
               <p className="eyebrow">إقرار ختام جلسة كاشير</p>
               <h2 className="mt-1 font-mono text-xl font-bold" dir="ltr">{result.session.number}</h2>
             </div>
-            <span className="rounded border border-emerald-600 px-2 py-1 text-xs font-bold text-emerald-700">مُختَمة</span>
+            <span className="rounded border border-success-600 px-2 py-1 text-xs font-bold text-success-700">مُختَمة</span>
           </div>
           <dl className="grid gap-2 sm:grid-cols-2">
             <div><dt className="text-[11px] text-slate-500">يوم العمل</dt><dd className="font-mono" dir="ltr">{result.session.businessDate}</dd></div>
@@ -243,7 +243,7 @@ export default function ClosePosSessionPage() {
             <div><dt className="text-[11px] text-slate-500">حركات الكشف</dt><dd>{result.statement.totalCount}</dd></div>
           </dl>
           {result.session.differenceReason && (
-            <p className="rounded bg-amber-50 p-2 text-xs text-amber-900">سبب الفرق: {result.session.differenceReason}</p>
+            <p className="rounded bg-warning-50 p-2 text-xs text-warning-900">سبب الفرق: {result.session.differenceReason}</p>
           )}
           <div className="border-t border-slate-200 pt-3">
             <p className="eyebrow">بصمة HMAC-SHA256</p>

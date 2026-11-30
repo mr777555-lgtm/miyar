@@ -89,7 +89,7 @@ export default function JournalPage() {
         <div className="flex items-center gap-4 text-sm">
           <span>المدين: <b>{debit.toFixed(2)}</b></span>
           <span>الدائن: <b>{credit.toFixed(2)}</b></span>
-          <span className={Math.abs(debit - credit) < 0.01 ? "text-brand-700" : "text-red-600"}>
+          <span className={Math.abs(debit - credit) < 0.01 ? "text-link-700" : "text-red-600"}>
             {Math.abs(debit - credit) < 0.01 ? "✔ متوازن" : "✖ غير متوازن"}
           </span>
         </div>
