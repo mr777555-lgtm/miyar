@@ -58,7 +58,11 @@ internal static class MiyaarLauncher
     /** كل العمليات مخفية: لا تظهر وحدة تحكم للسيرفر قبل المتصفح. */
     private static void RunScript(string scriptPath, string mode)
     {
+        // يمنع start-miyaar.cmd من إعادة تشغيل المشغّل عندما يُستدعى من هنا،
+        // ويسمح له في المقابل بتحويل أي تشغيل مباشر إليه بلا نافذة سيرفر.
+        Environment.SetEnvironmentVariable("MIYAR_FROM_LAUNCHER", "1");
         Log("Launcher (" + mode + ") root=" + Path.GetDirectoryName(scriptPath));
+
         ProcessStartInfo psi = new ProcessStartInfo();
         psi.FileName = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe";
         psi.Arguments = "/c \"" + scriptPath + "\"";
@@ -136,14 +140,15 @@ internal static class MiyaarLauncher
             return 0;
         }
 
-        string script;
+        string root = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+        string scriptPath;
         if (mode == "start")
         {
-            script = "start-miyaar.cmd";
+            scriptPath = Path.Combine(root, "scripts", "start-miyaar.cmd");
         }
         else if (mode == "--stop" || mode == "stop")
         {
-            script = "stop-miyaar.cmd";
+            scriptPath = Path.Combine(root, "scripts", "stop-miyaar.cmd");
         }
         else
         {
@@ -152,8 +157,6 @@ internal static class MiyaarLauncher
             return 2;
         }
 
-        string root = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-        string scriptPath = Path.Combine(root, "scripts", script);
         if (!File.Exists(scriptPath))
         {
             ShowError("Missing script: " + scriptPath);

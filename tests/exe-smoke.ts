@@ -21,6 +21,7 @@ function main() {
   // الإقلاع بدون نافذة سيرفر: المشغّل GUI، والعمليات الابنة مخفية،
   // والمتصفح لا يُفتح إلا بعد أن يصبح التطبيق جاهزاً فعلاً.
   assert.match(build, /\/target:winexe/);
+  assert.match(build, /launcher-build\.log/);
   assert.match(build, /System\.Windows\.Forms\.dll/);
   assert.match(build, /System\.Drawing\.dll/);
   assert.match(source, /CreateNoWindow = true/);
@@ -34,7 +35,16 @@ function main() {
   assert.match(source, /ProcessWindowStyle\.Hidden/);
   assert.match(source, /launcher\.log/);
   assert.match(source, /MessageBox\.Show/);
+  assert.match(source, /SetEnvironmentVariable\("MIYAR_FROM_LAUNCHER", "1"\)/);
+  assert.match(source, /Path\.Combine\(root, "scripts", "start-miyaar\.cmd"\)/);
+  assert.match(source, /Path\.Combine\(root, "scripts", "stop-miyaar\.cmd"\)/);
   const start = read("scripts/start-miyaar.cmd");
+  assert.match(start, /NEXTAUTH_URL/);
+  assert.match(start, /call :log "\[2\/3\] Main app - port 3000/);
+  assert.match(start, /^:log\r?$/m);
+  assert.match(start, />>"%LOG%" echo %~1/);
+  assert.match(start, /if not defined MIYAR_FROM_LAUNCHER/);
+  assert.match(start, /start "" "%~dp0\.\.\\miyar\.exe"/);
   assert.match(start, /-WindowStyle Hidden/);
   assert.match(start, /startup\.log/);
   assert.match(start, /AddSeconds\(45\)/);
@@ -65,6 +75,33 @@ function main() {
 
     const bad = spawnSync(exe, ["--bogus"], { encoding: "utf8", timeout: 10000 });
     assert.equal(bad.status, 2, "UNKNOWN_ARG_SHOULD_FAIL");
+
+    // في بيئة بلا جلسة تفاعلية لا تظهر شاشة البدء؛ يجب أن يعمل سكربت الإقلاع
+    // ويكتب سجله. كان يفشل لأن إعادة توجيه الكتلة تترك PostgreSQL يمسك بملف
+    // startup.log، فيمنع الإقلاع التالي من الكتابة وتبدو شاشة البدء بلا أثر.
+    const launcherLog = resolve(root, "runtime/launcher.log");
+    const startupLog = resolve(root, "runtime/startup.log");
+    try {
+      const beforeLaunch = existsSync(launcherLog) ? readFileSync(launcherLog, "utf8") : "";
+      const beforeStart = existsSync(startupLog) ? readFileSync(startupLog, "utf8") : "";
+      const probe = spawnSync(exe, ["start"], {
+        encoding: "utf8",
+        timeout: 30000,
+        env: { ...process.env, MIYAR_FROM_LAUNCHER: "1" },
+      });
+      assert.equal(probe.status, 0, probe.stderr || probe.error?.message || "PROBE_FAILED");
+      assert.ok(
+        readFileSync(launcherLog, "utf8").startsWith(beforeLaunch) &&
+          !/ERROR|Missing script|Launch failed/.test(
+            readFileSync(launcherLog, "utf8").slice(beforeLaunch.length),
+          ),
+        "LAUNCHER_LOG_ERROR",
+      );
+      const startupDelta = readFileSync(startupLog, "utf8").slice(beforeStart.length);
+      assert.match(startupDelta, /\[2\/3\] Main app - port 3000/, "START_SCRIPT_SKIPPED");
+    } finally {
+      spawnSync(exe, ["--stop"], { encoding: "utf8", timeout: 30000 });
+    }
 
     const script =
       "Add-Type -AssemblyName System.Drawing; " +
