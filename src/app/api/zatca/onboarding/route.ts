@@ -83,6 +83,8 @@ export async function POST(request: Request) {
           tenantId: tenant.id,
           branchId: parsed.data.branchId,
           environment: tenant.zatcaEnvironment,
+          // صاحب بيانات الاعتماد هو من أدخلها أول مرة؛ التحديث اللاحق لا يغيّر المُدخل.
+          createdById: user.id,
           ...certificateData,
         },
       });
@@ -91,7 +93,7 @@ export async function POST(request: Request) {
         type: "ZATCA_CSID_SAVED",
         severity: "critical",
         tenantId: tenant.id,
-        detail: `حفظ شهادة الفرع ${parsed.data.branchId} — ${certificate.id}`,
+        detail: `حفظ شهادة الفرع ${parsed.data.branchId} — ${certificate.id} بواسطة ${user.name}`,
         source: "zatca",
       });
       return saved;

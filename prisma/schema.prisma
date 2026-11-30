@@ -464,6 +464,7 @@ model User {
   recurringRunsApproved      RecurringInvoiceRun[]      @relation("RecurringRunApprover")
   bankStatementsImported     BankStatement[]            @relation("BankStatementImporter")
   bankStatementLinesMatched  BankStatementLine[]        @relation("BankStatementLineMatcher")
+  zatcaCertificatesCreated   ZATCACertificate[]         @relation("ZATCACertificateCreator")
   payrollRuns                PayrollRun[]
   feedbacks                  Feedback[]
 
@@ -1088,14 +1089,18 @@ model ZATCACertificate {
   token       String?   @db.Text
   expiresAt   DateTime?
   isActive    Boolean   @default(true)
+  /// الموظف الذي أدخل بيانات اعتماد ZATCA لهذا الفرع؛ يبقى معلوماته حتى لو حُذف المستخدم.
+  createdById String?   @db.Uuid
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
   tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branch      Branch              @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  createdBy   User?               @relation("ZATCACertificateCreator", fields: [createdById], references: [id], onDelete: SetNull)
   submissions InvoiceSubmission[]
 
   @@unique([tenantId, branchId, environment])
+  @@index([tenantId, createdById])
 }
 
 // ---------- سجل الإرسال إلى ZATCA ----------
